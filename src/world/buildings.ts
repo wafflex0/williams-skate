@@ -286,8 +286,6 @@ const houseWalls = ['#f1eee6', '#e9dfc6', '#cfd3cf', '#a8b3a4', '#c9b99a', '#e4e
 const houseRoofs = ['#4b4f56', '#5a5048', '#3c3e43', '#5f5a55'];
 /** Colours from the evidence file, or for ordinary houses an assumed one that never changes between visits. */
 function palette(d: BuildingData) {
-  // Tan brick, as photographed (loc.gov/item/2019690369); the map drawing shows it too red.
-  if (d.name === 'Hopkins Hall') return { wall: '#ae7447', roof: '#50565c', trim: '#c9c0ae' };
   if (d.look) return { wall: d.look.wallColour, roof: d.look.roofColour, trim: d.look.trimColour };
   const k = Math.abs(Math.round(d.x * 7 + d.z * 13));
   return { wall: d.wall === 'clapboard' ? houseWalls[k % 8] : '#9a5240', roof: houseRoofs[k % 4], trim: '#ece8de' };

@@ -3,12 +3,12 @@ html, body { height: 100%; overflow: hidden; background: #a9c4d8; color: #fff; f
 #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
 #score, #speed, #combo, #message { position: fixed; text-shadow: 0 1px 3px #0009; pointer-events: none; }
 #score { top: 18px; left: 22px; }
-#score b { display: block; font-size: 40px; line-height: 1; font-variant-numeric: tabular-nums; }
-#speed { bottom: 18px; right: 22px; font-size: 20px; font-variant-numeric: tabular-nums; }
+#score b { display: block; font-size: 46px; font-style: italic; font-weight: 800; letter-spacing: -.02em; line-height: 1; font-variant-numeric: tabular-nums; }
+#speed { bottom: 16px; right: 24px; font-size: 34px; font-style: italic; font-weight: 800; letter-spacing: -.02em; border-bottom: 3px solid #ffb52e; font-variant-numeric: tabular-nums; }
 #combo { left: 0; right: 0; bottom: 40px; text-align: center; padding: 0 20px; }
-#comboPoints { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
+#comboPoints { font-size: 40px; font-style: italic; font-weight: 800; color: #ffc145; font-variant-numeric: tabular-nums; }
 #comboNames { font-size: 18px; }
-#message { top: 22%; left: 0; right: 0; text-align: center; font-size: 28px; font-weight: 700; }
+#message { top: 22%; left: 0; right: 0; text-align: center; font-size: 34px; font-style: italic; font-weight: 800; }
 #balance { position: fixed; left: 50%; top: 74%; width: 180px; height: 8px; margin-left: -90px; border-radius: 4px; background: linear-gradient(90deg, #d8432f, #fffc 30%, #fffc 70%, #d8432f); display: none; }
 #balance i { position: absolute; top: -6px; left: 50%; width: 6px; height: 20px; margin-left: -3px; border-radius: 3px; background: #1c1c22; }
 #balance.vertical { width: 8px; height: 150px; left: 58%; top: 40%; margin: 0; background: linear-gradient(#d8432f, #fffc 30%, #fffc 70%, #d8432f); }

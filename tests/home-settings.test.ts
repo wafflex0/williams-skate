@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { clock, Run, RUN_SECONDS } from '../src/home/run';
-import { DEFAULTS, loadSettings, saveSettings, volumesOf } from '../src/home/store';
+import { DEFAULTS, loadSettings, saveSettings, soundOf } from '../src/home/store';
 import { Scoring } from '../src/scoring';
 
 const store = new Map<string, string>();
@@ -21,13 +21,15 @@ describe('saved settings', () => {
     expect(() => saveSettings(DEFAULTS)).not.toThrow();
     expect(loadSettings()).toEqual(DEFAULTS);
   });
-  it('offers the volumes the sound part has, and none without it', () => {
-    expect(volumesOf(undefined)).toEqual([]);
-    const v: Record<string, number> = { master: 0.8, music: 0.3 };
-    const list = volumesOf({ names: ['master', 'music'], ranges: { music: [0, 0.5] }, get: (n) => v[n], set: (n, x) => { v[n] = x; } });
-    expect(list.map((q) => [q.label, q.min, q.max, q.get()])).toEqual([['Master', 0, 1, 0.8], ['Music', 0, 0.5, 0.3]]);
-    list[0].set(0.1);
-    expect(v.master).toBe(0.1);
+  it('offers the volumes and switches the sound part has, and none without it', () => {
+    expect(soundOf(undefined).volumes).toEqual([]);
+    const v: Record<string, number | boolean> = { master: 0.8, music: 0.3, muted: false };
+    const s = soundOf({ volumes: [{ name: 'master', label: 'Volume', min: 0, max: 1 }], defaults: { master: 0.8, muted: false }, get: (n) => v[n], set: (n, x) => { v[n] = x; } });
+    s.volumes[0].set(0.1);
+    s.switches[0].set(false);
+    expect([s.switches.length, v.master, v.muted]).toEqual([1, 0.1, true]);
+    s.reset();
+    expect([s.volumes[0].get(), s.switches[0].get()]).toEqual([0.8, true]);
   });
 });
 

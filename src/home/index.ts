@@ -15,7 +15,7 @@ import { Places } from './places';
 import { clock, Run } from './run';
 import { SafeStart, type Start } from './safe';
 import { howSheet, icon, settingSheet, slider, toggle, trickSheet, type SettingRow } from './sheets';
-import { CAMERA, DEFAULTS, loadSettings, recall, remember, saveSettings, volumes, type Settings } from './store';
+import { CAMERA, DEFAULTS, loadSettings, recall, remember, saveSettings, sound, type Settings } from './store';
 
 /** The parts of the running game the home screen needs. */
 export interface Game {
@@ -349,15 +349,16 @@ export class Home {
       quality.set(v);
       note.textContent = '';
     });
-    const sounds = volumes(), was = sounds.map((v) => v.get());
-    const bars = sounds.map((v) => ({ v, s: slider(v.label, v.min, v.max, v.get, v.set, (n) => `${Math.round(((n - v.min) / (v.max - v.min)) * 100)}%`) }));
+    const audio = sound();
+    const switches = audio.switches.map((q) => ({ label: q.label, s: toggle(q.label, q.get, q.set) }));
+    const bars = audio.volumes.map((v) => ({ v, s: slider(v.label, v.min, v.max, v.get, v.set, (n) => `${Math.round(((n - v.min) / (v.max - v.min)) * 100)}%`) }));
     const camera = slider('Camera distance', ...CAMERA, () => s.camera, (v) => { s.camera = v; save(); }, (v) => `${Math.round(v * 100)}%`);
     const stance = choice<Settings['stance']>('Stance', [['regular', 'Regular'], ['goofy', 'Goofy']], () => s.stance, (v) => { s.stance = v; save(); });
     const speed = toggle('Speed readout', () => s.speed, (v) => { s.speed = v; save(); });
-    this.syncs.push(picture.sync, ...bars.map((b) => b.s.sync), camera.sync, stance.sync, speed.sync, () => { const r = stance.box.closest<HTMLElement>('.setting'); if (r) r.hidden = !this.game?.stance; });
+    this.syncs.push(picture.sync, ...switches.map((q) => q.s.sync), ...bars.map((b) => b.s.sync), camera.sync, stance.sync, speed.sync, () => { const r = stance.box.closest<HTMLElement>('.setting'); if (r) r.hidden = !this.game?.stance; });
     const rows: SettingRow[] = [
       { label: 'Picture quality', control: el('span', {}, picture.box, note), note: 'Auto follows your computer' },
-      ...bars.map((b) => ({ label: b.v.label, control: b.s.box })),
+      ...switches.map((q) => ({ label: q.label, control: q.s.box })), ...bars.map((b) => ({ label: b.v.label, control: b.s.box })),
       { label: 'Camera distance', control: camera.box }, { label: 'Stance', control: stance.box }, { label: 'Speed readout', control: speed.box },
     ];
     // src/settings.ts fills these in
@@ -365,7 +366,7 @@ export class Home {
     more.querySelector('select')!.append(...['auto', 'low', 'medium', 'high'].map((v) => el('option', { value: v }, v)));
     return settingSheet(rows, more, () => {
       Object.assign(s, DEFAULTS); save();
-      sounds.forEach((v, i) => v.set(was[i]));
+      audio.reset();
       for (const e of Object.keys(effects) as (keyof typeof effects)[]) if (!quality.isOn(e)) quality.toggle(e, true);
       if (quality.name !== 'auto') quality.set('auto');
       this.syncs.forEach((f) => f());

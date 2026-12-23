@@ -70,7 +70,7 @@ export class Places {
       this.segments.add({ a, b, w: w.w, name: w.n, kind: w.c }, Math.min(a[0], b[0]) - m, Math.min(a[1], b[1]) - m, Math.max(a[0], b[0]) + m, Math.max(a[1], b[1]) + m);
     }
     this.named = campus.buildings.filter((b) => b.name).sort((a, b) => a.name!.localeCompare(b.name!));
-    this.features = [...this.spots(), ...this.stairs(), ...this.ledges(), ...this.hills()];
+    this.features = [...this.spots(), ...this.stairs(), ...this.rails(), ...this.ledges(), ...this.hills()];
   }
 
   buildingAt(x: number, z: number): BuildingData | null {
@@ -147,9 +147,21 @@ export class Places {
     return this.level.rails.filter((r) => r.kind === 'rail' && Math.hypot((r.a.x + r.b.x) / 2 - x, (r.a.z + r.b.z) / 2 - z) < s.w / 2 + 0.1).length;
   }
 
+  /** Handrails of the modelled buildings, whose steps are not in the map data. One mark for each group. */
+  private rails(): Feature[] {
+    const out: Feature[] = [], steps = this.level.campus.steps;
+    for (const r of this.level.rails) {
+      const x = (r.a.x + r.b.x) / 2, z = (r.a.z + r.b.z) / 2, l = Math.hypot(r.b.x - r.a.x, r.b.z - r.a.z);
+      if (r.kind !== 'rail' || l < 1 || steps.some((s) => Math.hypot((s.a[0] + s.b[0]) / 2 - x, (s.a[1] + s.b[1]) / 2 - z) < s.w / 2 + 1) || out.some((f) => Math.hypot(f.x - x, f.z - z) < 6)) continue;
+      const [hi, lo] = r.a.y > r.b.y ? [r.a, r.b] : [r.b, r.a], d: P = [(lo.x - hi.x) / l, (lo.z - hi.z) / l];
+      out.push({ kind: 'rail', kinds: ['rail'], name: `${this.near(x, z)} rail`, fact: `${metres(r.a.distanceTo(r.b))} long${hi.y - lo.y > 0.2 ? `, drops ${metres(hi.y - lo.y)}` : ''}`, x, z, start: { x: hi.x - d[0] * 7, z: hi.z - d[1] * 7, yaw: yawOf(...d) }, line: [[r.a.x, r.a.z], [r.b.x, r.b.z]] });
+    }
+    return out;
+  }
+
   /** Wall tops, joined end to end. Curbs are left out: there are hundreds. */
   private ledges(): Feature[] {
-    const rest = this.level.rails.filter((r) => r.kind === 'ledge' && r.name === 'Wall'), out: Feature[] = [];
+    const rest = this.level.rails.filter((r) => r.kind === 'ledge' && r.name !== 'Curb'), out: Feature[] = [];
     while (rest.length) {
       const group: Rail[] = [rest.pop()!];
       for (let i = 0; i < group.length; i++) for (let k = rest.length - 1; k >= 0; k--) {

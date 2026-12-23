@@ -27,24 +27,28 @@ export const saveSettings = (s: Settings) => remember(KEY, JSON.stringify(s));
 
 /** One slider of the sound part of the game. */
 export interface Volume { name: string; label: string; min: number; max: number; get(): number; set(v: number): void }
-type Range = [number, number] | { min: number; max: number };
+/** What `src/sound/index.ts` exports as `soundSettings`. */
 interface SoundSettings {
-  names: readonly string[] | Record<string, string>;
-  ranges?: Record<string, Range>;
-  get(name: string): number;
-  set(name: string, value: number): void;
+  volumes: { name: string; label: string; min: number; max: number }[];
+  defaults?: Record<string, number | boolean>;
+  get(name: string): number | boolean;
+  set(name: string, value: number | boolean): void;
 }
-/** The volumes `src/sound` offers, or none if the game was built without sound. */
-export function volumes(): Volume[] {
+export interface Sound { volumes: Volume[]; switches: { label: string; get(): boolean; set(on: boolean): void }[]; reset(): void }
+/** The sound settings, or none if the game was built without sound. */
+export function sound(): Sound {
   const found = Object.values(import.meta.glob('../sound/index.ts', { eager: true }))[0] as { soundSettings?: SoundSettings } | undefined;
-  return volumesOf(found?.soundSettings);
+  return soundOf(found?.soundSettings);
 }
-export function volumesOf(s: SoundSettings | undefined): Volume[] {
-  if (!s || typeof s.get !== 'function' || typeof s.set !== 'function' || !s.names) return [];
-  const names = Array.isArray(s.names) ? s.names.map((n: string) => [n, n] as const) : Object.entries(s.names as Record<string, string>);
-  return names.flatMap(([name, text]) => {
-    if (typeof s.get(name) !== 'number') return [];
-    const r = s.ranges?.[name], [min, max] = Array.isArray(r) ? r : r ? [r.min, r.max] : [0, 1];
-    return [{ name, label: text[0].toUpperCase() + text.slice(1), min, max, get: () => s.get(name), set: (v: number) => s.set(name, v) }];
-  });
+export function soundOf(s: SoundSettings | undefined): Sound {
+  if (!s?.volumes) return { volumes: [], switches: [], reset() {} };
+  const has = (n: string) => typeof s.get(n) === 'boolean';
+  return {
+    volumes: s.volumes.map((v) => ({ ...v, get: () => s.get(v.name) as number, set: (x) => s.set(v.name, x) })),
+    switches: [
+      ...(has('muted') ? [{ label: 'Sound', get: () => !s.get('muted'), set: (on: boolean) => s.set('muted', !on) }] : []),
+      ...(has('musicOn') ? [{ label: 'Background music', get: () => s.get('musicOn') === true, set: (on: boolean) => s.set('musicOn', on) }] : []),
+    ],
+    reset() { for (const [k, v] of Object.entries(s.defaults ?? {})) s.set(k, v); },
+  };
 }

@@ -2,7 +2,7 @@
 
 A third-person skateboarding game on the real Williams College campus in Williamstown, Massachusetts, at true scale. Unofficial fan project, not affiliated with the college.
 
-Hills, streets, paths, steps, buildings and trees stand where they do in Williamstown. Tree species and leaf colours, flower beds, hedges, long grass, lamp posts, benches and most windows are our own additions for the look; `?planting=off` leaves out the beds, hedges and extra trees. Map data © OpenStreetMap contributors. The full plan is in [docs/PROMPT.md](docs/PROMPT.md).
+Hills, streets, paths, steps, buildings and trees stand where they do in Williamstown. Tree species and leaf colours, flower beds, hedges, long grass, lamp posts, benches and most windows are our own additions for the look; `?planting=off` leaves out the beds, hedges and extra trees. Map data © OpenStreetMap contributors. What is measured, estimated or missing is in [docs/MAP_REPORT.md](docs/MAP_REPORT.md), all sources are in [ASSETS.md](ASSETS.md) and the full plan is in [docs/PROMPT.md](docs/PROMPT.md).
 
 ## Play it on your computer
 
@@ -50,10 +50,19 @@ If it stutters: press P for the readout, or B for the benchmark, then paste the 
 - `node scripts/looks.cjs avenue street`: saves pictures of the built game to `shots/`
 
 - `src/tuning.ts`: every number that affects how skating feels
+- `tools/`: scripts that make the map data in `src/world/data`
 - `src/park.ts`: a small test park for the automatic tests, at `?level=park`; players never see it
 - `src/skater.ts`: the board controller; Rapier is used for collision queries only
 - `src/rider.ts`: the animated skater and the crash ragdoll
 - `npm test`: physics, scoring and map checks
 - `node scripts/campus.cjs OUTDIR quad:spot:1`: pictures of the built campus, with draw call and triangle counts
+- `src/world/landmarks/`: detailed models of the older landmarks. `masonry.ts` is the kit of walls, windows, columns and steps; each building has its own file and is listed in `historic.ts`
+- `node scripts/landmark.cjs OUTDIR "Hopkins Hall" 900x700 a=-27,1.5,-17/22,10,-6/52`: pictures of one landmark (needs Playwright); usage is at the top of the script
+- `tools/landmark_survey.py`: picks the lidar points that the landmark tests compare against
 - `npm run build`, then `npm run smoke`: plays the game in a browser and saves screenshots (needs Playwright)
 - `npm run build -- --mode single`: the whole game as one HTML file
+
+## Landmark models
+
+Buildings with a hand-made model are listed in `src/world/landmarks/`. Each file builds one of them from the map outline, the lidar heights and photographs.
+To look at one on its real ground: `node tools/landmark-view/shot.cjs OUTDIR "Paresky Center" 1000x625 front:near:-60,-24,1.6,-121,-94,5.2,24` (eye x, z, height above ground, then target x, z, height, then field of view). Use `far`, `hit`, `over` or `generic` instead of `near` for the distant version, the collision shapes, both together, or the plain building it replaces.

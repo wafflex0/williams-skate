@@ -27,6 +27,7 @@ export class Run {
       this.left = Math.max(0, this.left - dt);
       if (this.left > 0) return false;
       this.state = 'last';
+      dt = 0;
     }
     this.extra += dt;
     if (t.multiplier > 0 && this.extra < OVERTIME) return false;

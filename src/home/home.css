@@ -180,7 +180,7 @@ kbd.A { background: #3f8f4f; } kbd.B { background: #b8371c; } kbd.X { background
 
 /* ---- in play */
 body { font-family: "Archivo Text", "Segoe UI", system-ui, sans-serif; }
-#score b, #comboPoints, #message { font-family: "Archivo Display", "Arial Black", sans-serif; font-style: italic; font-weight: 850; }
+#score b, #speed, #comboPoints, #message { font-family: "Archivo Display", "Arial Black", sans-serif; font-style: italic; font-weight: 850; }
 #runclock { position: fixed; top: 14px; left: 0; right: 0; text-align: center; pointer-events: none; text-shadow: 0 1px 4px #000a; font-variant-numeric: tabular-nums; }
 #runclock b { display: block; font: var(--display); font-size: 46px; }
 #runclock span { font-weight: 650; font-size: 19px; }

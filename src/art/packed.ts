@@ -12,7 +12,8 @@ export function packed(map: THREE.Texture, nra: THREE.Texture, o: THREE.MeshStan
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uSunW = { value: sunDirection };
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uSunW;\n#define uSunV normalize((viewMatrix * vec4(uSunW, 0.0)).xyz)');
-    if (!extra.skin) sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = pow(diffuseColor.rgb, vec3(0.82)) * 1.05; // very dark cloth reads as black in shade');
+    if (extra.skin) sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= vec3(0.74, 0.70, 0.68);');
+    else sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = pow(diffuseColor.rgb, vec3(0.88)); // very dark cloth reads as black in shade');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', `${z}\nmapN.xy *= normalScale;`))
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness * texture2D(roughnessMap, vRoughnessMapUv).b;')
@@ -27,9 +28,9 @@ export function packed(map: THREE.Texture, nra: THREE.Texture, o: THREE.MeshStan
           reflectedLight.indirectDiffuse *= vec3(1.12, 0.98, 0.93);
         }` : ''}
         { // keep the skater readable: open shade, and a thin edge of sun when lit from behind
-          reflectedLight.indirectDiffuse *= ${extra.skin ? '1.15' : '1.9'};
+          reflectedLight.indirectDiffuse *= ${extra.skin ? '0.72' : '1.2'};
           float edge = pow(1.0 - clamp(dot(normal, geometryViewDir), 0.0, 1.0), 4.0) * max(0.0, dot(normal, uSunV) + 0.35);
-          reflectedLight.directDiffuse += (diffuseColor.rgb * 0.7 + 0.05) * vec3(1.0, 0.84, 0.62) * edge * ${extra.skin ? '1.6' : '5.0'};
+          reflectedLight.directDiffuse += (diffuseColor.rgb * 0.7 + 0.05) * vec3(1.0, 0.84, 0.62) * edge * ${extra.skin ? '1.6' : '4.0'};
         }`);
   };
   m.customProgramCacheKey = () => `packed:${extra.fuzz ?? 0}:${extra.skin ?? false}`;
