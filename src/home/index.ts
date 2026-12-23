@@ -33,6 +33,8 @@ export interface Game {
   draw(dt: number): void;
   /** Says what the last picture had to load, or nothing. */
   busy(): string;
+  /** Plays a menu sound. */
+  sound(name: 'click' | 'hover' | 'back' | 'menu'): void;
   /** Tells the picture that the camera has jumped. */
   cut(): void;
 }
@@ -175,7 +177,7 @@ export class Home {
   get open() { return this.view !== 'closed' || this.moving; }
 
   // ---- views
-  pause() { if (this.playing && !this.open) this.show('pause'); }
+  pause() { if (this.playing && !this.open) { this.game!.sound('menu'); this.show('pause'); } }
   show(view: View) {
     if (this.moving) return;
     const was = this.view;
@@ -211,11 +213,12 @@ export class Home {
     if (this.from === 'closed') this.resume(); else this.show(this.from);
   }
   private escape() {
-    if (this.moving) return;
+    if (this.moving || this.view === 'front') return;
+    this.game?.sound('back');
     if (this.view === 'map' && this.map.back()) return;
     if (this.view === 'pause') this.resume();
     else if (this.view === 'over') { this.run.stop(); this.resume(); }
-    else if (this.view !== 'front') this.leave();
+    else this.leave();
   }
   private goHome() { this.run.stop(); this.clock.hidden = true; this.playing = false; this.shot = -1; this.map.select(null); this.show('front'); }
   private result() {
@@ -385,8 +388,11 @@ export class Home {
         else if (this.moving && e.key === 'Tab') e.preventDefault();
         else if (e.key === '/' && this.view === 'map' && !(e.target instanceof HTMLInputElement)) { this.root.querySelector<HTMLInputElement>('.find input')?.focus(); e.preventDefault(); }
       }
-      if (type === 'keydown' || this.view === 'closed') e.stopPropagation();
+      if (e.code !== 'KeyM' && (type === 'keydown' || this.view === 'closed')) e.stopPropagation(); // M mutes everywhere
     });
+    const at = (e: Event) => (e.target as Element).closest?.('button');
+    this.root.addEventListener('click', (e) => { const b = at(e); if (b) this.game?.sound(b.matches('.back, .close') ? 'back' : 'click'); }, true);
+    this.root.addEventListener('pointerover', (e) => { const b = at(e); if (b && e.pointerType === 'mouse' && !b.contains(e.relatedTarget as Node | null)) this.game?.sound('hover'); });
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.pause(); });
     addEventListener('resize', () => this.map.resize());
     const mini = document.getElementById('map');

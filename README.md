@@ -23,8 +23,12 @@ Hills, streets, paths, steps, buildings and trees stand where they do in William
 | Shift | RB | Hold in the air near a rail or ledge to grind |
 | Q | Right stick down | Manual, balance with W / S or the left stick |
 | R / T | Back / none | Reset here / back to start |
-| 1 to 5 | | Jump to another part of campus |
-| H / Tab | Start / none | Help / tuning panel |
+| 1 to 8 | | Jump to another part of campus |
+| N or Tab, or click the small map | | Full map |
+| Esc | Start | Pause |
+| M | | Sound on or off |
+| ` | | Tuning panel |
+| M | | Sound on or off |
 | P / C / B | | Frame time readout / copy it as text / 30 second benchmark |
 
 Approach a rail straight for a 50-50, or turn sideways before you touch it for a boardslide.
@@ -35,13 +39,15 @@ A combo is worth its trick points times its number of tricks. It banks after abo
 
 ## Picture
 
-The Auto setting starts at medium and steps up while the game runs smoothly, or down when it does not. It changes only resolution and sample counts, so it never pauses to rebuild anything. Fixed presets and a switch for each effect are under Picture settings in the help panel; changing those reloads shaders for a moment.
+The Auto setting starts at medium and steps up while the game runs smoothly, or down when it does not. It changes only resolution and sample counts, so it never pauses to rebuild anything. Fixed presets and a switch for each effect are in Settings; changing those reloads shaders for a moment.
 
 If it stutters: press P for the readout, or B for the benchmark, then paste the copied text to whoever is looking into it.
 
 ## For developers
 
 - `src/world/`: the mapped campus: ground, buildings, steps, trees. `materials.ts` is the one place it gets its surfaces
+- `src/sound/`: all sound, made in code with no files. The top of `index.ts` explains the calls and the volume settings. `node scripts/sound-check.cjs` renders it without speakers, measures it and draws spectrograms
+- `src/home/`: home screen, campus map, pause, settings and timed run. `index.ts` is the entry, `mapart.ts` draws the map from the campus data, `safe.ts` finds ground to start on. `/dev/map.html` in `npx vite` shows it without the 3D world; `node scripts/home.cjs check touch` drives the built game
 - `src/campus/`: dresses the map for the game. `scene.ts` puts everything together, `cover.ts` knows what grows at every point, `trees.ts` picks a model for each mapped tree, `furniture.ts` sets out lamps and benches
 - `src/art/farShadow.ts`: the shade of buildings and trees beyond the skater's own shadow map, drawn once while loading
 - `src/art/`: everything about the look. Start with the comments at the top of `materials.ts`, `trees.ts`, `scatter.ts`, `planting.ts`, `ground.ts`, `props.ts` and `pipeline.ts`

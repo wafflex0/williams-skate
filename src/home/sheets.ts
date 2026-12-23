@@ -9,7 +9,7 @@ const keyboard = () => el('ul', { className: 'controls' },
   row(keys('Space'), 'Ollie', 'Hold, then let go'), row(keys('J', 'L', 'K'), 'Flip tricks', 'In the air'),
   row(keys('U', 'O'), 'Grab', 'Hold in the air'), row(keys('Shift'), 'Grind', 'Hold near a rail or ledge'),
   row(keys('Q'), 'Manual', 'Balance with W and S'), row(keys('R', 'T'), 'Stand up here, back to start'),
-  row(keys('N'), 'Map'), row(keys('Esc'), 'Pause'));
+  row(keys('N'), 'Map'), row(keys('Esc'), 'Pause'), row(keys('M'), 'Sound on or off'));
 const gamepad = () => el('ul', { className: 'controls' },
   row(pad('RT', 'LT'), 'Push, brake'), row(pad('Left stick'), 'Steer, spin in the air'),
   row(pad('A'), 'Ollie', 'Hold, then let go'), row(pad('X', 'B', 'Y'), 'Flip tricks', 'In the air'),

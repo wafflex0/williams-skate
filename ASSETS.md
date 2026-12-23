@@ -1,6 +1,6 @@
 # Asset sources and licenses
 
-Everything the game loads is in `public/assets/`. Files from Poly Haven were resized, recoloured and packed by `scripts/build-art.py`. The campus shape comes from the map data below.
+Everything the game loads is in `public/assets/`, except the fonts and the loading picture in `src/home/`. Files from Poly Haven were resized, recoloured and packed by `scripts/build-art.py`. The campus shape comes from the map data below.
 
 | File | Source | Author | License |
 |---|---|---|---|
@@ -24,8 +24,14 @@ Everything the game loads is in `public/assets/`. Files from Poly Haven were res
 | `skater.bin`, `skater_body*`, `skater_head*` | Male_Adult_20 from the [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox), simplified skeleton, hoodie recoloured | Microsoft Corporation | MIT, see THIRD_PARTY_NOTICES.md |
 | `clapboard*`, `metal*`, `cracks.webp`, `flowers.webp` | drawn by `scripts/build-art.py` and `scripts/drawn-art.py` | this project | same as the project |
 | `src/motion/pushClip.ts` | trials 134_02 and 134_08 (Skateboard Motions) of the [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu), from the [BVH conversion](https://github.com/una-dinosauria/cmu-mocap) by Bruce Hahne; averaged, mirrored and scaled by `scripts/build-push-clip.py`. Other trials of the same subject were used as reference for rolling, crouching and turning. | Carnegie Mellon University. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. | Free for use in research and commercial projects |
+| `src/home/fonts/*.woff2` | [Archivo](https://github.com/Omnibus-Type/Archivo), cut down to the letters used | The Archivo Project Authors | SIL Open Font License 1.1, see `src/home/fonts/OFL.txt` |
+| `src/home/backdrop.webp` | a picture taken in the game | this project | same as the project |
 
 Trees, grass, furniture, walls, the skateboard and the hills are built by the game's own code. The way grass blades and flowers are built and lit follows Fuji Drift; the files say so at the top.
+
+## Sound
+
+No recordings are used and no sound files are loaded. Every sound (board, place, game and music) is computed when the game starts by `src/sound/bank.ts`, written for this project from general knowledge of how struck wood, metal, stone, bells and birds behave. The bell is a generic tower bell, not a recording of the Thompson Memorial Chapel's. License: same as the project.
 
 | Library | Source | License |
 |---|---|---|
