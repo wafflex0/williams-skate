@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import GUI from 'lil-gui';
 import { ChaseCamera } from './camera';
 import { Input } from './input';
+import { createLife } from './life';
 import type { Level } from './level';
 import { Minimap } from './minimap';
 import { park } from './park';
@@ -52,6 +53,8 @@ async function start() {
   let savedBest = scoring.best;
   const input = new Input();
   const map = 'campus' in level ? new Minimap($('map') as HTMLCanvasElement, level as CampusLevel) : null;
+
+  const life = await createLife(level, scene, { camera: chase.camera, physics, moved: () => chase.snap(skater) });
 
   const resize = () => {
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -123,6 +126,7 @@ async function start() {
     const focus = rider.focus(skater);
     chase.update(skater, focus, dt);
     follow(focus);
+    life?.update(dt, skater);
     hud(dt);
     renderer.render(scene, chase.camera);
   };
@@ -152,7 +156,7 @@ async function start() {
   // Test hook: drive the game step by step, independent of frame rate.
   Object.assign(window, {
     game: {
-      level, scene, skater, scoring, camera: chase.camera, renderer,
+      level, life, scene, skater, scoring, camera: chase.camera, renderer,
       pause: (p: boolean) => { paused = p; },
       place: (x: number, y: number, z: number, speed = 0, yaw = 0) => {
         skater.place(new THREE.Vector3(x, y, z), yaw);
@@ -165,6 +169,7 @@ async function start() {
           i = { ...i, flip: null };
           rider.update(skater, STEP);
           chase.update(skater, rider.focus(skater), STEP);
+          if (t % 2) life?.update(STEP * 2, skater);
         }
         draw(0);
       },
