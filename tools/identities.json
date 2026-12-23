@@ -1,0 +1,664 @@
+{
+ "buildings": {
+  "214111337": {
+   "name": "'62 Center for Theatre and Dance",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address OSM address 1000 Main St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "concrete",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640): pale masonry with glass, two brown stage towers"
+  },
+  "214111345": {
+   "name": "ABC House",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640)",
+   "wall": "clapboard",
+   "wallEvidence": null
+  },
+  "214111686": {
+   "name": "Agard House",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 96 South St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640): dark red-brown walls"
+  },
+  "214111583": {
+   "name": "Bascom House",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 33 Stetson Ct (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "214110741": {
+   "name": "Bernhard Music Center",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 54 Chapin Hall Dr (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "214111656": {
+   "name": "Brinsmade House",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640)",
+   "wall": "clapboard",
+   "wallEvidence": null
+  },
+  "214111379": {
+   "name": "Brooks House",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 983 Main St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "clapboard",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640): white walls"
+  },
+  "214111531": {
+   "name": "Bryant House",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 1020 Main St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "214111537": {
+   "name": "Carter House",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 36 North St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "214111432": {
+   "name": "Gladden House",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 44 North St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "214111593": {
+   "name": "Mark Hopkins House",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 32 North St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "214111443": {
+   "name": "Greylock Hall",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 41 Whitman St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "214111730": {
+   "name": "Center for Development Economics",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 1065 Main St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "clapboard",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640): pale walls"
+  },
+  "214111430": {
+   "name": "Chadbourne House",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 42 Stetson Ct (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "clapboard",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "843340559": {
+   "name": "Chandler Athletic Center",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 34 Spring St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "214110791": {
+   "name": "Chapin Hall",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 62 Chapin Hall Dr (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "214111192": {
+   "name": "Clark Hall",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 947 Main St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640): brick with a green roof; the stone Clark Hall in the c. 1900 photograph is gone"
+  },
+  "214111153": {
+   "name": "Class of 1937 House",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 51 Park St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "740439321": {
+   "name": "Class of 1966 Environmental Center",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 41 Mission Park Dr (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "clapboard",
+   "wallEvidence": null
+  },
+  "214110373": {
+   "name": "Cole Field House",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640)",
+   "wall": "brickWall",
+   "wallEvidence": null
+  },
+  "214110454": {
+   "name": "Currier Hall",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 14 Driscoll Hall Dr (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "214110392": {
+   "name": "Dodd Annex",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 68 Mission Park Dr (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "clapboard",
+   "wallEvidence": null
+  },
+  "214110450": {
+   "name": "Dodd House",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 64 Mission Park Dr (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "clapboard",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640): cream walls"
+  },
+  "214110504": {
+   "name": "Driscoll Dining Hall",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 49 Driscoll Hall Dr (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "214111220": {
+   "name": "Droppers House",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 15 Park St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "clapboard",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "214110540": {
+   "name": "East College",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 10 Lawrence Hall Dr (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "1073455841": {
+   "name": "Facilities Barn",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640)",
+   "wall": "clapboard",
+   "wallEvidence": null
+  },
+  "214110595": {
+   "name": "Facilities Service Building",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 60 Latham St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "214110567": {
+   "name": "Heating Plant",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 50 Heating Plant Dr (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "214110537": {
+   "name": "Faculty Art Studios",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 54 Heating Plant Dr (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "214111229": {
+   "name": "Faculty House and Alumni Center",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640)",
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640); OSM calls this footprint Saint John's Episcopal Church, which the college labels do not"
+  },
+  "214110555": {
+   "name": "Fayerweather Hall",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 28 Lawrence Hall Dr (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "1073446338": {
+   "name": "Fellows Hall",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640)",
+   "wall": "clapboard",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640): dark walls"
+  },
+  "214110807": {
+   "name": "First Congregational Church",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 906 Main St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "clapboard",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640): white walls and steeple"
+  },
+  "214110473": {
+   "name": "Fitch House",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 30 Driscoll Hall Dr (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "1073446355": {
+   "name": "Garfield House",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 45 South St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "clapboard",
+   "wallEvidence": "https://www.iberkshires.com/story/60723/: yellow three-storey house, 2019"
+  },
+  "214110684": {
+   "name": "Goodrich Hall",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 863 Main St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "stoneWall",
+   "wallEvidence": "college architecture list: local dolomite, 1859"
+  },
+  "214110526": {
+   "name": "Goodrich House",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 65 Mission Park Dr (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "clapboard",
+   "wallEvidence": null
+  },
+  "214110482": {
+   "name": "Griffin Hall",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 844 Main St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "brickWall",
+   "wallEvidence": "https://www.loc.gov/item/2019690366/ (background): red brick, white and gold cupola"
+  },
+  "214110696": {
+   "name": "Hollander Hall",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 85 Mission Park Dr (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "214110692": {
+   "name": "Hopkins Hall",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 880 Main St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "brickWall",
+   "wallEvidence": "https://www.loc.gov/item/2019690369/: orange-red brick over a pale stone base, dark hipped roof with corner turrets"
+  },
+  "214110500": {
+   "name": "Hopkins Observatory",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 829 Main St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "stoneWall",
+   "wallEvidence": null
+  },
+  "843322230": {
+   "name": "Hopper Science Center",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640)",
+   "wall": "stoneWall",
+   "wallEvidence": "https://www.payette.com/project/hopper-science-center/ and college map drawing (https://map.williams.edu/?id=640): grey stone"
+  },
+  "842953684": {
+   "name": "Horn Hall",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 64 Stetson Ct (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "clapboard",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640): white and grey walls"
+  },
+  "214110490": {
+   "name": "Hubbell House",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 72 Mission Park Dr (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "clapboard",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "214110928": {
+   "name": "Human Resources / B&L Building",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 100 Spring St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "214110474": {
+   "name": "Hunt Tennis Center",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 66 Lynde Ln (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "clapboard",
+   "wallEvidence": null
+  },
+  "214111072": {
+   "name": "Jenness House",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 10 Morley Dr (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "clapboard",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "214110942": {
+   "name": "Jesup Hall",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 22 Lab Campus Dr (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "brickWall",
+   "wallEvidence": "https://www.loc.gov/item/2016799591/ and the college self-guided tour: yellow-painted brick"
+  },
+  "214111444": {
+   "name": "Jewish Religious Center",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 24 Stetson Ct (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "clapboard",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "214111623": {
+   "name": "Johnson House",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640)",
+   "wall": "clapboard",
+   "wallEvidence": null
+  },
+  "214111373": {
+   "name": "Lambert House",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 80 Hoxsey St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "clapboard",
+   "wallEvidence": null
+  },
+  "1026014847": {
+   "name": "Lansing Chapman Rink",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 76 Latham St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640): barrel roof"
+  },
+  "843340560": {
+   "name": "Lasell Gymnasium and Simon Squash Center",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 22 Spring St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "stoneWall",
+   "wallEvidence": "https://www.loc.gov/item/2019690367/: grey rock-faced stone, slate roof, red domed clock tower"
+  },
+  "214110675": {
+   "name": "Lawrence Hall (Williams College Museum of Art)",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 15 Lawrence Hall Dr (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "214110694": {
+   "name": "Lehman Hall",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 94 Chapin Hall Dr (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "214110388": {
+   "name": "Mason House",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640)",
+   "wall": "clapboard",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "214111167": {
+   "name": "Mears House",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 75 Park St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "214111190": {
+   "name": "Mears West",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 23 Whitman St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "clapboard",
+   "wallEvidence": null
+  },
+  "214111395": {
+   "name": "Milham House",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 53 Hoxsey St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "clapboard",
+   "wallEvidence": null
+  },
+  "1073446341": {
+   "name": "Miller House",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 54 South St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "clapboard",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "214110776": {
+   "name": "Mission Park",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640)",
+   "wall": "concrete",
+   "wallEvidence": null
+  },
+  "214110800": {
+   "name": "Morgan Hall",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 7 Spring St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "stoneWall",
+   "wallEvidence": "https://www.loc.gov/item/2016804015/: pale rock-faced stone, shaped gables"
+  },
+  "214111200": {
+   "name": "Morley Science Labs, Schow Science Library and Thompson Labs",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640)",
+   "wall": "brickWall",
+   "wallEvidence": "https://www.loc.gov/item/2016802616/ and college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "214111368": {
+   "name": "Oakley Center",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640)",
+   "wall": "clapboard",
+   "wallEvidence": null
+  },
+  "214110965": {
+   "name": "Paresky Student Center",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 39 Chapin Hall Dr (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640) and https://ennead.com/work/williams/: brick and cast stone"
+  },
+  "214110533": {
+   "name": "Parsons House",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 82 Mission Park Dr (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "clapboard",
+   "wallEvidence": null
+  },
+  "214111577": {
+   "name": "Perry House",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 1017 Main St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "clapboard",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640): pale yellow walls"
+  },
+  "214110525": {
+   "name": "Poker Flats",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 45 Stetson Rd (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "clapboard",
+   "wallEvidence": null
+  },
+  "214111018": {
+   "name": "President's House",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 936 Main St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "clapboard",
+   "wallEvidence": "https://www.loc.gov/item/ma0116/: white clapboard, two storeys, low hipped roof with balustrade"
+  },
+  "214110511": {
+   "name": "Prospect House",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 59 Driscoll Hall Dr (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "214111011": {
+   "name": "Sage Hall",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 71 Chapin Hall Dr (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "214110967": {
+   "name": "Williams Hall",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 93 Chapin Hall Dr (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "214110547": {
+   "name": "Sawyer Library and Stetson Hall",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 26 Hopkins Hall Dr (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "214110693": {
+   "name": "Schapiro Hall",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 24 Hopkins Hall Dr (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "1073446346": {
+   "name": "Sears House",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 25 Whitman St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "clapboard",
+   "wallEvidence": null
+  },
+  "214110510": {
+   "name": "Sewall House",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 49 Mission Park Dr (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "clapboard",
+   "wallEvidence": null
+  },
+  "214110783": {
+   "name": "Smith-Rudnick Building",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 18 Spring St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "clapboard",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640); OSM calls this footprint Tasha Yoga"
+  },
+  "214110180": {
+   "name": "Southworth Schoolhouse",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640)",
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "214111362": {
+   "name": "Spencer House",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 973 Main St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "214110355": {
+   "name": "Spencer Studio Art Building",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 33 Driscoll Hall Dr (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "concrete",
+   "wallEvidence": null
+  },
+  "214110381": {
+   "name": "St. Patrick's Catholic Church",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640)",
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "214111342": {
+   "name": "Susan B. Hopkins House",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640)",
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "214111372": {
+   "name": "Pond House for Wellbeing",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640)",
+   "wall": "clapboard",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "214110722": {
+   "name": "Thompson Hall",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640)",
+   "wall": "clapboard",
+   "wallEvidence": null
+  },
+  "214111575": {
+   "name": "Thompson Health Center",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 105 The Knolls (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "clapboard",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "214110565": {
+   "name": "Thompson Memorial Chapel",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 860 Main St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "stoneWall",
+   "wallEvidence": "https://www.loc.gov/item/2019690366/: tan and grey stone, tall square tower with four pinnacles"
+  },
+  "214111107": {
+   "name": "Tyler House and Tyler Annex",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 183-185 Park St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "clapboard",
+   "wallEvidence": null
+  },
+  "214111158": {
+   "name": "Vogt House",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 63 Park St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "clapboard",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "843322229": {
+   "name": "Wachenheim Science Center",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 18 Hoxsey St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640) and https://www.structuremag.org/article/the-wachenheim-science-center/: brick and stone, three storeys"
+  },
+  "214111073": {
+   "name": "Chandler House (26 Walden St)",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 26 Walden St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "clapboard",
+   "wallEvidence": null
+  },
+  "214111042": {
+   "name": "West College",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 931 Main St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640): brick, green roof"
+  },
+  "214111429": {
+   "name": "Weston Hall",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 995 Main St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "720593295": {
+   "name": "Weston Team Center",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 75 Meacham St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "brickWall",
+   "wallEvidence": null
+  },
+  "214111369": {
+   "name": "Williams Children's Center",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 44 Whitman St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "clapboard",
+   "wallEvidence": null
+  },
+  "842953688": {
+   "name": "Williams Inn",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 101 Spring St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "clapboard",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640): white walls, one brick wing"
+  },
+  "214111363": {
+   "name": "WOC Bouldering Barn",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640)",
+   "wall": "clapboard",
+   "wallEvidence": null
+  },
+  "214111228": {
+   "name": "Woodbridge House",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 17 Park St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "clapboard",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "214111672": {
+   "name": "Wood House",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 1039 Main St (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "29197890": {
+   "name": "Parking Garage and Chilled Water Plant",
+   "nameEvidence": "college property list by address (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640) and https://facilities.williams.edu/properties/parking-garage/"
+  },
+  "214110982": {
+   "name": "Rice House (Davis Center)",
+   "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 30 Morley Dr (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "clapboard",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)"
+  },
+  "842953686": {
+   "name": "Williams Bookstore",
+   "nameEvidence": "college property list by address (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "brickWall",
+   "wallEvidence": "https://archello.com/project/williams-college-bookstore"
+  },
+  "214110838": {
+   "name": "The Log",
+   "nameEvidence": "college property list by address (https://facilities.williams.edu/planning-construction/properties/)",
+   "wall": "clapboard",
+   "wallEvidence": "https://today.williams.edu/stories/come-back-to-the-log/"
+  },
+  "214111202": {
+   "name": "35-41 Park Street",
+   "nameEvidence": "address only; not identified",
+   "wall": "clapboard",
+   "wallEvidence": null
+  }
+ },
+ "massgis": {
+  "mrc": {
+   "at": [
+    -73.200264,
+    42.717304
+   ],
+   "name": "Multipurpose Recreation Center",
+   "wall": "concrete",
+   "wallEvidence": null
+  },
+  "davis": {
+   "at": [
+    -73.205093,
+    42.710812
+   ],
+   "name": "Davis Center",
+   "wall": "clapboard",
+   "replaces": [
+    "214110987"
+   ],
+   "wallEvidence": "https://www.architecturalrecord.com/articles/17213: charred wood cladding, folded roof"
+  },
+  "wcma-new": {
+   "at": [
+    -73.21051,
+    42.71479
+   ],
+   "name": "New Williams College Museum of Art (under construction)",
+   "wall": "clapboard",
+   "wallEvidence": null
+  }
+ },
+ "removed": {
+  "214110987": "Hardy House was demolished for the Davis Center (https://www.iberkshires.com/story/64363/).",
+  "1026014848": "Towne Field House was demolished (https://www.iberkshires.com/story/73339/)."
+ }
+}

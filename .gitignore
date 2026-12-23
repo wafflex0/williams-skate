@@ -3,3 +3,6 @@ dist
 shots
 *.log
 dist-single
+tools/cache
+tools/venv
+__pycache__
