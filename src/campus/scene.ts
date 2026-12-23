@@ -6,6 +6,7 @@ import { Forest } from '../art/trees';
 import type { World } from '../scene';
 import type { CampusLevel } from '../world/campus';
 import { Cover } from './cover';
+import { Furniture } from './furniture';
 import { campusTrees } from './trees';
 import { plantingZones } from './zones';
 
@@ -20,16 +21,18 @@ export function buildCampus(renderer: THREE.WebGLRenderer, level: CampusLevel): 
   const planting = new Planting(plantingZones(level, cover), (x, z) => level.ground.heightAt(x, z));
   const forest = new Forest(renderer, [...campusTrees(level), ...planting.shrubs]);
   const scatter = new Scatter(cover.at);
-  scene.add(planting.group, forest.group, scatter.group);
+  const furniture = new Furniture(level, cover);
+  scene.add(planting.group, forest.group, scatter.group, furniture.group);
 
   return {
     scene,
     sky,
-    dressing: [planting.group, forest.group, scatter.group],
+    dressing: [planting.group, forest.group, scatter.group, furniture.group],
     frame(focus, camera, time) {
       sky.follow(focus, camera);
       planting.update(camera, time);
       forest.update(camera, time);
+      furniture.update(camera);
       scatter.update(camera, time, focus);
     },
   };

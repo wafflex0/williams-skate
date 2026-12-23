@@ -22,7 +22,7 @@ const server = createServer((q, r) => {
   const [width, height] = (process.env.SIZE || '800x450').split('x').map(Number);
   const page = await browser.newPage({ viewport: { width, height } });
   page.on('pageerror', (e) => console.log('ERROR', e.message.slice(0, 1500)));
-  page.on('console', (m) => { if (/error|warn/.test(m.type())) console.log(m.type(), m.text().slice(0, 1500)); });
+  page.on('console', (m) => { if (/error|warn/.test(m.type()) && !/GPU stall/.test(m.text())) console.log(m.type(), m.text().slice(0, 1500)); });
   const t0 = Date.now();
   await page.goto(`http://localhost:${server.address().port}/?quality=${process.env.QUALITY || 'high'}`);
   await page.waitForFunction(() => window.game || /could not start/.test(document.getElementById('message').textContent), null, { timeout: 500000 });

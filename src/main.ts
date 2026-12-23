@@ -42,13 +42,13 @@ async function start() {
   $('levelTitle').textContent = level.title;
   $('levelHint').textContent = level.hint;
   $('credit').textContent = level.credit ?? '';
-  const physics = await Physics.create(level);
   const canvas = $('view') as HTMLCanvasElement;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
 
   const { scene, frame, sky, dressing } = buildScene(renderer, level);
+  const physics = await Physics.create(level); // after the scene, which adds lamp posts to run into
   const view = new Pipeline(renderer);
   view.sun = sky.sun;
   view.sky = sky.reflection;
