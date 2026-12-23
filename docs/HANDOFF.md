@@ -16,19 +16,8 @@ The real campus (hills from 2024 lidar, 676 buildings, paths, curbs, 80 flights 
 - Approved buildings: chapel, Hopkins, Lasell, Griffin, Chapin, Paresky. Observatory rebuilt from the owner's photo.
 - Later: students and cars, the rest of Williamstown, walkable interiors.
 
-## Unfinished work, in separate branches
-These may exist only in the cloud session that made them; check whether they were pushed.
-| Branch | Content | State when written |
-|---|---|---|
-| integrate | Everything combined; merges the branches below | in progress |
-| landmarks-a, landmarks-b | 19 detailed buildings plus Bernhard Music Center | finished |
-| campus, art | Final map data; final look | finished |
-| motion | Natural skating animation, feel, camera | in progress |
-| sound | All sound, `src/sound/` | in progress |
-| home | Home screen, clickable map, settings, timed run, `src/home/` | in progress |
-| life | Students and cars, `src/life/` | in progress |
-
-Merge notes: Sawyer and Stetson share map id 214110547, so one entry must build both. Drop map stair flight s29, which repeats Chapin's front steps.
+## Status
+All the work branches (campus, art, landmarks-a, landmarks-b, motion, sound, home, life) are merged into `main`: detailed buildings, new skating, sound, home screen, map, timed run, students and cars. 177 tests pass. Waiting for the owner's play test.
 
 ## Commands
 `npm ci`, `npm test`, `npm run build`, `npm run smoke` (needs Playwright). `npm run dev` to play locally.
@@ -41,8 +30,8 @@ To update a hosted page that refuses `.gz` files: build to a folder, then run `p
 - Reference photos and PDFs are not in the repository. Use them only to look at. No Google Maps or Street View data.
 
 ## Links
-- Repository: https://github.com/2006albertwang/williams-skate (private)
-- Playable page (private to the owner): https://claude.ai/artifact/GgLb7gUHx1Y96uijDWBNE2 . It holds the version at commit 0f39691.
+- Repository: https://github.com/wafflex0/williams-skate (private)
+- Playable page (private): https://claude.ai/artifact/FvAKV6MWBN37h7tiicEH2Q , built from bd4844a. An older page, https://claude.ai/artifact/GgLb7gUHx1Y96uijDWBNE2 , holds 0f39691 and was still public when last checked; don't update it while it is.
 - Look target: https://fuji-drift.diffusion-0070.chatgpt.site/?v=2 , source https://github.com/diffusionstudio/fuji-drift (MIT)
 - College map with building photos: https://map.williams.edu/?id=640
 
@@ -66,14 +55,13 @@ The two PDFs and the owner's photos of Paresky and the Observatory are not in th
 - Bright sun, realistic shadows, glow, vibrant thick grass, dense roadside plants, trees arching over paths.
 - Sounds, interactive home screen, clickable map.
 
-## Known problems on `main`
-- Skating animation is stiff (see branch `motion`).
-- Buildings are the basic versions. The detailed ones are in the landmark branches.
-- No sound, people or cars. Simple start panel in place of a home screen.
-- Windows flat and grey, sky a dark blue away from the sun, sunlit grass a little too lime, some bare strips beside paths. The owner says it "still looks a little off".
-- Step counts are estimated from height, and handrails are guesses. Street curbs are a soft slope with no upright face.
-- Another 78 possible stair flights are listed as uncertain and not built.
-- Never tested in Safari.
+## Known problems
+- Nobody has judged the sound by ear yet; it is all synthesised. Voices, grinds and rolling are the weakest.
+- Step counts are estimated from height, and handrails are guesses. Another 78 possible stair flights are not built.
+- Street curbs are a soft slope. Some curb corners look jagged.
+- Keys pressed during the travel sweep are ignored until pressed again.
+- No touch controls. Never tested in Safari or with a gamepad.
+- Getting up after a fall is a simple blend.
 
 ## Questions the owner has not answered
 1. What looks "a little off" in the first campus version?
@@ -81,9 +69,6 @@ The two PDFs and the owner's photos of Paresky and the Observatory are not in th
 3. Is the campus boundary right?
 4. Are 26 Walden, 41 Stetson Court and 25 Stetson Court gone?
 
-## Next steps, in order
-1. Finish `integrate`: detailed buildings with real materials.
-2. Merge `motion`, check that skating looks natural, and show the owner before and after pictures.
-3. Merge `home` and `sound`, then `life`.
-4. Test, update the page, and ask the owner to play and run the benchmark.
-5. Then the rest of Williamstown, and later interiors.
+## Next steps
+1. Fix what the owner finds in the play test.
+2. Then the rest of Williamstown, and later walkable interiors.
