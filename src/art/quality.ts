@@ -36,7 +36,7 @@ const presets: Record<Exclude<QualityName, 'auto'>, Quality> = {
   high: { maxPixels: 2304 * 1296, ao: 12, contact: 14, haze: 22, hazeScale: 3, ssr: 28, probes: true, taa: true, motionBlur: 10, bloom: true, lut: true, size: 0, grassFar: 1, shadowSize: 4096, shadowRadius: 42, treeNear: 42, treeMid: 100, grassReach: [13, 38, 110], grassSpacing: [0.12, 0.26, 0.7], grassBlades: 24 },
 };
 
-const AUTO: Quality = { ...presets.high, contact: 10, shadowSize: 3072, shadowRadius: 36, treeNear: 34, treeMid: 80 };
+const AUTO: Quality = { ...presets.high, contact: 10, shadowSize: 3072, shadowRadius: 36, treeNear: 30, treeMid: 72, grassReach: [10, 32, 110], grassSpacing: [0.13, 0.30, 0.75], grassBlades: 20 };
 /** From cheapest to best. Descending gives up, in order: size, reflections, shafts, occlusion, motion blur, far grass. */
 const ladder: Partial<Quality>[] = [
   { size: 2, ssr: 0, haze: 6, ao: 4, motionBlur: 0, grassFar: 0.45 },

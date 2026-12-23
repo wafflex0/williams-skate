@@ -119,7 +119,7 @@ export class Props {
     for (let k = 0; k < 3; k++) {
       const mine = this.stones.filter((_, i) => i % 3 === k);
       if (!mine.length) continue;
-      const g = new THREE.BoxGeometry(1, 1, 1, 3, 3, 3), p = g.attributes.position as THREE.BufferAttribute, q = v(0, 0, 0);
+      const g = new THREE.BoxGeometry(1, 1, 1, 2, 2, 2), p = g.attributes.position as THREE.BufferAttribute, q = v(0, 0, 0);
       for (let i = 0; i < p.count; i++) {
         q.fromBufferAttribute(p, i);
         q.lerp(q.clone().normalize().multiplyScalar(0.66), 0.42);

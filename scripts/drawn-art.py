@@ -85,7 +85,7 @@ def understory(folder):
         c = a.crop((k % 2 * a.width // 2, k // 2 * a.height // 2, (k % 2 + 1) * a.width // 2, (k // 2 + 1) * a.height // 2))
         c = c.crop(c.getchannel('A').point(lambda v: 255 * (v > 40)).getbbox()); c.thumbnail((500, 500), Image.LANCZOS)
         out.paste(c, (i * 512 + (512 - c.width) // 2, 512 - c.height))
-    out.save(f'{OUT}/understory.webp', quality=82, method=6)
+    out.save(f'{OUT}/understory.webp', quality=70, method=6, alpha_quality=60)
 
 
 if __name__ == '__main__':

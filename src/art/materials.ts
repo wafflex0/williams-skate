@@ -19,6 +19,7 @@ import { sunDirection } from './sun';
  *
  * KINDS
  *   asphalt concrete paving(brick underfoot) brick(red brick wall) stone(pale ashlar)
+ *   roughstone(grey rock-faced blocks)
  *   clapboard(white painted) slate shingle wood(plywood) grass leaves dirt metal bark
  *
  * MAPS  every kind has colour, tangent normal, roughness and ambient occlusion; metal has a
@@ -36,6 +37,7 @@ import { sunDirection } from './sun';
  * OPTIONS (SurfaceOptions)
  *   tint        multiplies the colour, e.g. tint: 0xd8d0c0. Instance colours also work.
  *   vertexColors use the geometry's `color` attribute (multiplies; handy for baked shade)
+ *   grey        0..1 takes the colour out of the photo before tinting (grey brick, weathered wood)
  *   scale       size multiplier for the pattern, default 1
  *   joints      [x, y] spacing in metres of cut joints (slabs, plywood sheets)
  *   screws      true draws screws along the joints (plywood)
@@ -50,11 +52,12 @@ import { sunDirection } from './sun';
  * roughness drift from a noise texture.
  */
 export type MaterialKind = 'asphalt' | 'concrete' | 'paving' | 'brick' | 'stone' | 'clapboard' | 'slate' | 'shingle'
-  | 'wood' | 'grass' | 'leaves' | 'dirt' | 'metal' | 'bark';
+  | 'roughstone' | 'wood' | 'grass' | 'leaves' | 'dirt' | 'metal' | 'bark';
 
 export interface SurfaceOptions {
   uv?: 'world' | 'mesh';
   tint?: THREE.ColorRepresentation;
+  grey?: number;
   vertexColors?: boolean;
   scale?: number;
   joints?: [number, number];
@@ -74,6 +77,7 @@ const specs: Record<MaterialKind, Spec> = {
   brick: { size: 1.15, bump: 1.0, macro: 0.24 },
   stone: { size: 1.7, bump: 0.8, macro: 0.18 },
   clapboard: { size: 0.95, bump: 1.0, macro: 0.08 },
+  roughstone: { size: 2.6, bump: 1.2, macro: 0.2 },
   slate: { size: 2.2, bump: 1.0, macro: 0.24, roof: true },
   shingle: { size: 4.6, bump: 1.2, macro: 0.22, roof: true },
   wood: { size: 1.22, bump: 0.35, macro: 0.2, rough: 0.92 },
@@ -183,6 +187,7 @@ varying vec2 vBlend;
 uniform sampler2D tCol, tNra, tNoise;
 uniform vec4 uArt;    // 1/size, bump, macro, roughness factor
 #ifdef ART_JOINTS
+uniform float uGrey;
 uniform vec2 uJoints;
 #endif
 #ifdef ART_LITTER
@@ -259,6 +264,9 @@ const FRAG_MAP = /* glsl */`
     // The photo gives the detail, the shared lawn colour gives the hue.
     float aL = dot(aCol, vec3(0.25, 0.65, 0.10)) / 0.155;
     aCol = lawnColour(vArtPos.xz) * mix(1.0, 0.80 + 0.35 * nA.a, smoothstep(40.0, 120.0, length(vViewPosition))) * mix(1.0, aL, exp(-length(vViewPosition) / 60.0) * 0.8) * 0.98;
+  #endif
+  #ifdef ART_GREY
+    aCol = mix(aCol, vec3(dot(aCol, vec3(0.4, 0.5, 0.1))) * 1.25, uGrey);
   #endif
   aCol *= 1.0 + aDrift * uArt.z * vec3(1.0, 1.0, 0.94);
   #ifdef ART_CRACKS
@@ -382,6 +390,7 @@ export function surface(kind: MaterialKind, o: SurfaceOptions = {}): THREE.MeshS
   if (s.cracks) { d.ART_CRACKS = ''; uniforms.tCrack = { value: crackMap }; }
   if (o.damp) { d.ART_DAMP = ''; uniforms.uDamp = { value: o.damp }; }
   if (o.joints) { d.ART_JOINTS = ''; uniforms.uJoints = { value: new THREE.Vector2(...o.joints) }; }
+  if (o.grey) { d.ART_GREY = ''; uniforms.uGrey = { value: o.grey }; }
   if (o.screws) d.ART_SCREWS = '';
   if (o.blend) d.ART_BLEND = '';
   if (o.litter !== undefined || o.blend) {
@@ -405,6 +414,43 @@ export function surface(kind: MaterialKind, o: SurfaceOptions = {}): THREE.MeshS
   cache.set(key, m);
   return m;
 }
+
+/**
+ * Ready mixtures for campus buildings: finish('limestone') and so on. Same rules as surface():
+ * shared, cached, world-scaled, no UVs needed.
+ *   redBrick greyBrick   brick walls            limestone          pale carved stone, ashlar joints
+ *   roughStone           grey rock-faced blocks boardConcrete      cast concrete with board marks
+ *   precast              smooth panels          metalPanel         satin panels with shadow gaps
+ *   zinc                 grey standing seam     copper             green standing seam, roof or wall
+ *   timber               warm vertical boards   timberDark         weathered boards
+ *   clapboard            white painted          slateRoof shingleRoof redTile
+ *   granite              steps, curbs, bases    trim               painted window and door trim
+ *   curtainWall          dark reflecting glass  window             ordinary panes
+ */
+const finishes = {
+  redBrick: () => surface('brick'),
+  greyBrick: () => surface('brick', { grey: 0.88, tint: 0xf4f1ea }),
+  limestone: () => surface('stone', { tint: 0xfff6e4, joints: [0.9, 0.42] }),
+  roughStone: () => surface('roughstone'),
+  boardConcrete: () => surface('concrete', { joints: [2.4, 0.15], tint: 0xe6e1d6 }),
+  precast: () => surface('concrete', { joints: [3, 1.5], tint: 0xfaf5ea }),
+  metalPanel: () => surface('metal', { joints: [1.2, 2.4], tint: 0xb9bcbe }),
+  zinc: () => surface('metal', { joints: [0.45, 60], tint: 0x767c82 }),
+  copper: () => surface('concrete', { joints: [0.5, 60], tint: 0x86c4ab }),
+  timber: () => surface('wood', { joints: [0.14, 3.6], tint: 0xd9a066 }),
+  timberDark: () => surface('wood', { joints: [0.14, 3.6], tint: 0x8d7a68, grey: 0.6 }),
+  clapboard: () => surface('clapboard'),
+  slateRoof: () => surface('slate'),
+  shingleRoof: () => surface('shingle'),
+  redTile: () => surface('slate', { grey: 1, tint: 0xc8543a, scale: 0.7 }),
+  granite: () => surface('concrete', { grey: 0.7, tint: 0xd9d8d4, joints: [1.8, 90] }),
+  trim: () => surface('concrete', { grey: 0.6, tint: 0xffffff, scale: 2 }),
+  curtainWall: () => glass(0x0d1317),
+  window: () => glass(),
+};
+export type Finish = keyof typeof finishes;
+export const finishNames = Object.keys(finishes) as Finish[];
+export const finish = (name: Finish): THREE.MeshStandardMaterial => finishes[name]();
 
 /** Window glass: dark room behind, sky reflection in front, each pane very slightly out of true. */
 export function glass(tint: THREE.ColorRepresentation = 0x1a2024): THREE.MeshStandardMaterial {

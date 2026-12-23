@@ -203,6 +203,7 @@ export class Pipeline {
       this.b = this.sets[i];
       for (let k = 0; k < 3; k++) { this.pace = 20; this.fresh = false; this.render(scene, camera, 1e-3, true); }
     }
+    this.pass(this.m.copy, this.b.blur);
     undo.forEach((f) => f());
     quality.rung = at;
     this.pace = was;

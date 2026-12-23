@@ -5,6 +5,7 @@ import { Input } from './input';
 import { loadArt } from './art';
 import { trackMotion } from './art/gbuffer';
 import { Pipeline } from './art/pipeline';
+import { finish, finishNames } from './art/materials';
 import { quality } from './art/quality';
 import { Perf } from './perf';
 import { pictureSettings } from './settings';
@@ -175,7 +176,7 @@ async function start() {
   // Test hook: drive the game step by step, independent of frame rate.
   Object.assign(window, {
     game: {
-      skater, scoring, camera: chase.camera, renderer, view, scene, quality, perf, benchmark,
+      skater, scoring, camera: chase.camera, renderer, view, scene, quality, perf, benchmark, finish, finishNames,
       /** Draw from any point, for screenshots. */
       shoot: (from: number[], to: number[], fov = 50, settle = 12) => {
         const c = chase.camera;
