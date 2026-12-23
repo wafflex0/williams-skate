@@ -1,5 +1,6 @@
 import { Vector3 } from 'three';
-import { gaps, rails, spawn, type Rail } from './park';
+import type { Rail } from './park';
+import type { Level } from './level';
 import type { Hit, Physics } from './physics';
 import { surfaceDrag, tuning as T, type Surface } from './tuning';
 
@@ -93,9 +94,11 @@ export class Skater {
   private safeYaw = 0;
   private safeTimer = 0;
   private seed = 7;
+  private readonly level: Level;
 
   constructor(private physics: Physics) {
-    this.place(spawn.pos, spawn.yaw);
+    this.level = physics.level;
+    this.place(this.level.spawn.pos, this.level.spawn.yaw);
   }
 
   get speed() { return this.vel.length(); }
@@ -118,9 +121,16 @@ export class Skater {
   }
 
   reset(toStart = false) {
-    if (toStart) this.place(spawn.pos, spawn.yaw);
+    if (toStart) this.place(this.level.spawn.pos, this.level.spawn.yaw);
     else this.place(this.safePos.clone(), this.safeYaw);
     this.events.push({ type: 'respawn' });
+  }
+
+  /** Rolled off the map: turn round at the last good spot, or start again if that is off the map too. */
+  private leaveMap() {
+    const back = !!this.level.ground && this.level.contains!(this.safePos);
+    if (back) this.safeYaw += Math.PI;
+    this.reset(!back);
   }
 
   /** Nose direction, flattened onto the plane with normal n. */
@@ -130,7 +140,7 @@ export class Skater {
   }
 
   step(dt: number, input: SkateInput) {
-    if (this.pos.y < -5) this.reset(true);
+    if (this.level.contains && !this.level.contains(this.pos)) this.leaveMap();
     this.regrind = Math.max(0, this.regrind - dt);
     if (this.mode === 'ground') this.stepGround(dt, input);
     else if (this.mode === 'air') this.stepAir(dt, input);
@@ -406,7 +416,7 @@ export class Skater {
     const counted = this.airTime > 0.25;
     if (counted) {
       this.commitAir();
-      for (const g of gaps) {
+      for (const g of this.level.gaps) {
         if (g.from.containsPoint(this.launch) && g.to.containsPoint(this.pos)) this.events.push({ type: 'trick', name: g.name, points: g.points });
       }
       this.events.push({ type: 'land', clean });
@@ -418,7 +428,7 @@ export class Skater {
 
   private tryGrind(): boolean {
     if (this.regrind > 0) return false;
-    for (const r of rails) {
+    for (const r of this.level.rails) {
       const axis = r.b.clone().sub(r.a);
       const len = axis.length();
       axis.divideScalar(len);

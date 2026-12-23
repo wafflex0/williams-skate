@@ -1,4 +1,5 @@
 import { Box3, Vector3 } from 'three';
+import type { Level } from './level';
 import type { Surface } from './tuning';
 
 /**
@@ -99,3 +100,9 @@ export const gaps: Gap[] = [
 ];
 
 export const spawn = { pos: v(0, DECK, 25), yaw: 0 };
+
+export const park: Level = {
+  id: 'park', title: 'Test park', hint: 'Ollie the stairs, grind a rail, link tricks before the combo banks.',
+  spawn, solids, rails, gaps,
+  contains: (p) => p.y > -5,
+};

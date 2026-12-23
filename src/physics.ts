@@ -1,6 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Vector3 } from 'three';
-import { rails, solids, type Solid } from './park';
+import type { Ground, Level } from './level';
+import { park, type Solid } from './park';
 import type { Surface } from './tuning';
 
 export interface Hit {
@@ -69,23 +70,44 @@ function caps(s: Solid, pts: [number, number][], positions: number[]): number[] 
 export class Physics {
   private world!: RAPIER.World;
   private surfaces = new Map<number, Surface | 'rail'>();
+  private ground = -1;
 
-  static async create(): Promise<Physics> {
+  private constructor(readonly level: Level) {}
+
+  static async create(level: Level = park): Promise<Physics> {
     await RAPIER.init();
-    const p = new Physics();
+    const p = new Physics(level);
     p.world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
-    for (const s of solids) {
+    for (const s of level.solids) {
       const g = extrude(s);
       const c = p.world.createCollider(RAPIER.ColliderDesc.trimesh(new Float32Array(g.positions), new Uint32Array(g.indices)));
       p.surfaces.set(c.handle, s.surface);
     }
-    for (const r of rails) {
+    for (const r of level.rails) {
       if (r.kind !== 'rail') continue;
       const c = p.world.createCollider(RAPIER.ColliderDesc.convexHull(railHull(r.a, r.b))!);
       p.surfaces.set(c.handle, 'rail');
     }
+    for (const m of level.meshes ?? []) {
+      p.surfaces.set(p.world.createCollider(RAPIER.ColliderDesc.trimesh(m.positions, m.indices)).handle, m.surface);
+    }
+    for (const t of level.posts ?? []) {
+      const d = RAPIER.ColliderDesc.cylinder(t.height / 2, t.radius).setTranslation(t.x, t.y + t.height / 2, t.z);
+      p.surfaces.set(p.world.createCollider(d).handle, 'wood');
+    }
+    if (level.ground) p.addGround(level.ground);
     p.world.step();
     return p;
+  }
+
+  /** One height field, so there are no seams for a wheel or a ray to slip through. */
+  private addGround(g: Ground) {
+    const nr = g.rows - 1, nc = g.cols - 1;
+    const h = new Float32Array(g.rows * g.cols); // Rapier wants columns first
+    for (let r = 0; r < g.rows; r++) for (let c = 0; c < g.cols; c++) h[c * g.rows + r] = g.heights[r * g.cols + c];
+    const d = RAPIER.ColliderDesc.heightfield(nr, nc, h, { x: nc * g.cell, y: 1, z: nr * g.cell })
+      .setTranslation(g.x0 + (nc * g.cell) / 2, 0, g.z0 + (nr * g.cell) / 2);
+    this.ground = this.world.createCollider(d).handle;
   }
 
   ray(origin: Vector3, dir: Vector3, max: number, includeRails = false): Hit | null {
@@ -96,12 +118,9 @@ export class Physics {
     if (!h) return null;
     const normal = new Vector3(h.normal.x, h.normal.y, h.normal.z);
     if (normal.dot(dir) > 0) normal.negate();
-    return {
-      dist: h.timeOfImpact,
-      point: origin.clone().addScaledVector(dir, h.timeOfImpact),
-      normal,
-      surface: this.surfaces.get(h.collider.handle) ?? 'asphalt',
-    };
+    const point = origin.clone().addScaledVector(dir, h.timeOfImpact);
+    const surface = h.collider.handle === this.ground ? this.level.ground!.surfaceAt(point.x, point.z) : this.surfaces.get(h.collider.handle) ?? 'asphalt';
+    return { dist: h.timeOfImpact, point, normal, surface };
   }
 }
 

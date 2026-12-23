@@ -1,0 +1,45 @@
+import type { Object3D, Vector3 } from 'three';
+import type { Gap, Rail, Solid } from './park';
+import type { Surface } from './tuning';
+
+/** Ground as a height grid: rows run along +z, columns along +x. */
+export interface Ground {
+  x0: number;
+  z0: number;
+  cell: number;
+  /** Vertices per side. */
+  cols: number;
+  rows: number;
+  heights: Float32Array;
+  surfaceAt(x: number, z: number): Surface;
+}
+export interface TriMesh {
+  positions: Float32Array;
+  indices: Uint32Array;
+  surface: Surface;
+}
+/** Upright cylinder, for tree trunks. */
+export interface Post { x: number; y: number; z: number; radius: number; height: number }
+
+/** Everything the physics, the skater and the scene need to know about a place. */
+export interface Level {
+  id: string;
+  title: string;
+  hint: string;
+  spawn: { pos: Vector3; yaw: number };
+  solids: Solid[];
+  rails: Rail[];
+  gaps: Gap[];
+  ground?: Ground;
+  meshes?: TriMesh[];
+  posts?: Post[];
+  /** False once the skater has left the map; they are put back where they last stood. */
+  contains?(p: Vector3): boolean;
+  /** Extra scenery. The scene draws `solids` and `rails` itself. */
+  scenery?: Object3D;
+  /** Haze start and end, metres. */
+  fog?: [number, number];
+  /** What to call the place at a position, for the on-screen label. */
+  placeAt?(x: number, z: number): string;
+  credit?: string;
+}
