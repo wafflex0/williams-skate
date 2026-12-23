@@ -1,0 +1,347 @@
+import * as THREE from 'three';
+import { loadTexture } from './assets';
+
+/**
+ * PBR SURFACES, SIZED IN METRES
+ * =============================
+ *
+ *   await loadMaterials();                  // once, before the first surface()
+ *   const mat = surface('brick');           // any mesh, no UVs needed
+ *   const roof = surface('slate');          // courses follow the roof slope
+ *   const path = surface('concrete', { joints: [1.5, 1.5] });
+ *   const pane = glass();
+ *
+ * Every call returns a shared, cached THREE.MeshStandardMaterial: equal arguments
+ * give the same object, so hundreds of buildings can be merged or instanced under
+ * one material. Works with Mesh, InstancedMesh and BatchedMesh. Do not modify a
+ * returned material; ask for another one with different options.
+ *
+ * KINDS
+ *   asphalt concrete paving(brick underfoot) brick(red brick wall) stone(pale ashlar)
+ *   clapboard(white painted) slate shingle wood(plywood) grass leaves dirt metal bark
+ *
+ * TEXTURE COORDINATES
+ *   uv: 'world' (default) - worked out in the shader from world position and normal.
+ *       Walls at any angle get level courses, floors use world x/z, and slate and
+ *       shingle run down the slope. Give the geometry correct normals (flat normals
+ *       on buildings, smooth ones on terrain). Nothing else is required.
+ *   uv: 'mesh' - uses the uv attribute, which must be in METRES. For curved or moving things.
+ *
+ * OPTIONS (SurfaceOptions)
+ *   tint        multiplies the colour, e.g. tint: 0xd8d0c0. Instance colours also work.
+ *   vertexColors use the geometry's `color` attribute (multiplies; handy for baked shade)
+ *   scale       size multiplier for the pattern, default 1
+ *   joints      [x, y] spacing in metres of cut joints (slabs, plywood sheets)
+ *   screws      true draws screws along the joints (plywood)
+ *   litter      0..1, how much of the ground is under fallen leaves (grass, dirt, asphalt...)
+ *   blend       true reads a vec2 attribute `aBlend` per vertex on grass:
+ *               x = bare dirt 0..1, y = fallen leaves 0..1. Use it for terrain.
+ *   side, offset  THREE.Side, and polygonOffset units for ground laid over ground
+ *
+ * Tiling is broken up two ways: the soft grounds (asphalt, concrete, grass, leaves,
+ * dirt) are sampled twice at shifting offsets, and everything gets slow brightness and
+ * roughness drift from a noise texture.
+ */
+export type MaterialKind = 'asphalt' | 'concrete' | 'paving' | 'brick' | 'stone' | 'clapboard' | 'slate' | 'shingle'
+  | 'wood' | 'grass' | 'leaves' | 'dirt' | 'metal' | 'bark';
+
+export interface SurfaceOptions {
+  uv?: 'world' | 'mesh';
+  tint?: THREE.ColorRepresentation;
+  vertexColors?: boolean;
+  scale?: number;
+  joints?: [number, number];
+  screws?: boolean;
+  litter?: number;
+  blend?: boolean;
+  side?: THREE.Side;
+  offset?: number;
+}
+
+interface Spec { size: number; bump: number; macro: number; soft?: boolean; roof?: boolean; metal?: number; rough?: number }
+const specs: Record<MaterialKind, Spec> = {
+  asphalt: { size: 3.0, bump: 0.8, macro: 0.34, soft: true },
+  concrete: { size: 2.0, bump: 0.7, macro: 0.26, soft: true },
+  paving: { size: 1.9, bump: 1.0, macro: 0.26 },
+  brick: { size: 1.15, bump: 1.0, macro: 0.24 },
+  stone: { size: 1.7, bump: 0.8, macro: 0.18 },
+  clapboard: { size: 0.95, bump: 1.0, macro: 0.08 },
+  slate: { size: 2.2, bump: 1.0, macro: 0.24, roof: true },
+  shingle: { size: 4.6, bump: 1.2, macro: 0.22, roof: true },
+  wood: { size: 1.22, bump: 0.35, macro: 0.2, rough: 0.92 },
+  grass: { size: 2.5, bump: 0.9, macro: 0.42, soft: true },
+  leaves: { size: 1.3, bump: 1.0, macro: 0.3, soft: true },
+  dirt: { size: 2.4, bump: 0.9, macro: 0.3, soft: true },
+  metal: { size: 0.8, bump: 0.25, macro: 0.12, metal: 0.92 },
+  bark: { size: 1.2, bump: 1.3, macro: 0.2 },
+};
+
+const maps = new Map<MaterialKind, { color: THREE.Texture; nra: THREE.Texture }>();
+let noise: THREE.DataTexture | null = null;
+
+/** Loads all surfaces, or only the kinds named (plus leaves and dirt, which others mix in). */
+export async function loadMaterials(kinds: MaterialKind[] = Object.keys(specs) as MaterialKind[]) {
+  await Promise.all([...new Set<MaterialKind>([...kinds, 'leaves', 'dirt'])].map(async (k) => {
+    if (maps.has(k)) return;
+    const [color, nra] = await Promise.all([loadTexture(`${k}.webp`, true), loadTexture(`${k}_n.jpg`, false)]);
+    maps.set(k, { color, nra });
+  }));
+}
+
+/** Small tileable RGBA texture of four independent soft noises. */
+export function noiseTexture(): THREE.DataTexture {
+  if (noise) return noise;
+  const N = 256;
+  let seed = 9001;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const out = new Float32Array(N * N * 4);
+  for (let c = 0; c < 4; c++) for (let oct = 0, cells = 6, amp = 1; oct < 5; oct++, cells *= 2, amp *= 0.55) {
+    const g = Float32Array.from({ length: cells * cells }, rnd);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const fx = (x / N) * cells, fy = (y / N) * cells;
+      const x0 = Math.floor(fx), y0 = Math.floor(fy);
+      let tx = fx - x0, ty = fy - y0;
+      tx = tx * tx * (3 - 2 * tx); ty = ty * ty * (3 - 2 * ty);
+      const at = (i: number, j: number) => g[(j % cells) * cells + (i % cells)];
+      out[(y * N + x) * 4 + c] += amp * ((at(x0, y0) * (1 - tx) + at(x0 + 1, y0) * tx) * (1 - ty) + (at(x0, y0 + 1) * (1 - tx) + at(x0 + 1, y0 + 1) * tx) * ty);
+    }
+  }
+  const bytes = new Uint8Array(out.length);
+  for (let c = 0; c < 4; c++) {
+    let lo = 1e9, hi = -1e9;
+    for (let i = c; i < out.length; i += 4) { lo = Math.min(lo, out[i]); hi = Math.max(hi, out[i]); }
+    for (let i = c; i < out.length; i += 4) bytes[i] = Math.round(((out[i] - lo) / (hi - lo)) * 255);
+  }
+  noise = new THREE.DataTexture(bytes, N, N, THREE.RGBAFormat);
+  noise.wrapS = noise.wrapT = THREE.RepeatWrapping;
+  noise.minFilter = THREE.LinearMipmapLinearFilter;
+  noise.magFilter = THREE.LinearFilter;
+  noise.generateMipmaps = true;
+  noise.needsUpdate = true;
+  return noise;
+}
+
+const VERT_HEAD = /* glsl */`
+varying vec3 vArtPos;
+varying vec3 vArtN;
+varying vec2 vArtUv;
+#ifdef ART_BLEND
+attribute vec2 aBlend;
+varying vec2 vBlend;
+#endif
+`;
+const VERT = /* glsl */`
+#include <project_vertex>
+{
+  vec4 aw = vec4(transformed, 1.0);
+  #ifdef USE_BATCHING
+    aw = batchingMatrix * aw;
+  #endif
+  #ifdef USE_INSTANCING
+    aw = instanceMatrix * aw;
+  #endif
+  vArtPos = (modelMatrix * aw).xyz;
+  vArtN = inverseTransformDirection(transformedNormal, viewMatrix);
+  #ifdef FLIP_SIDED
+    vArtN = -vArtN;
+  #endif
+  vArtUv = uv;
+  #ifdef ART_BLEND
+    vBlend = aBlend;
+  #endif
+}
+`;
+const FRAG_HEAD = /* glsl */`
+varying vec3 vArtPos;
+varying vec3 vArtN;
+varying vec2 vArtUv;
+#ifdef ART_BLEND
+varying vec2 vBlend;
+#endif
+uniform sampler2D tCol, tNra, tNoise;
+uniform vec4 uArt;    // 1/size, bump, macro, roughness factor
+#ifdef ART_JOINTS
+uniform vec2 uJoints;
+#endif
+#ifdef ART_LITTER
+uniform sampler2D tLeafCol, tLeafNra, tDirtCol;
+uniform float uLitter;
+#endif
+float artHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+#ifdef ART_SOFT
+// After Inigo Quilez, "texture repetition": blend two shifted copies chosen by slow noise.
+void artSample(sampler2D c, sampler2D n, vec2 uv, float k, out vec3 col, out vec3 nra) {
+  float l = k * 9.0, i = floor(l), f = fract(l);
+  vec2 oa = sin(vec2(3.0, 7.0) * i), ob = sin(vec2(3.0, 7.0) * (i + 1.0));
+  vec2 dx = dFdx(uv), dy = dFdy(uv);
+  vec3 ca = textureGrad(c, uv + oa, dx, dy).rgb, cb = textureGrad(c, uv + ob, dx, dy).rgb;
+  float w = smoothstep(0.25, 0.75, f - 0.35 * dot(ca - cb, vec3(1.0)));
+  col = mix(ca, cb, w);
+  nra = mix(textureGrad(n, uv + oa, dx, dy).rgb, textureGrad(n, uv + ob, dx, dy).rgb, w);
+}
+#else
+void artSample(sampler2D c, sampler2D n, vec2 uv, float k, out vec3 col, out vec3 nra) {
+  col = texture2D(c, uv).rgb;
+  nra = texture2D(n, uv).rgb;
+}
+#endif
+`;
+const FRAG_MAP = /* glsl */`
+  vec3 aN = normalize(vArtN) * faceDirection, aT, aB;
+  vec2 aM; // metres on the surface
+  #ifdef ART_MESH_UV
+    aM = vArtUv;
+    {
+      vec3 q0 = dFdx(vArtPos), q1 = dFdy(vArtPos);
+      vec2 s0 = dFdx(aM), s1 = dFdy(aM);
+      vec3 g1 = cross(q1, aN), g0 = cross(aN, q0);
+      aT = g1 * s0.x + g0 * s1.x;
+      aB = g1 * s0.y + g0 * s1.y;
+      float m = max(dot(aT, aT), dot(aB, aB));
+      float inv = m > 0.0 ? inversesqrt(m) : 0.0;
+      aT *= inv; aB *= inv;
+    }
+  #else
+    #ifdef ART_ROOF
+    if (abs(aN.y) > 0.995) {
+    #else
+    if (abs(aN.y) > 0.45) {
+    #endif
+      aM = vec2(vArtPos.x, -vArtPos.z); aT = vec3(1.0, 0.0, 0.0); aB = vec3(0.0, 0.0, -1.0);
+    } else {
+      aT = normalize(vec3(aN.z, 0.0, -aN.x));
+      aB = cross(aN, aT);
+      aM = vec2(dot(vArtPos, aT), dot(vArtPos, aB));
+    }
+  #endif
+  vec4 nA = texture2D(tNoise, aM / 41.0), nB = texture2D(tNoise, aM / 6.7 + 0.37);
+  vec3 aCol, aNra;
+  artSample(tCol, tNra, aM * uArt.x, mix(nA.b, nB.b, 0.35), aCol, aNra);
+  float aDrift = (nA.r - 0.5) + (nB.r - 0.5) * 0.7;
+  float aRoughAdd = (nB.g - 0.5) * 0.22;
+  #ifdef ART_GRASS
+    // Mown lawn: dry straw patches, darker damp ones, a second larger sample against tiling far off.
+    vec3 aFar = texture2D(tCol, aM * uArt.x * 0.17).rgb;
+    aCol = mix(aCol, aCol * aFar / max(vec3(0.02), vec3(0.127, 0.130, 0.043)), 0.45);
+    aCol = mix(aCol, aCol * vec3(1.42, 1.16, 0.82), smoothstep(0.5, 0.85, nA.g * 0.6 + nB.a * 0.4) * 0.6);
+  #endif
+  aCol *= 1.0 + aDrift * uArt.z * vec3(1.0, 1.0, 0.94);
+  #ifdef ART_JOINTS
+  {
+    vec2 cell = aM / uJoints, fr = fract(cell);
+    vec2 d = min(fr, 1.0 - fr) * uJoints;
+    vec2 fw = max(fwidth(aM), vec2(1e-4));
+    float dl = min(d.x, d.y);
+    float line = 1.0 - smoothstep(0.0025, 0.0035 + max(fw.x, fw.y), dl);
+    line *= min(1.0, 0.012 / max(fw.x, fw.y));
+    aCol *= mix(1.0, 0.36, line);
+    aCol *= 0.94 + 0.12 * artHash(floor(cell));
+    aCol *= 1.0 - 0.16 * exp(-dl * 28.0) * nB.r;
+    #ifdef ART_SCREWS
+      vec2 sp = vec2(d.x < d.y ? d.x - 0.03 : fract(aM.x / 0.305) * 0.305 - 0.15, d.x < d.y ? fract(aM.y / 0.305) * 0.305 - 0.15 : d.y - 0.03);
+      float screw = 1.0 - smoothstep(0.0035, 0.0045 + max(fw.x, fw.y), length(sp));
+      aCol = mix(aCol, vec3(0.05, 0.045, 0.04), screw * 0.85);
+    #endif
+  }
+  #endif
+  #ifdef ART_LITTER
+  {
+    vec3 lc, ln;
+    artSample(tLeafCol, tLeafNra, aM * 0.77, nB.b, lc, ln);
+    float cover = uLitter, dirt = 0.0;
+    #ifdef ART_BLEND
+      cover = clamp(cover + vBlend.y, 0.0, 1.0); dirt = vBlend.x;
+    #endif
+    if (dirt > 0.0) {
+      vec3 dc = texture2D(tDirtCol, aM * 0.42).rgb;
+      float dm = smoothstep(0.35, 0.65, dirt + (nB.r - 0.5) * 0.7 + (aNra.b - 0.6) * 0.4);
+      aCol = mix(aCol, dc, dm);
+    }
+    // Leaves gather in drifts; bright leaves lie on top, so they appear first.
+    float h = dot(lc, vec3(0.8, 0.6, 0.2));
+    float drift = nB.a * 0.62 + texture2D(tNoise, aM / 1.9).g * 0.38;
+    float m = smoothstep(0.0, 0.09, h * 0.42 + drift * 0.75 + cover * 1.25 - 1.02);
+    m *= step(0.001, cover);
+    aCol = mix(aCol, lc * 1.1, m);
+    aNra = mix(aNra, ln, m);
+  }
+  #endif
+  diffuseColor.rgb *= aCol;
+`;
+const FRAG_ROUGH = /* glsl */`
+  float roughnessFactor = clamp(aNra.b * uArt.w + aRoughAdd, 0.08, 1.0);
+`;
+const FRAG_NORMAL = /* glsl */`
+{
+  vec2 b = (aNra.rg * 2.0 - 1.0) * uArt.y;
+  normal = normalize((viewMatrix * vec4(normalize(aN + aT * b.x + aB * b.y), 0.0)).xyz);
+}
+`;
+
+const cache = new Map<string, THREE.MeshStandardMaterial>();
+
+export function surface(kind: MaterialKind, o: SurfaceOptions = {}): THREE.MeshStandardMaterial {
+  const key = kind + JSON.stringify(o, Object.keys(o).sort());
+  const old = cache.get(key);
+  if (old) return old;
+  const map = maps.get(kind);
+  if (!map) throw new Error(`Call loadMaterials() before surface('${kind}')`);
+  const s = specs[kind];
+  const m = new THREE.MeshStandardMaterial({
+    color: o.tint ?? 0xffffff, metalness: s.metal ?? 0, roughness: 1,
+    vertexColors: o.vertexColors ?? false, side: o.side ?? THREE.FrontSide,
+  });
+  if (o.offset) { m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = o.offset; }
+  m.name = kind;
+  const d: Record<string, string> = {};
+  const uniforms: Record<string, THREE.IUniform> = {
+    tCol: { value: map.color }, tNra: { value: map.nra }, tNoise: { value: noiseTexture() },
+    uArt: { value: new THREE.Vector4(1 / (s.size * (o.scale ?? 1)), s.bump, s.macro, s.rough ?? 1) },
+  };
+  if (o.uv === 'mesh') d.ART_MESH_UV = '';
+  if (s.soft) d.ART_SOFT = '';
+  if (s.roof) d.ART_ROOF = '';
+  if (kind === 'grass') d.ART_GRASS = '';
+  if (o.joints) { d.ART_JOINTS = ''; uniforms.uJoints = { value: new THREE.Vector2(...o.joints) }; }
+  if (o.screws) d.ART_SCREWS = '';
+  if (o.blend) d.ART_BLEND = '';
+  if (o.litter !== undefined || o.blend) {
+    d.ART_LITTER = '';
+    Object.assign(uniforms, { tLeafCol: { value: maps.get('leaves')!.color }, tLeafNra: { value: maps.get('leaves')!.nra }, tDirtCol: { value: maps.get('dirt')!.color }, uLitter: { value: o.litter ?? 0 } });
+  }
+  m.defines = { ...m.defines, ...d };
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, uniforms);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${VERT_HEAD}`).replace('#include <project_vertex>', VERT);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>\n${FRAG_HEAD}`)
+      .replace('#include <map_fragment>', `float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;\n${FRAG_MAP}`)
+      .replace('#include <roughnessmap_fragment>', FRAG_ROUGH)
+      .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace(/float faceDirection.*;/, ''))
+      .replace('#include <normal_fragment_maps>', FRAG_NORMAL);
+  };
+  m.customProgramCacheKey = () => `art:${Object.keys(d).join()}`;
+  cache.set(key, m);
+  return m;
+}
+
+/** Window glass: dark room behind, sky reflection in front, each pane very slightly out of true. */
+export function glass(tint: THREE.ColorRepresentation = 0x1a2024): THREE.MeshStandardMaterial {
+  const key = `glass${new THREE.Color(tint).getHexString()}`;
+  const old = cache.get(key);
+  if (old) return old;
+  const m = new THREE.MeshStandardMaterial({ color: tint, roughness: 0.06, metalness: 0.0, envMapIntensity: 2.2 });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.tNoise = { value: noiseTexture() };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${VERT_HEAD}`).replace('#include <project_vertex>', VERT);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vArtPos;\nuniform sampler2D tNoise;')
+      .replace('#include <normal_fragment_maps>', `{
+        vec4 w = texture2D(tNoise, vec2(vArtPos.x + vArtPos.z, vArtPos.y) / 9.0);
+        normal = normalize(normal + (w.xyz - 0.5) * 0.05);
+      }`);
+  };
+  m.customProgramCacheKey = () => 'art:glass';
+  cache.set(key, m);
+  return m;
+}

@@ -1,182 +1,84 @@
 import * as THREE from 'three';
-import { Sky } from 'three/addons/objects/Sky.js';
-import { rails, solids } from './park';
-import { extrude } from './physics';
-import type { Surface } from './tuning';
+import { surface } from './art/materials';
+import { buildPark } from './art/parkMesh';
+import { Scatter, type Ground } from './art/scatter';
+import { buildSky } from './art/sky';
+import { crownRadius, Forest, type TreeKind, type TreeSpec } from './art/trees';
 
-/** Tileable surface textures drawn in code, so stage 1 needs no downloads. */
-function texture(kind: Surface): THREE.CanvasTexture {
-  const S = 512;
-  const c = document.createElement('canvas');
-  c.width = c.height = S;
-  const g = c.getContext('2d')!;
-  let seed = kind.length * 7919;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const speckle = (n: number, dark: number, light: number, size: number) => {
-    for (let i = 0; i < n; i++) {
-      g.fillStyle = rnd() < 0.5 ? `rgba(0,0,0,${dark * rnd()})` : `rgba(255,255,255,${light * rnd()})`;
-      const r = size * (0.4 + rnd());
-      g.fillRect(rnd() * S, rnd() * S, r, r);
-    }
-  };
-  const base: Record<Surface, string> = { asphalt: '#6d6e70', concrete: '#bdb8ad', brick: '#8f8578', wood: '#a9835a', grass: '#4f6b34', stairs: '#b0aaa0' };
-  g.fillStyle = base[kind];
-  g.fillRect(0, 0, S, S);
-  if (kind === 'asphalt') speckle(26000, 0.35, 0.22, 2.2);
-  else if (kind === 'concrete' || kind === 'stairs') {
-    speckle(9000, 0.12, 0.12, 2.5);
-    if (kind === 'concrete') { g.strokeStyle = '#0003'; g.lineWidth = 3; g.strokeRect(0, 0, S, S); }
-  } else if (kind === 'brick') {
-    const w = S / 8, h = S / 16;
-    for (let y = 0; y < 16; y++) for (let x = -1; x < 8; x++) {
-      const l = 30 + rnd() * 12;
-      g.fillStyle = `hsl(${9 + rnd() * 8} ${32 + rnd() * 10}% ${l}%)`;
-      g.fillRect(x * w + (y % 2 ? w / 2 : 0) + 2, y * h + 2, w - 4, h - 4);
-    }
-    speckle(9000, 0.18, 0.1, 2);
-  } else if (kind === 'wood') {
-    for (let y = 0; y < S; y += 4) { g.fillStyle = `rgba(60,30,5,${rnd() * 0.16})`; g.fillRect(0, y, S, 4); }
-    g.fillStyle = '#0005'; g.fillRect(0, 0, S, 3); g.fillRect(0, 0, 3, S);
-  } else {
-    for (let i = 0; i < 26000; i++) {
-      g.strokeStyle = `hsl(${78 + rnd() * 26} ${30 + rnd() * 20}% ${18 + rnd() * 22}%)`;
-      const x = rnd() * S, y = rnd() * S;
-      g.beginPath(); g.moveTo(x, y); g.lineTo(x + rnd() * 4 - 2, y - 3 - rnd() * 6); g.stroke();
-    }
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  return t;
+export interface World {
+  scene: THREE.Scene;
+  /** Call once per frame before drawing. */
+  frame(focus: THREE.Vector3, camera: THREE.PerspectiveCamera): void;
 }
-const tileSize: Record<Surface, number> = { asphalt: 4, concrete: 2.5, brick: 1.7, wood: 2.4, grass: 4, stairs: 2 };
 
-export function buildScene(renderer: THREE.WebGLRenderer) {
+const FIELD_Y = -0.15; // lawn around the walled park
+
+/** The test park in its surroundings. The look itself lives in src/art/. */
+export function buildScene(renderer: THREE.WebGLRenderer): World {
   const scene = new THREE.Scene();
-  const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(58), THREE.MathUtils.degToRad(50));
+  const sky = buildSky(scene, renderer, { hillBase: FIELD_Y });
+  scene.add(buildPark());
 
-  const sky = new Sky();
-  sky.scale.setScalar(2000);
-  const u = sky.material.uniforms;
-  u.turbidity.value = 3;
-  u.rayleigh.value = 1.2;
-  u.mieCoefficient.value = 0.004;
-  u.mieDirectionalG.value = 0.8;
-  u.sunPosition.value.copy(sunDir);
-  // Light the scene from the same sky you see.
-  const envScene = new THREE.Scene();
-  envScene.add(sky);
-  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(envScene, 0, 1, 5000).texture;
-  scene.environmentIntensity = 0.35;
-  scene.add(sky);
-  scene.fog = new THREE.Fog(0xb9cbd8, 60, 420);
+  const lawn = surface('grass', { litter: 0.34 });
+  const field = new THREE.Mesh(new THREE.RingGeometry(0.1, 760, 96, 8).rotateX(-Math.PI / 2), lawn);
+  field.position.y = FIELD_Y;
+  field.receiveShadow = true;
+  scene.add(field);
 
-  const sun = new THREE.DirectionalLight(0xffe8c8, 3.4);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 120 });
-  sun.shadow.bias = -0.0004;
-  sun.shadow.normalBias = 0.03;
-  scene.add(sun, sun.target);
+  const trees = parkTrees();
+  const forest = new Forest(renderer, trees);
+  scene.add(forest.group);
 
-  const mats = new Map<string, THREE.MeshStandardMaterial>();
-  const material = (s: Surface, tint = 0xffffff) => {
-    const key = s + tint;
-    if (!mats.has(key)) {
-      const map = texture(s);
-      mats.set(key, new THREE.MeshStandardMaterial({ map, bumpMap: map, bumpScale: 0.6, color: tint, roughness: s === 'wood' ? 0.7 : 0.93 }));
-    }
-    return mats.get(key)!;
+  const near = trees.filter((t) => Math.hypot(t.x, t.z) < 90);
+  const under = (x: number, z: number) => {
+    let k = 0;
+    for (const t of near) k = Math.max(k, 1 - Math.hypot(t.x - x, t.z - z) / (crownRadius(t.kind ?? 'maple', t.height) * 1.8));
+    return t0(k);
   };
-  for (const s of solids) {
-    const { positions, indices } = extrude(s);
-    let geo: THREE.BufferGeometry = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geo.setIndex(indices);
-    geo = geo.toNonIndexed();
-    geo.computeVertexNormals();
-    const p = geo.getAttribute('position'), n = geo.getAttribute('normal');
-    const uv: number[] = [];
-    const k = 1 / tileSize[s.surface];
-    for (let i = 0; i < p.count; i++) {
-      if (Math.abs(n.getX(i)) > 0.7) uv.push(p.getZ(i) * k, p.getY(i) * k);
-      else if (Math.abs(n.getZ(i)) > 0.8) uv.push(p.getX(i) * k, p.getY(i) * k);
-      else uv.push(p.getX(i) * k, p.getZ(i) * k);
+  const t0 = (k: number) => Math.max(0, k);
+  const ground = (x: number, z: number): Ground | null => {
+    if (x > 22.2 && x < 33.9 && Math.abs(z) < 39.9) return { y: 0, grass: 1, leaves: 0.10 + under(x, z) * 0.9 };
+    if (x > -30.5 && x < 34.5 && Math.abs(z) < 40.5) {
+      if (Math.abs(x) < 14 && z > 4 || (Math.abs(x) < 10 && z < -26)) return null;
+      // leaves blow up against the walls and the curb
+      const wall = Math.min(x + 30, 40 - z, z + 40, Math.abs(x - 21.6));
+      return { y: 0, grass: 0, leaves: 0.012 + 0.35 * Math.exp(-wall * 1.6) + under(x, z) * 0.35 };
     }
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    const m = new THREE.Mesh(geo, material(s.surface, s.tint));
-    m.castShadow = m.receiveShadow = true;
-    scene.add(m);
-  }
-
-  const steel = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, metalness: 0.9, roughness: 0.35 });
-  const bar = (a: THREE.Vector3, b: THREE.Vector3, r: number) => {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, a.distanceTo(b), 12), steel);
-    m.position.copy(a).lerp(b, 0.5);
-    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
-    m.castShadow = true;
-    scene.add(m);
+    return { y: FIELD_Y, grass: 1, leaves: 0.10 + under(x, z) * 0.9 };
   };
-  const down = new THREE.Raycaster();
-  const blocks = scene.children.filter((o) => o instanceof THREE.Mesh && o !== (sky as unknown));
-  scene.updateMatrixWorld(true);
-  for (const r of rails) {
-    if (r.kind === 'ledge') {
-      const inset = new THREE.Vector3(0, -0.02, 0);
-      bar(r.a.clone().add(inset), r.b.clone().add(inset), 0.022); // steel edge
-      continue;
-    }
-    const drop = new THREE.Vector3(0, -0.03, 0);
-    bar(r.a.clone().add(drop), r.b.clone().add(drop), 0.03);
-    for (const t of [0.06, 0.5, 0.94]) {
-      const top = r.a.clone().lerp(r.b, t).add(drop);
-      down.set(top, new THREE.Vector3(0, -1, 0));
-      const hit = down.intersectObjects(blocks, false)[0];
-      if (hit) bar(top, hit.point, 0.025);
-    }
-  }
-  trees(scene);
+  const scatter = new Scatter(ground);
+  scene.add(scatter.group);
 
-  const follow = (p: THREE.Vector3) => {
-    // Snap to whole metres so shadow edges do not shimmer.
-    sun.target.position.set(Math.round(p.x), Math.round(p.y), Math.round(p.z));
-    sun.position.copy(sun.target.position).addScaledVector(sunDir, 60);
+  return {
+    scene,
+    frame(focus, camera) {
+      sky.follow(focus, camera);
+      forest.update(camera);
+      scatter.update(camera);
+    },
   };
-  return { scene, follow };
 }
 
-/** Simple surroundings so the park does not float in a void. */
-function trees(scene: THREE.Scene) {
-  const field = new THREE.Mesh(new THREE.CircleGeometry(900, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x5b7340, roughness: 1 }));
-  field.position.y = -0.15;
-  scene.add(field);
-  const COUNT = 150;
-  const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.26, 3.4, 7).translate(0, 1.7, 0), new THREE.MeshStandardMaterial({ color: 0x5a4636, roughness: 1 }), COUNT);
-  const crownGeo = new THREE.IcosahedronGeometry(1, 3);
-  const p = crownGeo.getAttribute('position');
-  for (let i = 0; i < p.count; i++) {
-    const v = new THREE.Vector3().fromBufferAttribute(p, i);
-    const bump = 1 + 0.13 * Math.sin(v.x * 7 + v.y * 5) * Math.cos(v.z * 8 + v.y * 3) + 0.06 * Math.sin(v.x * 19 + v.z * 17);
-    p.setXYZ(i, v.x * bump, v.y * bump, v.z * bump);
-  }
-  crownGeo.computeVertexNormals();
-  const crown = new THREE.InstancedMesh(crownGeo, new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }), COUNT * 3);
+/** Campus-lawn planting: specimen trees near the walls, denser woods beyond. */
+function parkTrees(): TreeSpec[] {
   let seed = 41;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion();
-  const fall = [0xb8502a, 0xc97a2b, 0xd19a35, 0x7f8a3a, 0x9c3f27, 0x5f7a38];
-  for (let i = 0; i < COUNT; i++) {
-    const a = rnd() * Math.PI * 2, d = 56 + rnd() * 90;
-    const x = 2 + Math.cos(a) * d, z = Math.sin(a) * d, s = 1 + rnd() * 0.8;
-    trunk.setMatrixAt(i, m.compose(new THREE.Vector3(x, -0.15, z), q.identity(), new THREE.Vector3(s, s, s)));
-    const color = new THREE.Color(fall[Math.floor(rnd() * fall.length)]);
-    for (let j = 0; j < 3; j++) {
-      const r = (1.6 + rnd() * 0.9) * s;
-      m.compose(new THREE.Vector3(x + (rnd() - 0.5) * 2.2 * s, (4.2 + j * 1.1) * s, z + (rnd() - 0.5) * 2.2 * s), q.setFromEuler(new THREE.Euler(rnd() * 3, rnd() * 3, 0)), new THREE.Vector3(r, r * 0.9, r));
-      crown.setMatrixAt(i * 3 + j, m);
-      crown.setColorAt(i * 3 + j, color.clone().offsetHSL(0, 0, (rnd() - 0.5) * 0.07));
-    }
+  const out: TreeSpec[] = [
+    { x: 38.5, y: FIELD_Y, z: 14, height: 15, kind: 'maple' }, { x: 39.5, y: FIELD_Y, z: -7, height: 17, kind: 'maple' }, { x: 38, y: FIELD_Y, z: -26, height: 13, kind: 'elm' },
+    { x: -35.5, y: FIELD_Y, z: 22, height: 16, kind: 'oak' }, { x: -36, y: FIELD_Y, z: -2, height: 14, kind: 'maple' }, { x: -35, y: FIELD_Y, z: -24, height: 17, kind: 'elm' },
+    { x: -17, y: FIELD_Y, z: -46, height: 16, kind: 'maple' }, { x: 3, y: FIELD_Y, z: -48, height: 18, kind: 'maple' }, { x: 20, y: FIELD_Y, z: -46.5, height: 12, kind: 'birch' }, { x: 24, y: FIELD_Y, z: -48, height: 13.5, kind: 'birch' },
+    { x: -8, y: FIELD_Y, z: 47, height: 16, kind: 'oak' }, { x: 14, y: FIELD_Y, z: 48, height: 14, kind: 'maple' },
+  ];
+  const kinds: TreeKind[] = ['maple', 'maple', 'maple', 'oak', 'oak', 'elm', 'birch', 'conifer', 'conifer'];
+  const tooClose = (x: number, z: number, r: number) => out.some((t) => (t.x - x) ** 2 + (t.z - z) ** 2 < r * r);
+  for (let tries = 0; tries < 9000 && out.length < 760; tries++) {
+    const a = rnd() * Math.PI * 2, d = 62 + rnd() ** 0.8 * 300;
+    const x = 2 + Math.cos(a) * d, z = Math.sin(a) * d;
+    // open lawns between, thickening into woods
+    const grove = Math.sin(x * 0.021 + 1) * Math.cos(z * 0.024) + Math.sin((x + z) * 0.011) * 0.6;
+    if (grove < 0.75 - d * 0.0045 || tooClose(x, z, d > 170 ? 5.5 : 8)) continue;
+    const kind = kinds[Math.floor(rnd() * kinds.length)];
+    out.push({ x, y: FIELD_Y - 0.05, z, kind, height: (kind === 'conifer' ? 13 : kind === 'birch' ? 9 : 11) + rnd() * 9 });
   }
-  scene.add(trunk, crown);
+  return out;
 }

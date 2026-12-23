@@ -21,3 +21,8 @@ html, body { height: 100%; overflow: hidden; background: #a9c4d8; color: #fff; f
 #help button { margin-top: 14px; width: 100%; min-height: 46px; border: 0; border-radius: 6px; background: #ffcf33; color: #231633; font: inherit; font-weight: 700; cursor: pointer; }
 #help button:focus-visible { outline: 3px solid #fff; }
 .hidden { display: none; }
+#loading { position: fixed; inset: 0; z-index: 5; display: grid; place-content: center; gap: 18px; background: #231c2f; text-align: center; font-size: 28px; font-weight: 700; }
+#loadbar { width: 260px; height: 4px; border-radius: 2px; background: #fff2; overflow: hidden; }
+#loadbar i { display: block; width: 0; height: 100%; background: #e9b44c; transition: width .15s; }
+#look { display: flex; justify-content: space-between; align-items: center; margin: 0 0 10px; font-size: 15px; }
+#look select { font: inherit; color: #fff; background: #0006; border: 1px solid #fff4; border-radius: 5px; padding: 4px 8px; }

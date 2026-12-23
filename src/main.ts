@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import GUI from 'lil-gui';
 import { ChaseCamera } from './camera';
 import { Input } from './input';
+import { loadArt } from './art';
+import { View } from './art/post';
+import { quality, type QualityName } from './art/quality';
 import { Physics } from './physics';
 import { Rider } from './rider';
 import { buildScene } from './scene';
@@ -14,15 +17,15 @@ const $ = (id: string) => document.getElementById(id)!;
 const BEST_KEY = 'williams-skate-best';
 
 async function start() {
-  const physics = await Physics.create();
+  const bar = $('loadbar').firstElementChild as HTMLElement;
+  const [physics] = await Promise.all([Physics.create(), loadArt((f) => { bar.style.width = `${Math.round(f * 100)}%`; })]);
   const canvas = $('view') as HTMLCanvasElement;
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.62;
 
-  const { scene, follow } = buildScene(renderer);
+  const { scene, frame } = buildScene(renderer);
+  const view = new View(renderer);
   const skater = new Skater(physics);
   const rider = new Rider(physics);
   scene.add(rider.group);
@@ -33,13 +36,15 @@ async function start() {
   const input = new Input();
 
   const resize = () => {
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-    renderer.setSize(innerWidth, innerHeight, false);
+    view.resize(innerWidth, innerHeight);
     chase.camera.aspect = innerWidth / innerHeight;
     chase.camera.updateProjectionMatrix();
   };
   addEventListener('resize', resize);
   resize();
+  const picker = $('quality') as HTMLSelectElement;
+  picker.value = quality.name;
+  picker.onchange = () => { quality.set(picker.value as QualityName); resize(); canvas.focus(); };
 
   // ---- keys
   const help = $('help');
@@ -97,11 +102,13 @@ async function start() {
     rider.update(skater, dt);
     const focus = rider.focus(skater);
     chase.update(skater, focus, dt);
-    follow(focus);
+    frame(focus, chase.camera);
     hud(dt);
-    renderer.render(scene, chase.camera);
+    view.render(scene, chase.camera);
   };
   chase.snap(skater);
+  draw(0);
+  $('loading').remove();
 
   let paused = false;
   let last = performance.now();
@@ -125,7 +132,14 @@ async function start() {
   // Test hook: drive the game step by step, independent of frame rate.
   Object.assign(window, {
     game: {
-      skater, scoring, camera: chase.camera, renderer,
+      skater, scoring, camera: chase.camera, renderer, view, scene, quality,
+      /** Draw from any point, for screenshots. */
+      shoot: (from: number[], to: number[], fov = 50) => {
+        const c = chase.camera;
+        c.position.fromArray(from); c.fov = fov; c.updateProjectionMatrix(); c.lookAt(to[0], to[1], to[2]);
+        frame(rider.focus(skater), c);
+        view.render(scene, c);
+      },
       pause: (p: boolean) => { paused = p; },
       place: (x: number, y: number, z: number, speed = 0, yaw = 0) => {
         skater.place(new THREE.Vector3(x, y, z), yaw);
@@ -147,5 +161,6 @@ async function start() {
 
 start().catch((e) => {
   console.error(e);
+  document.getElementById('loading')?.remove();
   $('message').textContent = 'The game could not start. It needs a browser with WebGL 2.';
 });

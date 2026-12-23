@@ -9,6 +9,7 @@
 </head>
 <body>
 <canvas id="view" tabindex="0" aria-label="Skateboarding game"></canvas>
+<div id="loading"><p>Williams Skate</p><div id="loadbar"><i></i></div></div>
 <div id="score"><b id="total">0</b><span id="best"></span></div>
 <div id="speed"></div>
 <div id="combo"><div id="comboPoints"></div><div id="comboNames"></div></div>
@@ -29,6 +30,7 @@
     <dt>R / T</dt><dd>Reset here / back to start</dd>
     <dt>H / Tab</dt><dd>Hide this help / tuning panel</dd>
   </dl>
+  <label id="look">Picture quality <select id="quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
   <p id="pad">Gamepad: left stick steers, RT push, LT brake, A ollie, X / B / Y flips, LB grab, RB grind, right stick down for a manual.</p>
 </div>
 <script type="module" src="/src/main.ts"></script>
