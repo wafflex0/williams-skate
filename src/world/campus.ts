@@ -1,5 +1,6 @@
 import { DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, LOD, Mesh, MeshStandardMaterial, SRGBColorSpace } from 'three';
 import type { Level, Post, TriMesh } from '../level';
+import type { Rail } from '../park';
 import { addBuilding, BuildingMeshes, inside } from './buildings';
 import { loadWorld, type CampusData, type Reader, type World } from './data';
 import { islands, markings } from './details';
@@ -8,6 +9,7 @@ import { extraTrees, hedges, type ExtraTree, type PlantingData } from './plantin
 import { spots } from './spots';
 import { MeshBuilder } from './geometry';
 import { CampusGround, groundMeshes } from './ground';
+import { addLandmark } from './landmarks';
 import { farColor, worldMaterial, type WorldKind } from './materials';
 import { treesOf, trunkRadius, type Tree } from './trees';
 
@@ -164,7 +166,7 @@ export async function loadCampus(read: Reader, onProgress?: (done: number) => vo
   const ground = new CampusGround(world);
   const scenery = new Group();
   scenery.name = 'campus';
-  const meshes: TriMesh[] = [], posts: Post[] = [], trees: Tree[] = [];
+  const meshes: TriMesh[] = [], rails: Rail[] = [], posts: Post[] = [], trees: Tree[] = [];
 
   const paint = markings(campus, ground);
   const lods: LOD[] = [];
@@ -175,7 +177,8 @@ export async function loadCampus(read: Reader, onProgress?: (done: number) => vo
     const near = new Group(), far = new Group();
     for (const [k, b] of groundMeshes(world, i, ground)) near.add(mesh(b, campus.kinds[k] as WorldKind, false));
     const full = new BuildingMeshes(), plain = new BuildingMeshes(true);
-    for (const b of mine) { addBuilding(full, b, ground); addBuilding(plain, b, ground); }
+    const shade = new MeshBuilder();
+    for (const b of mine) if (!addLandmark(b, ground, full, plain, { shade, meshes, rails })) { addBuilding(full, b, ground); addBuilding(plain, b, ground); }
     for (const [kind, b] of full.parts) if (!b.empty) near.add(mesh(b, kind, false));
     const lines = paint.get(`${t.tx},${t.tz}`);
     if (lines) near.add(mesh(lines, 'paint', false));
@@ -186,6 +189,7 @@ export async function loadCampus(read: Reader, onProgress?: (done: number) => vo
       caster.receiveShadow = false;
       near.add(caster);
     }
+    if (!shade.empty) near.add(Object.assign(mesh(shade, 'caster', true), { receiveShadow: false }));
     far.add(farGround(world, i, ground));
     if (!plain.one.empty) far.add(mesh(plain.one, 'farBuilding', false));
 
@@ -228,7 +232,7 @@ export async function loadCampus(read: Reader, onProgress?: (done: number) => vo
   return {
     id: 'campus', title: 'Williams College', hint: 'Skate the real campus: its hills, paths, stairs and walls, where they are in Williamstown.',
     spawn: starts[0], spots: starts,
-    solids: [], rails: [...built.rails, ...raised.rails], gaps: built.gaps, ground, meshes, posts, scenery, campus, trees, planting: world.planting, extraTrees: extra,
+    solids: [], rails: [...rails, ...built.rails, ...raised.rails], gaps: built.gaps, ground, meshes, posts, scenery, campus, trees, planting: world.planting, extraTrees: extra,
     contains: (p) => [-3, 3].every((d) => ground.has(p.x + d, p.z) && ground.has(p.x, p.z + d)) && p.y > ground.heightAt(p.x, p.z) - 3,
     fog: [250, 3200],
     placeAt: namer(campus),

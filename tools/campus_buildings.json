@@ -79,16 +79,16 @@
   "214110741": {
    "name": "Bernhard Music Center",
    "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 54 Chapin Hall Dr (https://facilities.williams.edu/planning-construction/properties/)",
-   "wall": "brickWall",
-   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)",
+   "wall": "concrete",
+   "wallEvidence": "Williams College Campus Plan, April 2023 (Sasaki), PDF page 20 (photograph): pale board-marked concrete over dark glass",
    "look": {
     "storeys": 2,
     "roof": "flat",
     "roofColour": "#b5aa98",
-    "wallColour": "#7e3328",
+    "wallColour": "#b9b5ac",
     "trimColour": "#c9c5b6",
-    "features": [],
-    "confidence": "medium",
+    "features": ["recessed dark glass ground floor"],
+    "confidence": "high",
     "evidence": "college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
    }
   },
