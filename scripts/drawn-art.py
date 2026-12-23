@@ -66,12 +66,12 @@ def flowers():
             gold = k < 6
             d.line([(C / 2, C), (C / 2 + 8, C * .12)], fill=(96, 104, 46, 255) if gold else (150, 122, 78, 255), width=9)
             for i in range(26):
-                t = i / 26; y = C * (.12 + .75 * t); s = (-1) ** i; L = C * (.05 + .36 * t * (1 - .35 * t)) * (.8 + .4 * r.random())
-                n = 26 if gold else 15
+                t = i / 26; y = C * (.12 + .75 * t); s = (-1) ** i; L = C * (.04 + .24 * t * (1 - .35 * t)) * (.8 + .4 * r.random())
+                n = 15
                 for j in range(n):
                     q = j / n; x = C / 2 + s * L * q; yy = y - L * .30 * math.sin(q * 2.2) + r.normal(0, 5)
-                    v = .74 + .26 * r.random(); b = C * (.017 if gold else .010) * (1.1 - .3 * q)
-                    col = (int(232 * v), int(178 * v), int(34 * v), 255) if gold else (int(196 * v), int(170 * v), int(124 * v), 255)
+                    v = .74 + .26 * r.random(); b = C * (.013 if gold else .010) * (1.1 - .3 * q)
+                    col = (int(244 * v), int(206 * v), int(52 * v), 255) if gold else (int(196 * v), int(170 * v), int(124 * v), 255)
                     d.ellipse([x - b, yy - b, x + b, yy + b], fill=col)
         out.paste(im, (k * C, 0))
     out.resize((1024, 128), Image.LANCZOS).save(f'{OUT}/flowers.webp', quality=88, method=6)

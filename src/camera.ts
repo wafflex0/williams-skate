@@ -31,15 +31,15 @@ export class ChaseCamera {
     this.target.z = MathUtils.damp(this.target.z, focus.z, 18, dt);
     this.target.y = MathUtils.damp(this.target.y, focus.y, s.mode === 'air' ? 5 : 9, dt);
 
-    const look = this.target.clone().addScaledVector(UP, 0.95);
-    const back = new Vector3(Math.sin(this.heading), 0.27, Math.cos(this.heading)).normalize();
+    const look = this.target.clone().addScaledVector(UP, 1.0);
+    const back = new Vector3(Math.sin(this.heading), 0.17, Math.cos(this.heading)).normalize();
     const full = 3.7 + Math.min(1.3, s.speed * 0.13);
     const hit = this.physics.ray(look, back, full + 0.25);
     const allowed = hit ? Math.max(0.7, hit.dist - 0.25) : full;
     this.dist = allowed < this.dist ? allowed : MathUtils.damp(this.dist, allowed, 4, dt);
     this.camera.position.copy(look).addScaledVector(back, this.dist);
-    this.camera.lookAt(look);
-    const fov = 56 + Math.min(14, s.speed * 1.5);
+    this.camera.lookAt(look.addScaledVector(UP, 0.32)); // a low camera with the skater under the horizon
+    const fov = 55 + Math.min(17, s.speed * 1.6);
     this.camera.fov = dt ? MathUtils.damp(this.camera.fov, fov, 3, dt) : fov;
     this.camera.updateProjectionMatrix();
   }

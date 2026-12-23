@@ -1,46 +1,45 @@
-import type { Pipeline } from './art/pipeline';
 import { effects, quality, type Effect, type QualityName } from './art/quality';
+import type { Perf } from './perf';
 
 const $ = (id: string) => document.getElementById(id)!;
 
-/** Fills in the picture settings of the help panel. Returns a function to feed frame times (ms). */
-export function pictureSettings(view: Pipeline, done: () => void): (ms: number) => void {
-  const picker = $('quality') as HTMLSelectElement;
-  const list = $('effects');
-  const box = (label: string, on: () => boolean, set: (v: boolean) => void) => {
+/** Fills in the picture settings of the help panel. Returns a function to call once a frame. */
+export function pictureSettings(perf: Perf, done: () => void) {
+  const picker = $('quality') as HTMLSelectElement, list = $('effects'), out = $('meter');
+  const box = (label: string, set: (v: boolean) => void) => {
     const l = document.createElement('label'), i = document.createElement('input');
     i.type = 'checkbox';
     i.onchange = () => { set(i.checked); done(); };
     l.append(i, label);
     list.append(l);
-    return { l, i, on };
+    return { l, i };
   };
-  const rows = (Object.keys(effects) as Effect[]).map((e) => ({ e, ...box(effects[e], () => quality.isOn(e), (v) => quality.toggle(e, v)) }));
-  const time = box('Show frame time', () => quality.meter, (v) => { quality.meter = v; });
+  const rows = (Object.keys(effects) as Effect[]).map((e) => ({ e, ...box(effects[e], (v) => quality.toggle(e, v)) }));
+  const time = box('Frame time readout (P)', (v) => { quality.meter = v; sync(); });
   const sync = () => {
     picker.value = quality.name;
     for (const r of rows) {
-      r.i.checked = r.on();
-      r.l.classList.toggle('unused', r.on() && !quality.now[r.e]); // this preset never uses it
+      r.i.checked = quality.isOn(r.e);
+      r.l.classList.toggle('unused', r.i.checked && !quality.most[r.e]); // this preset never uses it
     }
-    time.i.checked = time.on();
-    $('meter').style.display = quality.meter ? 'block' : 'none';
+    time.i.checked = quality.meter;
+    out.style.display = quality.meter ? 'block' : 'none';
   };
   picker.onchange = () => { quality.set(picker.value as QualityName); done(); };
   quality.onChange(sync);
   sync();
 
-  const times: number[] = [];
-  let shown = 0;
-  return (ms) => {
-    if (!quality.meter) return;
-    times.push(ms);
-    if (times.length > 120) times.shift();
-    if ((shown += ms) < 400) return;
-    shown = 0;
-    const sorted = [...times].sort((a, b) => a - b), mean = times.reduce((a, b) => a + b, 0) / times.length;
-    const { width, height } = view.pixels;
-    $('meter').textContent = `${mean.toFixed(1)} ms (${(1000 / mean).toFixed(0)} fps)   slowest 1 in 20: ${sorted[Math.floor(sorted.length * 0.95)].toFixed(1)} ms\n`
-      + `${quality.name}  ${width} x ${height}  ${view.stats.calls} calls  ${(view.stats.triangles / 1000).toFixed(0)}k triangles`;
+  let next = 0, flash = '';
+  return {
+    toggle() { quality.meter = !quality.meter; sync(); },
+    /** Shows a line for a while even if the readout is off. */
+    say(s: string, seconds = 1) { flash = s; out.style.display = 'block'; out.textContent = s; next = performance.now() + seconds * 1000; },
+    frame() {
+      const now = performance.now();
+      if (now < next) return;
+      next = now + 400;
+      if (flash) { flash = ''; sync(); }
+      if (quality.meter) out.textContent = `${perf.text()}\nC copies this, B runs a 30 second benchmark`;
+    },
   };
 }

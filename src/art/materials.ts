@@ -268,7 +268,7 @@ const FRAG_MAP = /* glsl */`
     float gap = max(k.r * smoothstep(0.25, 0.5, nA.r + 0.1), k.g * 0.7 * smoothstep(0.45, 0.65, nB.g * 0.4 + nA.b * 0.6));
     aCol *= mix(vec3(1.0), vec3(0.62, 0.62, 0.65), smoothstep(0.1, 0.4, repair)) * (1.0 + 0.10 * step(0.7, repair));
     // sun-bleached and stained areas, tyre-polished lanes
-    aCol *= mix(vec3(0.66, 0.65, 0.66), vec3(0.84, 0.82, 0.78), smoothstep(0.3, 0.7, nA.g * 0.55 + nB.b * 0.45));
+    aCol *= mix(vec3(1.00, 0.94, 0.85), vec3(1.26, 1.18, 1.05), smoothstep(0.3, 0.7, nA.g * 0.55 + nB.b * 0.45));
     aCol *= 1.0 - 0.80 * gap; aAo *= 1.0 - 0.75 * gap;
     aNra.rg = mix(aNra.rg, vec2(0.5) - clamp(vec2(dFdx(gap), -dFdy(gap)) * 0.9, -0.35, 0.35), min(1.0, gap * 1.5));
     aRoughAdd += gap * 0.25;

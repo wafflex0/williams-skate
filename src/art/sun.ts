@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 /** Where the sun stands and the colours of the afternoon. Everything lit reads these. */
-const SUN_ELEVATION = 30, SUN_AZIMUTH = 297; // degrees; azimuth from +x toward +z
+const SUN_ELEVATION = 23, SUN_AZIMUTH = 282; // degrees; azimuth from +x toward +z
 const PHOTO_ELEVATION = 48, PHOTO_AZIMUTH = 34; // where the sun stands in the photographed sky
 export const TURN = THREE.MathUtils.degToRad(PHOTO_AZIMUTH - SUN_AZIMUTH);
 export const LOWER = Math.log(1 - PHOTO_ELEVATION / 90) / Math.log(1 - SUN_ELEVATION / 90); // squeezes the photo so its sun lands on ours

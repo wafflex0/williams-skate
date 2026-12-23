@@ -6,6 +6,7 @@ import { loadArt } from './art';
 import { trackMotion } from './art/gbuffer';
 import { Pipeline } from './art/pipeline';
 import { quality } from './art/quality';
+import { Perf } from './perf';
 import { pictureSettings } from './settings';
 import { Physics } from './physics';
 import { Rider } from './rider';
@@ -31,7 +32,7 @@ async function start() {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
 
-  const { scene, frame, sky } = buildScene(renderer);
+  const world = buildScene(renderer), { scene, frame, sky } = world;
   const view = new Pipeline(renderer);
   view.sun = sky.sun;
   view.sky = sky.reflection;
@@ -44,6 +45,8 @@ async function start() {
   try { scoring.best = Number(localStorage.getItem(BEST_KEY)) || 0; } catch { /* storage blocked */ }
   let savedBest = scoring.best;
   const input = new Input();
+  let paused = false, ready = false;
+  let last = 0, work = 0; // when the last frame began, and our script time in it
 
   const resize = () => {
     view.resize(innerWidth, innerHeight);
@@ -52,13 +55,25 @@ async function start() {
   };
   addEventListener('resize', resize);
   resize();
-  const meter = pictureSettings(view, () => canvas.focus());
+  const perf = new Perf(view, renderer, world);
+  // A changed preset builds new shaders: do all of it now, behind the menu.
+  const settle = async () => { if (!ready) return; paused = true; draw(0); await view.warm(scene, chase.camera); draw(0); perf.settle(); paused = false; last = 0; };
+  const readout = pictureSettings(perf, () => canvas.focus());
+  quality.onChange(settle);
 
   // ---- keys
   const help = $('help');
   const toggleHelp = () => { help.classList.toggle('hidden'); canvas.focus(); };
   $('start').onclick = toggleHelp;
   const respawn = (toStart: boolean) => { skater.reset(toStart); chase.snap(skater); view.cut(); };
+  const benchmark = async () => {
+    paused = true;
+    await perf.benchmark(chase.camera, (s) => readout.say(s, 60));
+    const ok = await perf.copy();
+    readout.say(`${perf.result}\n\n${ok ? 'Copied. Paste it to us.' : 'Press C to copy this.'}`, 30);
+    chase.snap(skater); paused = false; last = 0;
+  };
+  const copy = async () => readout.say((await perf.copy()) ? 'Copied the readout as text.' : perf.report(), 3);
   let gui: GUI | null = null;
   const togglePanel = () => {
     if (gui) { gui.destroy(); gui = null; return; }
@@ -66,7 +81,7 @@ async function start() {
     for (const key of Object.keys(tuning) as (keyof typeof tuning)[]) gui.add(tuning, key, 0, Math.max(1, tuning[key] * 3));
     gui.add({ copy: () => navigator.clipboard?.writeText(JSON.stringify(tuning, null, 2)).catch(() => {}) }, 'copy').name('Copy values');
   };
-  input.onKey = { KeyR: () => respawn(false), KeyT: () => respawn(true), KeyH: toggleHelp, Tab: togglePanel };
+  input.onKey = { KeyR: () => respawn(false), KeyT: () => respawn(true), KeyH: toggleHelp, Tab: togglePanel, KeyP: () => readout.toggle(), KeyC: copy, KeyB: benchmark };
 
   // ---- one physics step
   let messageTime = 0;
@@ -121,35 +136,46 @@ async function start() {
   for (const [at, min, max] of PROBES) view.addProbe(scene, new THREE.Vector3(...at), new THREE.Vector3(...min), new THREE.Vector3(...max));
   rider.group.visible = true;
   draw(0);
+  // Compile, upload and draw everything once in several directions, so play never waits for it.
+  await view.warm(scene, chase.camera);
+  for (let a = 0; a < 4; a++) { chase.camera.rotation.set(0, a * Math.PI / 2, 0); chase.camera.updateMatrixWorld(); frame(skater.pos, chase.camera); view.render(scene, chase.camera, 0); }
+  view.finish();
+  chase.snap(skater);
+  draw(0);
   $('loading').remove();
+  perf.settle();
+  ready = true;
 
-  let paused = false;
   let clock = 100; // for the test hook
-  let last = performance.now();
   let bank = 0;
   renderer.setAnimationLoop(() => {
     const now = performance.now();
-    const dt = Math.min(0.1, (now - last) / 1000);
-    const was = last;
-    last = now;
     if (paused) return;
+    if (last && now - last < 10.5) return; // 60 a second is the goal; faster screens skip every other turn
+    const ms = last ? now - last : 1000 / 60;
+    last = now;
+    // near enough to 60 a second counts as exactly that: two physics steps to every picture
+    const dt = Math.abs(ms - 1000 / 60) < 2.5 ? 1 / 60 : Math.min(0.1, ms / 1000);
     bank += dt;
     const i = input.read();
-    while (bank >= STEP) {
+    while (bank >= STEP - 1e-6) {
       step(i);
       i.flip = null;
       input.consumeFlip();
       bank -= STEP;
     }
+    perf.frame(ms, work);               // the time up to this frame belongs to what the last one did
     draw(dt);
-    view.tune((now - was) / 1000);
-    meter(now - was);
+    work = performance.now() - now;
+    perf.note(world.busy());
+    perf.note(view.tune(ms / 1000));
+    readout.frame();
   });
 
   // Test hook: drive the game step by step, independent of frame rate.
   Object.assign(window, {
     game: {
-      skater, scoring, camera: chase.camera, renderer, view, scene, quality,
+      skater, scoring, camera: chase.camera, renderer, view, scene, quality, perf, benchmark,
       /** Draw from any point, for screenshots. */
       shoot: (from: number[], to: number[], fov = 50, settle = 12) => {
         const c = chase.camera;
