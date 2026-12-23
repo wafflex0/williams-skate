@@ -5,9 +5,10 @@ import type { BuildingData } from '../data';
 import type { MeshBuilder } from '../geometry';
 import type { CampusGround } from '../ground';
 import { historic } from './historic';
+import { modern } from './modern';
 import type { Landmark } from './types';
 
-const byId = new Map<string, Landmark>([...historic].map((l) => [l.osmId, l]));
+const byId = new Map<string, Landmark>([...historic, ...modern].map((l) => [l.osmId, l]));
 
 function append(to: MeshBuilder, from: MeshBuilder) {
   const first = to.positions.length / 3;

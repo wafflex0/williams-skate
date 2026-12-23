@@ -5,7 +5,10 @@ import { glass, materialsReady, sashWindow, surface, type MaterialKind, type Sur
 export type WorldKind =
   | 'asphalt' | 'concrete' | 'brickPaving' | 'grass' | 'gravel' | 'water' | 'curb' | 'paint'
   | 'brickWall' | 'stoneWall' | 'clapboard' | 'glass' | 'sash'
-  | 'slateRoof' | 'flatRoof' | 'trim' | 'bark' | 'leaf' | 'needle' | 'hills' | 'farBuilding' | 'caster';
+  | 'slateRoof' | 'flatRoof' | 'trim' | 'bark' | 'leaf' | 'needle' | 'hills' | 'farBuilding' | 'caster'
+  /** Modern buildings: planed wood, board-marked concrete, flat metal cladding, standing-seam roofing, smooth sawn stone in courses,
+   *  small coursed grey blocks (0.2 by 0.6 m), and glass that carries its own tint. */
+  | 'timber' | 'boardConcrete' | 'metalPanel' | 'metalRoof' | 'cutStone' | 'blockStone' | 'tintGlass';
 
 /** Flat colours: distant ground is painted with them, and tests that load no pictures use them everywhere. */
 const plain: Record<WorldKind, { color: number; roughness?: number; metalness?: number }> = {
@@ -31,9 +34,16 @@ const plain: Record<WorldKind, { color: number; roughness?: number; metalness?: 
   hills: { color: 0x66794a },
   farBuilding: { color: 0xc4bcb8 },
   caster: { color: 0xffffff },
+  timber: { color: 0xffffff, roughness: 0.7 },
+  boardConcrete: { color: 0xffffff },
+  metalPanel: { color: 0xffffff, roughness: 0.5, metalness: 0.25 },
+  metalRoof: { color: 0xffffff, roughness: 0.55, metalness: 0.25 },
+  cutStone: { color: 0xffffff },
+  blockStone: { color: 0xffffff },
+  tintGlass: { color: 0xffffff, roughness: 0.1, metalness: 0.25 },
 };
 /** Buildings carry their own paint: these kinds multiply by the `color` attribute. */
-export const painted: ReadonlySet<WorldKind> = new Set<WorldKind>(['brickWall', 'stoneWall', 'clapboard', 'slateRoof', 'flatRoof', 'trim', 'paint', 'farBuilding']);
+export const painted: ReadonlySet<WorldKind> = new Set<WorldKind>(['brickWall', 'stoneWall', 'clapboard', 'slateRoof', 'flatRoof', 'trim', 'paint', 'farBuilding', 'timber', 'boardConcrete', 'metalPanel', 'metalRoof', 'cutStone', 'blockStone', 'tintGlass']);
 
 /**
  * One over the average colour of a texture, so that a painted surface averages out to its paint.
@@ -41,7 +51,7 @@ export const painted: ReadonlySet<WorldKind> = new Set<WorldKind>(['brickWall', 
  */
 const level = (r: number, g: number, b: number, dim: number) => new Color(dim / r, dim / g, dim / b);
 /** Window frames, panes and road paint sit a few centimetres off; this stops them flickering far away. */
-const pull: Partial<Record<WorldKind, number>> = { trim: -1, paint: -1, glass: -2, sash: -2 };
+const pull: Partial<Record<WorldKind, number>> = { trim: -1, paint: -1, glass: -2, tintGlass: -2, sash: -2 };
 
 const art: Partial<Record<WorldKind, [MaterialKind, SurfaceOptions]>> = {
   asphalt: ['asphalt', { litter: 0.02 }],
@@ -52,11 +62,17 @@ const art: Partial<Record<WorldKind, [MaterialKind, SurfaceOptions]>> = {
   curb: ['concrete', { tint: 0xf0ebdf, scale: 0.7 }],
   paint: ['concrete', { tint: level(0.5, 0.49, 0.46, 0.85), scale: 0.6 }],
   brickWall: ['brick', { tint: level(0.218, 0.084, 0.060, 0.46) }],
-  stoneWall: ['stone', { tint: level(0.509, 0.477, 0.411, 0.72), joints: [0.9, 0.42] }],
+  stoneWall: ['roughstone', { tint: level(0.265, 0.259, 0.246, 0.72) }],
   clapboard: ['clapboard', { tint: level(0.607, 0.595, 0.545, 0.8) }],
   slateRoof: ['slate', { tint: level(0.144, 0.156, 0.174, 0.75) }],
   flatRoof: ['concrete', { tint: level(0.42, 0.40, 0.37, 0.7), scale: 1.6 }],
   trim: ['concrete', { tint: level(0.43, 0.415, 0.38, 0.8), scale: 0.5 }],
+  timber: ['wood', { tint: level(0.409, 0.272, 0.146, 0.62), scale: 0.8 }],
+  boardConcrete: ['concrete', { tint: level(0.407, 0.392, 0.361, 0.68), joints: [2.4, 0.15] }],
+  metalPanel: ['metal', { tint: level(0.438, 0.441, 0.444, 0.75), metalness: 0.3 }],
+  metalRoof: ['metal', { tint: level(0.438, 0.441, 0.444, 0.7), metalness: 0.4 }],
+  cutStone: ['stone', { tint: level(0.509, 0.477, 0.411, 0.74), joints: [0.9, 0.45] }],
+  blockStone: ['stone', { tint: level(0.509, 0.477, 0.411, 0.72), joints: [0.6, 0.2] }],
 };
 const cache = new Map<WorldKind, Material>();
 
@@ -70,6 +86,7 @@ export function worldMaterial(kind: WorldKind): Material {
     const from = art[kind], shift = pull[kind], own = painted.has(kind);
     if (materialsReady() && from) m = surface(from[0], { ...from[1], ...(own ? { vertexColors: true } : {}), ...(shift ? { offset: shift } : {}) });
     else if (materialsReady() && kind === 'glass') m = glass();
+    else if (materialsReady() && kind === 'tintGlass') m = glass(0x9a9a9a, true);
     else if (materialsReady() && kind === 'sash') m = sashWindow();
     else if (materialsReady() && kind === 'hills') m = hillMaterial(DoubleSide);
     else {

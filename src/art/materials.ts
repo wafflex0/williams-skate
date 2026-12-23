@@ -45,6 +45,7 @@ import { sunDirection } from './sun';
  *   litter      0..1, how much of the ground is under fallen leaves (grass, dirt, asphalt...)
  *   blend       true reads a vec2 attribute `aBlend` per vertex on grass:
  *               x = bare dirt 0..1, y = fallen leaves 0..1. Use it for terrain.
+ *   metalness   0..1 share of bare metal shine for 'metal', default 1; painted cladding about 0.3
  *   side, offset  THREE.Side, and polygonOffset units for ground laid over ground
  *
  * Tiling is broken up two ways: the soft grounds (asphalt, concrete, grass, leaves,
@@ -67,6 +68,7 @@ export interface SurfaceOptions {
   side?: THREE.Side;
   offset?: number;
   damp?: number;
+  metalness?: number;
 }
 
 interface Spec { cracks?: boolean; size: number; bump: number; macro: number; soft?: boolean; roof?: boolean; metal?: number; rough?: number }
@@ -375,7 +377,7 @@ export function surface(kind: MaterialKind, o: SurfaceOptions = {}): THREE.MeshS
   if (!map) throw new Error(`Call loadMaterials() before surface('${kind}')`);
   const s = specs[kind];
   const m = new THREE.MeshStandardMaterial({
-    color: o.tint ?? 0xffffff, metalness: s.metal ?? 0, roughness: 1,
+    color: o.tint ?? 0xffffff, metalness: s.metal ? o.metalness ?? s.metal : 0, roughness: 1,
     vertexColors: o.vertexColors ?? false, side: o.side ?? THREE.FrontSide,
   });
   if (o.offset) { m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = o.offset; }
@@ -491,11 +493,12 @@ export function sashWindow(): THREE.MeshStandardMaterial {
 }
 
 /** Window glass: dark room behind, sky reflection in front, each pane very slightly out of true. */
-export function glass(tint: THREE.ColorRepresentation = 0x1a2024): THREE.MeshStandardMaterial {
-  const key = `glass${new THREE.Color(tint).getHexString()}`;
+/** With `vertexColors` the panes take their tint from the geometry instead. */
+export function glass(tint: THREE.ColorRepresentation = 0x1a2024, vertexColors = false): THREE.MeshStandardMaterial {
+  const key = `glass${vertexColors}${new THREE.Color(tint).getHexString()}`;
   const old = cache.get(key);
   if (old) return old;
-  const m = new THREE.MeshStandardMaterial({ color: tint, roughness: 0.06, metalness: 0.0, envMapIntensity: 2.2 });
+  const m = new THREE.MeshStandardMaterial({ color: tint, roughness: 0.06, metalness: 0.0, envMapIntensity: 3.2, vertexColors });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.tNoise = { value: noiseTexture() };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${VERT_HEAD}`).replace('#include <project_vertex>', VERT);

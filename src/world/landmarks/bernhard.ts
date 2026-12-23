@@ -1,7 +1,7 @@
 import { GLASS, Kit, mat, quad, type P, type V } from './masonry';
 import type { Landmark } from './types';
 
-const BOARD = mat('stoneWall', '#b2b1ac'), EDGE = mat('trim', '#a9a59c'), DARK = mat('trim', '#24272a'), LEAD = mat('flatRoof', '#a3a29d'), PAVE = mat('trim', '#b7b2a7'), IRON = mat('trim', '#5a5d60');
+const BOARD = mat('boardConcrete', '#b2b1ac'), EDGE = mat('trim', '#a9a59c'), DARK = mat('trim', '#24272a'), LEAD = mat('flatRoof', '#a3a29d'), PAVE = mat('trim', '#b7b2a7'), IRON = mat('trim', '#5a5d60');
 
 const FOOT = -1.4, TOP = 11.15, SOFFIT = 6.1, DECK = 3.6;
 

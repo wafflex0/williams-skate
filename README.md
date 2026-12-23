@@ -58,3 +58,8 @@ If it stutters: press P for the readout, or B for the benchmark, then paste the 
 - `node scripts/campus.cjs OUTDIR quad:spot:1`: pictures of the built campus, with draw call and triangle counts
 - `npm run build`, then `npm run smoke`: plays the game in a browser and saves screenshots (needs Playwright)
 - `npm run build -- --mode single`: the whole game as one HTML file
+
+## Landmark models
+
+Buildings with a hand-made model are listed in `src/world/landmarks/`. Each file builds one of them from the map outline, the lidar heights and photographs.
+To look at one on its real ground: `node tools/landmark-view/shot.cjs OUTDIR "Paresky Center" 1000x625 front:near:-60,-24,1.6,-121,-94,5.2,24` (eye x, z, height above ground, then target x, z, height, then field of view). Use `far`, `hit`, `over` or `generic` instead of `near` for the distant version, the collision shapes, both together, or the plain building it replaces.
