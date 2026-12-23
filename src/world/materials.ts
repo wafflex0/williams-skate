@@ -3,7 +3,9 @@ import { DoubleSide, FrontSide, MeshStandardMaterial, type Material } from 'thre
 export type WorldKind =
   | 'asphalt' | 'concrete' | 'brickPaving' | 'grass' | 'gravel' | 'water' | 'curb' | 'paint'
   | 'brickWall' | 'stoneWall' | 'clapboard' | 'glass'
-  | 'slateRoof' | 'flatRoof' | 'trim' | 'bark' | 'leaf' | 'needle' | 'hills' | 'farBuilding' | 'caster';
+  | 'slateRoof' | 'flatRoof' | 'trim' | 'bark' | 'leaf' | 'needle' | 'hills' | 'farBuilding' | 'caster'
+  /** Modern buildings: planed wood, board-marked concrete, flat metal cladding, standing-seam roofing, smooth sawn stone in courses. */
+  | 'timber' | 'boardConcrete' | 'metalPanel' | 'metalRoof' | 'cutStone';
 
 /** Placeholder look: plain colours. Swap this table for real materials; nothing else needs to change. */
 const looks: Record<WorldKind, { color: number; roughness?: number; metalness?: number }> = {
@@ -28,9 +30,14 @@ const looks: Record<WorldKind, { color: number; roughness?: number; metalness?: 
   hills: { color: 0x66794a },
   farBuilding: { color: 0xffffff },
   caster: { color: 0xffffff },
+  timber: { color: 0xffffff, roughness: 0.7 },
+  boardConcrete: { color: 0xffffff },
+  metalPanel: { color: 0xffffff, roughness: 0.5, metalness: 0.25 },
+  metalRoof: { color: 0xffffff, roughness: 0.55, metalness: 0.25 },
+  cutStone: { color: 0xffffff },
 };
 /** Buildings carry their own paint: these kinds multiply by the `color` attribute, so keep their textures near white. */
-export const painted: ReadonlySet<WorldKind> = new Set<WorldKind>(['brickWall', 'stoneWall', 'clapboard', 'slateRoof', 'flatRoof', 'trim', 'paint', 'farBuilding']);
+export const painted: ReadonlySet<WorldKind> = new Set<WorldKind>(['brickWall', 'stoneWall', 'clapboard', 'slateRoof', 'flatRoof', 'trim', 'paint', 'farBuilding', 'timber', 'boardConcrete', 'metalPanel', 'metalRoof', 'cutStone']);
 const cache = new Map<WorldKind, Material>();
 
 /**

@@ -1,10 +1,12 @@
 import { DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, LOD, Mesh, MeshStandardMaterial, SRGBColorSpace, Vector3 } from 'three';
 import type { Level, Post, TriMesh } from '../level';
+import type { Rail } from '../park';
 import { addBuilding, BuildingMeshes, inside } from './buildings';
 import { loadWorld, type CampusData, type Reader, type World } from './data';
 import { islands, markings } from './details';
 import { MeshBuilder } from './geometry';
 import { CampusGround, groundMeshes } from './ground';
+import { modern } from './landmarks/modern';
 import { farColor, worldMaterial, type WorldKind } from './materials';
 import { treeMeshes, treesOf, trunkRadius, type Tree } from './trees';
 
@@ -24,6 +26,9 @@ const mesh = (b: MeshBuilder, kind: WorldKind, cast: boolean) => {
   return m;
 };
 const tri = (b: MeshBuilder, surface: TriMesh['surface']): TriMesh => ({ positions: new Float32Array(b.positions), indices: new Uint32Array(b.indices), surface });
+
+/** Hand-made models that stand in for the generic building with the same id. */
+const landmarks = new Map([...modern].map((l) => [l.osmId, l]));
 
 /** Tiles whose centre is farther than this show their simple version. A tile's corner is 181 m from its centre. */
 const NEAR = 310;
@@ -182,7 +187,7 @@ export async function loadCampus(read: Reader, onProgress?: (done: number) => vo
   const ground = new CampusGround(world);
   const scenery = new Group();
   scenery.name = 'campus';
-  const meshes: TriMesh[] = [], posts: Post[] = [], trees: Tree[] = [];
+  const meshes: TriMesh[] = [], posts: Post[] = [], trees: Tree[] = [], rails: Rail[] = [];
 
   const paint = markings(campus, ground);
   const lods: LOD[] = [];
@@ -193,12 +198,22 @@ export async function loadCampus(read: Reader, onProgress?: (done: number) => vo
     const near = new Group(), far = new Group();
     for (const [k, b] of groundMeshes(world, i, ground)) near.add(mesh(b, campus.kinds[k] as WorldKind, false));
     const full = new BuildingMeshes(), plain = new BuildingMeshes(true);
-    for (const b of mine) { addBuilding(full, b, ground); addBuilding(plain, b, ground); }
+    const casters = new MeshBuilder();
+    for (const b of mine) {
+      const model = landmarks.get(b.id)?.build({ data: b, ground });
+      if (!model) { addBuilding(full, b, ground); addBuilding(plain, b, ground); continue; }
+      for (const [kind, m] of model.meshes) full.get(kind).append(m);
+      plain.one.append(model.far);
+      casters.append(model.caster);
+      meshes.push(...model.solids);
+      rails.push(...model.rails);
+    }
     for (const [kind, b] of full.parts) if (!b.empty) near.add(mesh(b, kind, false));
     const lines = paint.get(`${t.tx},${t.tz}`);
     if (lines) near.add(mesh(lines, 'paint', false));
+    if (!full.shell.empty) meshes.push(tri(full.shell, 'concrete'));
+    full.shell.append(casters);
     if (!full.shell.empty) {
-      meshes.push(tri(full.shell, 'concrete'));
       // One bare shell throws the shadows, so shadow passes skip windows, trim and materials.
       const caster = mesh(full.shell, 'caster', true);
       caster.receiveShadow = false;
@@ -243,7 +258,7 @@ export async function loadCampus(read: Reader, onProgress?: (done: number) => vo
   return {
     id: 'campus', title: 'Williams College', hint: 'Real streets, paths and hills. Every building stands where it does in Williamstown.',
     spawn: { pos: new Vector3(x, ground.heightAt(x, z), z), yaw },
-    solids: [], rails: raised.rails, gaps: [], ground, meshes, posts, scenery, campus, trees,
+    solids: [], rails: [...raised.rails, ...rails], gaps: [], ground, meshes, posts, scenery, campus, trees,
     contains: (p) => [-3, 3].every((d) => ground.has(p.x + d, p.z) && ground.has(p.x, p.z + d)) && p.y > ground.heightAt(p.x, p.z) - 3,
     fog: [250, 3200],
     placeAt: namer(campus),

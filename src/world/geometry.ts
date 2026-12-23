@@ -26,6 +26,12 @@ export class MeshBuilder {
     if (this.tint) this.colors.push(...this.tint);
     return this.positions.length / 3 - 1;
   }
+  /** Takes over everything drawn into another builder. */
+  append(o: MeshBuilder) {
+    const first = this.positions.length / 3;
+    for (const [to, from] of [[this.positions, o.positions], [this.normals, o.normals], [this.uvs, o.uvs], [this.colors, o.colors]]) for (const v of from) to.push(v);
+    for (const i of o.indices) this.indices.push(first + i);
+  }
   get empty() { return this.indices.length === 0; }
 
   build(): BufferGeometry {
