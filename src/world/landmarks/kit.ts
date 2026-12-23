@@ -121,6 +121,8 @@ export class Model {
   hit(surface: Surface, p: V3[]) { if (!this.one) Model.put(this.hitMesh(surface), p); }
 
   block(f: Frame, paint: Paint | null, s0: number, s1: number, y0: number, y1: number, d0: number, d1: number, o: BlockOptions = {}) {
+    // From afar, thin bars are left out.
+    if (this.one && [s1 - s0, y1 - y0, d1 - d0].sort((a, b) => a - b)[1] < 0.35) return;
     const q = (s: number, y: number, d: number) => f.at(s, y, d);
     const faces: [string, V3[]][] = [
       ['f', [q(s0, y0, d1), q(s1, y0, d1), q(s1, y1, d1), q(s0, y1, d1)]],
@@ -167,11 +169,11 @@ export class Model {
   /** What stops the skater and throws the shadow, without being drawn. */
   mass(poly: P2[], lo: number, hi: Height, hit: Surface | null = 'concrete') { this.prism(null, null, poly, lo, hi, { cast: true, hit: hit ?? undefined }); }
 
-  /** Wall with real holes: reveals, panes set back, frames and glazing bars. `round` gives normals for walls that are part of a curve. */
-  wall(f: Frame, paint: Paint, s0: number, s1: number, y0: number, y1: number | ((s: number) => number), openings: Opening[] = [], o: { d?: number; frame?: Paint; glass?: Paint; bar?: number; reveal?: Paint; sill?: Paint; round?: (p: V3) => V3 } = {}) {
+  /** Wall with real holes: reveals, panes set back, frames and glazing bars. `round` gives normals for walls that are part of a curve; `cuts` are places where a sloping top changes direction. */
+  wall(f: Frame, paint: Paint, s0: number, s1: number, y0: number, y1: number | ((s: number) => number), openings: Opening[] = [], o: { d?: number; frame?: Paint; glass?: Paint; bar?: number; reveal?: Paint; sill?: Paint; round?: (p: V3) => V3; cuts?: number[] } = {}) {
     const d = o.d ?? 0, top = typeof y1 === 'number' ? () => y1 : y1, frame = o.frame ?? ['trim', '#4b4f52'];
     const put = (p: V3[]) => this.face(paint, p, o.round && p.map(o.round));
-    const cuts = [...new Set([s0, s1, ...openings.flatMap((q) => [q.s0, q.s1])])].filter((s) => s >= s0 - 1e-6 && s <= s1 + 1e-6).sort((a, b) => a - b);
+    const cuts = [...new Set([s0, s1, ...(o.cuts ?? []), ...openings.flatMap((q) => [q.s0, q.s1])])].filter((s) => s >= s0 - 1e-6 && s <= s1 + 1e-6).sort((a, b) => a - b);
     for (let i = 1; i < cuts.length; i++) {
       const a = cuts[i - 1], b = cuts[i];
       if (b - a < 1e-4) continue;
@@ -385,4 +387,49 @@ export function lineWall(m: Model, paint: Paint, pts: P2[], low: number, top: nu
     m.block(f, paint, i > 1 ? -t : 0, f.len + (i < pts.length - 1 ? t : 0), low, top, -t, t, { skip: 'u', cast: true, hit: 'concrete' });
     if (ledge) for (const d of [t, -t]) m.ledge(f.at(0, top, d), f.at(f.len, top, d), ledge);
   }
+}
+
+/** Keeps the side of the outline where f <= 0; f is linear. */
+export function clip(poly: P2[], f: (p: P2) => number): P2[] {
+  const out: P2[] = [];
+  poly.forEach((a, i) => {
+    const b = poly[(i + 1) % poly.length], fa = f(a), fb = f(b);
+    if (fa <= 0) out.push(a);
+    if ((fa < 0 && fb > 0) || (fa > 0 && fb < 0)) { const t = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
+  });
+  return out;
+}
+export type Plane = (x: number, z: number) => number;
+export const planeOf = (part: RoofPart, i: number): Plane => (x, z) => part.h[i][2] + part.h[i][0] * (x - part.o[0]) + part.h[i][1] * (z - part.o[1]);
+/** A pitched roof plate: the lowest of its planes, with standing seams on top, a lined underside and a slim edge. */
+export function pitched(m: Model, poly: P2[], planes: Plane[], o: { top: Paint; under: Paint; edge: Paint; thick: number; seams?: Paint; every?: number }) {
+  const whole = wound(poly), h: Plane = (x, z) => Math.min(...planes.map((p) => p(x, z)));
+  const inner = (x: number, z: number) => { let hit = false; for (let i = 0, j = whole.length - 1; i < whole.length; j = i++) if (whole[i][1] > z !== whole[j][1] > z && x < ((whole[j][0] - whole[i][0]) * (z - whole[i][1])) / (whole[j][1] - whole[i][1]) + whole[i][0]) hit = !hit; return hit; };
+  planes.forEach((p, i) => {
+    const area2 = planes.reduce((q, k, j) => (j === i ? q : clip(q, (v) => p(...v) - k(...v) + (j < i ? 1e-7 : 0))), whole);
+    if (area2.length < 3) return;
+    m.cap(o.top, area2, p, true, { cast: true });
+    m.cap(o.under, area2, (x, z) => p(x, z) - o.thick, false, { cast: true });
+    const g: P2 = [p(1, 0) - p(0, 0), p(0, 1) - p(0, 0)], l = Math.hypot(...g);
+    if (!o.seams || l < 0.02) return;
+    const e: P2 = [-g[1] / l, g[0] / l], along = area2.map((v) => v[0] * e[0] + v[1] * e[1]);
+    for (let k = Math.min(...along) + 0.4; k < Math.max(...along) - 0.05; k += o.every ?? 0.9) {
+      const cut: P2[] = [];
+      area2.forEach((a, j) => { const b = area2[(j + 1) % area2.length], fa = along[j] - k, fb = along[(j + 1) % area2.length] - k; if (fa * fb < 0) { const t = fa / (fa - fb); cut.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } });
+      if (cut.length < 2) continue;
+      const [a, b] = p(...cut[0]) < p(...cut[1]) ? cut : [cut[1], cut[0]], w = 0.025, q = (v: P2, s: number): V3 => [v[0] + e[0] * w * s, p(...v) + 0.025, v[1] + e[1] * w * s];
+      const quad = [q(a, 1), q(a, -1), q(b, -1), q(b, 1)], up = (quad[1][0] - quad[0][0]) * (quad[2][2] - quad[0][2]) - (quad[2][0] - quad[0][0]) * (quad[1][2] - quad[0][2]) < 0;
+      m.face(o.seams, up ? quad : quad.reverse());
+    }
+  });
+  planes.forEach((p, i) => {
+    const part = wound(planes.reduce((q, k, j) => (j === i ? q : clip(q, (v) => p(...v) - k(...v) + (j < i ? 1e-7 : 0))), whole));
+    if (part.length < 3) return;
+    part.forEach((_, j) => {
+      const f = Frame.edge(part, j), c = f.flat(f.len / 2, 0.05);
+      if (f.len < 0.02 || inner(...c)) return;
+      const a = f.flat(0, 0), b = f.flat(f.len, 0), q: V3[] = [f.at(0, h(...a) - o.thick, 0), f.at(f.len, h(...b) - o.thick, 0), f.at(f.len, h(...b) + 0.03, 0), f.at(0, h(...a) + 0.03, 0)];
+      m.face(o.edge, q); m.shade(q);
+    });
+  });
 }

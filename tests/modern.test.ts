@@ -21,6 +21,8 @@ const solid = (r: LandmarkResult) => [...r.meshes].filter(([k]) => k !== 'caster
 const KNOWN: Record<string, { beyond?: number; share?: number; why: string }> = {
   '214110965': { beyond: 3.8, share: 0.96, why: 'the stone fin runs out past both ends, and part of the outline beside the drum is open to the sky' },
   '214110547': { beyond: 0.1, why: 'eaves of the generic Stetson Hall' },
+  '214110693': { beyond: 2.2, share: 0.91, why: 'the outline runs past the west side and the hipped east end; piers and pergola stand there' },
+  '214110696': { beyond: 2.7, share: 0.93, why: 'pergola at the east end; the louvred west bay is narrower than mapped' },
   '214111337': { beyond: 0.6, share: 0.85, why: 'the smaller stage tower and the raised block over the west doors are missing from the map data, and the west porch in the outline has no roof' },
 };
 
