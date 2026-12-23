@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import GUI from 'lil-gui';
 import { ChaseCamera } from './camera';
+import { Home } from './home';
 import { Input } from './input';
 import type { Level } from './level';
 import { Minimap } from './minimap';
@@ -33,17 +34,20 @@ const BEST_KEY = 'williams-skate-best';
 /** The campus is the game. ?level=park opens the test park, for tests only. */
 const chosen = () => new URLSearchParams(location.search).get('level') ?? 'campus';
 
+/** Home screen, map, pause and timed run. The test park goes without. */
+let home: Home | null = null;
+
 async function start() {
-  const bar = $('loadbar').firstElementChild as HTMLElement;
-  const progress = (f: number) => { bar.style.width = `${Math.round(f * 100)}%`; };
   const testPark = chosen() === 'park';
+  if (!testPark) home = new Home();
+  const bar = document.querySelector<HTMLElement>('#loadbar i');
+  const progress = (f: number) => { if (bar) bar.style.width = `${Math.round(f * 100)}%`; home?.progress(f); };
   // Pictures first: the campus asks for finished materials while it is being built.
   await loadArt((f) => progress(f * (testPark ? 1 : 0.5)));
   const level: Level = testPark ? park : await loadCampus(browserReader, (f) => progress(0.5 + f * 0.35), new URLSearchParams(location.search).get('planting') !== 'off');
   document.title = testPark ? level.title : 'Skate Williams College';
-  $('levelTitle').textContent = level.title;
-  $('levelHint').textContent = level.hint;
   $('credit').textContent = level.credit ?? '';
+  if ('campus' in level) home?.campus(level as CampusLevel);
   const canvas = $('view') as HTMLCanvasElement;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
@@ -77,13 +81,10 @@ async function start() {
   const perf = new Perf(view, renderer, world);
   // A changed preset builds new shaders: do all of it now, behind the menu.
   const settle = async () => { if (!ready) return; paused = true; draw(0); await view.warm(scene, chase.camera, level.scenery); draw(0); perf.settle(); paused = false; last = 0; };
-  const readout = pictureSettings(perf, () => canvas.focus());
+  const readout = pictureSettings(perf, () => { if (!home?.open) canvas.focus(); });
   quality.onChange(settle);
 
   // ---- keys
-  const help = $('help');
-  const toggleHelp = () => { help.classList.toggle('hidden'); canvas.focus(); };
-  $('start').onclick = toggleHelp;
   const respawn = (toStart: boolean) => { skater.reset(toStart); chase.snap(skater); view.cut(); };
   const benchmark = async (rideSeconds = 12) => {
     paused = true;
@@ -100,17 +101,9 @@ async function start() {
     for (const key of Object.keys(tuning) as (keyof typeof tuning)[]) gui.add(tuning, key, 0, Math.max(1, tuning[key] * 3));
     gui.add({ copy: () => navigator.clipboard?.writeText(JSON.stringify(tuning, null, 2)).catch(() => {}) }, 'copy').name('Copy values');
   };
-  const goTo = (s: { pos: THREE.Vector3; yaw: number }) => { skater.place(s.pos.clone(), s.yaw); chase.snap(skater); view.cut(); };
-  const spotList = $('spots');
-  (level.spots ?? []).forEach((s, i) => {
-    const b = document.createElement('button');
-    b.textContent = `${i + 1} ${s.name}`;
-    b.onclick = () => { goTo(s); help.classList.add('hidden'); canvas.focus(); };
-    spotList.append(b);
-  });
   input.onKey = {
-    ...Object.fromEntries((level.spots ?? []).map((s, i) => [`Digit${i + 1}`, () => goTo(s)])),
-    KeyR: () => respawn(false), KeyT: () => respawn(true), KeyH: toggleHelp, Tab: togglePanel, KeyP: () => readout.toggle(), KeyC: copy, KeyB: () => benchmark(),
+    ...home?.keys,
+    KeyR: () => respawn(false), KeyT: () => respawn(true), Backquote: togglePanel, KeyP: () => readout.toggle(), KeyC: copy, KeyB: () => benchmark(),
   };
 
   // ---- one physics step
@@ -187,15 +180,20 @@ async function start() {
   view.finish();
   chase.snap(skater);
   draw(0);
-  $('loading').remove();
+  document.getElementById('loading')?.remove();
   perf.settle();
   ready = true;
+  home?.ready({
+    canvas, skater, scoring, chase, physics, rider: rider.group, draw, busy: () => world.busy(), cut: () => view.cut(),
+    view: (camera, focus, dt) => { frame(focus, camera); view.render(scene, camera, dt); },
+  });
 
   let clock = 100; // for the test hook
   let bank = 0;
   renderer.setAnimationLoop(() => {
     const now = performance.now();
     if (paused) return;
+    if (home?.frame(now)) { last = bank = 0; return; }
     if (last && now - last < 10.5) return; // 60 a second is the goal; faster screens skip every other turn
     const ms = last ? now - last : 1000 / 60;
     last = now;
@@ -211,6 +209,7 @@ async function start() {
     }
     perf.frame(ms, work);               // the time up to this frame belongs to what the last one did
     draw(dt);
+    home?.play(dt);
     work = performance.now() - now;
     perf.note(world.busy());
     perf.note(view.tune(ms / 1000));
@@ -220,7 +219,7 @@ async function start() {
   // Test hook: drive the game step by step, independent of frame rate.
   Object.assign(window, {
     game: {
-      level,
+      level, home,
       skater, scoring, camera: chase.camera, renderer, view, scene, quality, perf, benchmark, finish, finishNames,
       /** Draw from any point, for screenshots. */
       shoot: (from: number[], to: number[], fov = 50, settle = 12) => {
@@ -265,5 +264,6 @@ async function start() {
 start().catch((e) => {
   console.error(e);
   document.getElementById('loading')?.remove();
-  $('message').textContent = 'The game could not start. It needs a browser with WebGL 2.';
+  const why = 'The game could not start. It needs a browser with WebGL 2.';
+  if (home) home.fail(why); else $('message').textContent = why;
 });

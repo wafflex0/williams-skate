@@ -62,6 +62,9 @@ export class Scoring {
     this.message = `Landed +${score.toLocaleString('en-US')}`;
   }
 
+  /** A new game: no points, and no trick has been done yet. The best combo stays. */
+  fresh() { this.total = 0; this.combo = []; this.hold = null; this.message = ''; this.used.clear(); }
+
   private repeat(name: string) {
     const n = this.used.get(name) ?? 0;
     this.used.set(name, n + 1);

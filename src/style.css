@@ -13,32 +13,13 @@ html, body { height: 100%; overflow: hidden; background: #a9c4d8; color: #fff; f
 #balance i { position: absolute; top: -6px; left: 50%; width: 6px; height: 20px; margin-left: -3px; border-radius: 3px; background: #1c1c22; }
 #balance.vertical { width: 8px; height: 150px; left: 58%; top: 40%; margin: 0; background: linear-gradient(#d8432f, #fffc 30%, #fffc 70%, #d8432f); }
 #balance.vertical i { left: -6px; width: 20px; height: 6px; margin: -3px 0 0; }
-#help { position: fixed; top: 18px; right: 22px; width: min(380px, calc(100vw - 32px)); max-height: calc(100vh - 36px); overflow: auto; padding: 20px 22px; border-radius: 10px; background: #231633ee; }
-#help h1 { font-size: 26px; line-height: 1.1; margin-bottom: 6px; }
-#help dl { display: grid; grid-template-columns: 84px 1fr; gap: 5px 10px; margin: 14px 0; }
-#help dt { font-weight: 700; color: #ffcf33; }
-#pad { font-size: 14px; }
-#help button { margin-top: 14px; width: 100%; min-height: 46px; border: 0; border-radius: 6px; background: #ffcf33; color: #231633; font: inherit; font-weight: 700; cursor: pointer; }
-#help button:focus-visible { outline: 3px solid #fff; }
 .hidden { display: none; }
 #where { position: fixed; left: 22px; bottom: 30px; pointer-events: none; text-shadow: 0 1px 3px #0009; }
 #map { display: none; width: 160px; height: 160px; border-radius: 50%; border: 3px solid #fffc; margin-bottom: 6px; }
 #place { font-weight: 700; max-width: 260px; }
 #credit { position: fixed; left: 22px; bottom: 8px; font-size: 12px; text-shadow: 0 1px 3px #000c; pointer-events: none; }
-#spots { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
-#spots:empty { display: none; }
-#spots button { flex: 1 1 auto; min-height: 36px; padding: 4px 10px; border-radius: 6px; border: 2px solid #ffcf3366; background: none; color: #fff; font: inherit; }
-#spots button:focus-visible { outline: 3px solid #fff; }
 @media (max-height: 520px) { #map { width: 96px; height: 96px; } }
 #loading { position: fixed; inset: 0; z-index: 5; display: grid; place-content: center; gap: 18px; background: #231c2f; text-align: center; font-size: 28px; font-weight: 700; }
 #loadbar { width: 260px; height: 4px; border-radius: 2px; background: #fff2; overflow: hidden; }
 #loadbar i { display: block; width: 0; height: 100%; background: #e9b44c; transition: width .15s; }
-#look { display: flex; justify-content: space-between; align-items: center; margin: 0 0 10px; font-size: 15px; }
-#look select { font: inherit; color: #fff; background: #0006; border: 1px solid #fff4; border-radius: 5px; padding: 4px 8px; }
-#look option { color: #222; }
-#picture { font-size: 14px; margin-bottom: 10px; }
-#picture summary { cursor: pointer; }
-#effects { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; margin-top: 8px; }
-#effects label { display: flex; gap: 6px; align-items: center; }
-#effects .unused { opacity: .5; }
 #meter { position: fixed; left: 22px; top: 96px; padding: 6px 10px; border-radius: 6px; background: #0008; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre; pointer-events: none; }
