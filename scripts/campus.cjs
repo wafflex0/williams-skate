@@ -1,6 +1,6 @@
 // Takes screenshots of the built campus and counts what is drawn. Run `npm run build` first.
 // node scripts/campus.cjs OUTDIR name:cam:x,z,height,yaw,pitch[,fov] name:skate:x,z,speed,yaw[,seconds] ...
-// or name:spot:N for the Nth start place.
+// push and ollie take the same numbers as skate. Or name:spot:N for the Nth start place.
 // cam is a free camera, skate is behind the skater. Yaw 0 looks north, positive turns left.
 // QUALITY=low|medium|high, SIZE=1600x900, SETTLE=frames.
 const { chromium } = require('playwright');
@@ -37,7 +37,12 @@ const server = createServer((q, r) => {
     const info = await page.evaluate(([kind, n, settle]) => {
       const g = window.game, spot = kind === 'spot' ? g.level.spots[n[0]] : null;
       const [x, z, h, yaw, pitch] = spot ? [spot.pos.x, spot.pos.z, 3, spot.yaw, 0.8] : n, y = g.level.ground.heightAt(x, z);
-      if (kind !== 'cam') { g.place(x, y, z, h, yaw); g.advance(pitch || 1.2); }
+      if (kind !== 'cam') {
+        g.place(x, y, z, h, yaw);
+        if (kind === 'push') g.advance(pitch || 0.9, { push: true });
+        else if (kind === 'ollie') { g.advance(0.45, { pop: true }); g.advance(pitch || 0.34); }
+        else g.advance(pitch || 1.2);
+      }
       else {
         g.place(x, y, z, 0, yaw);
         const c = Math.cos(pitch || 0), at = [x, y + h, z];

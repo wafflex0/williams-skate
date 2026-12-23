@@ -10,7 +10,7 @@ import { spots } from './spots';
 import { MeshBuilder } from './geometry';
 import { CampusGround, groundMeshes } from './ground';
 import { addLandmark, append, builtSteps, landmarkCover, sinkGround } from './landmarks';
-import { tidyGround } from './tidy';
+import { levelChapinDrive, tidyGround } from './tidy';
 import { farColor, worldMaterial, type WorldKind } from './materials';
 import { treesOf, trunkRadius, type Tree } from './trees';
 
@@ -169,6 +169,7 @@ export async function loadCampus(read: Reader, onProgress?: (done: number) => vo
   const world = await loadWorld(read, plants);
   const { campus } = world;
   tidyGround(world);
+  levelChapinDrive(world);
   const ground = new CampusGround(world);
   const scenery = new Group();
   scenery.name = 'campus';
