@@ -53,6 +53,7 @@ function shape(m: Model, { data, ground }: LandmarkContext, fine: boolean) {
   facade(m, E, fine, { low: BT - 0.05, brick: BT, under: (s) => hA(...E.flat(s, 0)) - T, ground: g(E), rows: [], step: 9, wide: 1 });
   // Back of this wing, and its west gable above the louvred bay.
   wall(A.move(0, -deepA + over).turn(2), hA, { from: -28, to: -a0, step: 3.3 });
+  wall(A.move(0, -deepA + over).turn(2), hA, { from: -a1, to: -a1 + 13, rows: [] });
   const W = sized(A.move(a0, -deepA + over).turn(-1), wideA);
   wall(W, hA, { ribbon: false, to: 4.2, step: 3 }); m.wall(W, BRICK, 4.2, wideA, low, BT);
   gable(m, W, fine, BT, (s) => hA(...W.flat(s, 0)) - T, wideA / 2);
@@ -73,7 +74,7 @@ function shape(m: Model, { data, ground }: LandmarkContext, fine: boolean) {
 
   // ---- east side of the long wing: limestone base on the slope, brick in three lengths, a tall strip of glass
   const Be = B.move(0, -over), cut0 = 13.2, cut1 = 15.2, baseY = -2.75;
-  wall(Be, hB, { from: 0.6, to: cut0, stone: baseY, step: 2.9 }); wall(Be, hB, { from: cut1, to: 30.4, stone: baseY, step: 2.9 }); wall(Be, hB, { from: 30.8, to: b1, stone: baseY, step: 3.6 });
+  wall(Be, hB, { from: 0.6, to: cut0, stone: baseY, step: 2.9 }); wall(Be, hB, { from: -5, to: 0.6, rows: [] }); wall(Be, hB, { from: cut1, to: 30.4, stone: baseY, step: 2.9 }); wall(Be, hB, { from: 30.8, to: b1, stone: baseY, step: 3.6 });
   m.wall(Be, PANEL2, 30.4, 30.8, low, (s) => hB(...Be.flat(s, 0)) - T, [], { d: -0.13 });
   m.wall(Be, STONE, cut0, cut1, low, baseY, [], { d: -0.02 });
   m.glazing(Be, cut0, cut1, baseY, 7.3, -0.05, { cols: 2, bars: fine ? [-1.4, -0.1, 1.2, 2.5, 3.8, 5.1, 6.3] : [], frame: STEEL, glass: CLEAR, out: 0.16, ends: true });

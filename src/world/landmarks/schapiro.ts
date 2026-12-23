@@ -34,6 +34,8 @@ function shape(m: Model, { data, ground }: LandmarkContext, fine: boolean) {
   const inner = A.local(B.flat(20, 2))[0], S = A.move(0, -over);
   m.glazing(S, inner - 2, inner + 3.4, low, BT, 0, { module: fine ? 1.35 : 6, bars: fine ? [-1.9, -0.6, 0.9, 2.2, 3.5] : [], frame: STEEL, glass: CLEAR });
   wall(S, hA, { from: inner + 3.4, to: a1, shades: true });
+  // The short piece of the same wall on the far side of the other wing.
+  wall(S, hA, { from: a0, to: A.local(B.flat(26, -deepB + over))[0] + 1.5, rows: [] });
   const Nw = A.move(0, -deepA + over).turn(2);
   wall(Nw, hA, { from: -a1, to: -a0, step: 3.4 });
   const W = A.move(a0, -deepA + over).turn(-1), wide = deepA - 2 * over;
