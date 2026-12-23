@@ -18,9 +18,10 @@ from scipy import ndimage as nd
 from shapely.geometry import LineString, Polygon, box
 from shapely.ops import unary_union
 
+import greens
 import surfaces
 import trees
-from common import CACHE, CELL, E0, E1, H0, N0, N1, OSM, OUT, RAW, S0, TILE, W0, Raster, to_ll
+from common import CACHE, CELL, DATUM, E0, E1, H0, N0, N1, OSM, OUT, RAW, S0, TILE, W0, Raster, to_ll
 
 KINDS = surfaces.KINDS
 CUT = 255
@@ -143,9 +144,9 @@ def main():
         if f.endswith('.bin.gz') or f == 'campus.json.gz':
             os.unlink(os.path.join(OUT, f))
     osm = OSM()
-    campus = osm.campus
+    campus = osm.boundary
     near = campus.buffer(60)
-    tiles = [(tx, tz) for tx in range(-6, 8) for tz in range(-8, 8) if tile_box(tx, tz).intersects(near)]
+    tiles = [(tx, tz) for tx in range(-6, 8) for tz in range(-8, 8) if tile_box(tx, tz).intersects(near) and box(W0, S0, E1, N1).contains(tile_box(tx, tz))]
     area = unary_union([tile_box(*t) for t in tiles])
     print(len(tiles), 'tiles', area.bounds, area.area / 1e4, 'ha')
 
@@ -166,6 +167,8 @@ def main():
     ty = R.sample(tr[:, 0], tr[:, 1])
     print('trees', len(tr), 'conifer', int(tr[:, 4].sum()))
 
+    green = greens.classify(osm, np.kron(dem, np.ones((2, 2), 'f4')), foot, [p for v in polys.values() for p in v])
+    print('greens', dict(zip(greens.GREENS, np.bincount(green.ravel(), minlength=5))))
     size = {}
     manifest = []
     for tx, tz in tiles:
@@ -176,6 +179,8 @@ def main():
         h = h.astype('i2')
         code, meshes, fine = cut_tile(tx, tz, by_kind)
         sec = {'h': np.diff(h, axis=1, prepend=0).astype('i2'), 'c': code, 's': fine}
+        r0, c0 = int(N1 - tb[3]), int(tb[0] - W0)
+        sec['g'] = green[r0:r0 + TILE, c0:c0 + TILE]
         for k, (v, i) in meshes.items():
             o = np.lexsort((v[:, 0], v[:, 1] // 512))  # neighbours in space are neighbours in the file, which compresses
             back = np.empty_like(o)
@@ -210,8 +215,8 @@ def main():
         if t.get('barrier') in ('wall', 'retaining_wall', 'fence') and len(p) > 1 and LineString(p).intersects(area):
             barriers.append({'id': wid, 'kind': t['barrier'], 'height': t.get('height'), 'line': loc(p)})
     campus_out = {
-        'origin': {'crs': 'EPSG:26918', 'E': E0, 'N': N0, 'height': H0, 'lonlat': [round(v, 6) for v in to_ll.transform(E0, N0)]},
-        'tile': TILE, 'cell': CELL, 'kinds': KINDS, 'tiles': manifest,
+        'origin': {'crs': 'EPSG:26918', 'E': E0, 'N': N0, 'height': H0, 'lonlat': [round(v, 6) for v in to_ll.transform(E0 - DATUM[0], N0 - DATUM[1])]},
+        'tile': TILE, 'cell': CELL, 'kinds': KINDS, 'greens': greens.GREENS, 'tiles': manifest,
         'far': {'cell': 32, 'cols': far.shape[1], 'rows': far.shape[0], 'x': 644096 - E0 + 16, 'z': N0 - 4733504 + 16},
         'boundary': [loc(p.exterior.coords[:-1]) for p in getattr(campus, 'geoms', [campus])],
         'buildings': out,

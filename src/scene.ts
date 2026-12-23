@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
-import { rails, solids } from './park';
+import type { Level } from './level';
 import { extrude } from './physics';
 import type { Surface } from './tuning';
 
@@ -52,7 +52,7 @@ function texture(kind: Surface): THREE.CanvasTexture {
 }
 const tileSize: Record<Surface, number> = { asphalt: 4, concrete: 2.5, brick: 1.7, wood: 2.4, grass: 4, stairs: 2 };
 
-export function buildScene(renderer: THREE.WebGLRenderer) {
+export function buildScene(renderer: THREE.WebGLRenderer, level: Level) {
   const scene = new THREE.Scene();
   const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(58), THREE.MathUtils.degToRad(50));
 
@@ -70,7 +70,7 @@ export function buildScene(renderer: THREE.WebGLRenderer) {
   scene.environment = new THREE.PMREMGenerator(renderer).fromScene(envScene, 0, 1, 5000).texture;
   scene.environmentIntensity = 0.35;
   scene.add(sky);
-  scene.fog = new THREE.Fog(0xb9cbd8, 60, 420);
+  scene.fog = new THREE.Fog(0xb9cbd8, ...(level.fog ?? [60, 420]));
 
   const sun = new THREE.DirectionalLight(0xffe8c8, 3.4);
   sun.castShadow = true;
@@ -89,7 +89,7 @@ export function buildScene(renderer: THREE.WebGLRenderer) {
     }
     return mats.get(key)!;
   };
-  for (const s of solids) {
+  for (const s of level.solids) {
     const { positions, indices } = extrude(s);
     let geo: THREE.BufferGeometry = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -121,7 +121,7 @@ export function buildScene(renderer: THREE.WebGLRenderer) {
   const down = new THREE.Raycaster();
   const blocks = scene.children.filter((o) => o instanceof THREE.Mesh && o !== (sky as unknown));
   scene.updateMatrixWorld(true);
-  for (const r of rails) {
+  for (const r of level.rails) {
     if (r.kind === 'ledge') {
       const inset = new THREE.Vector3(0, -0.02, 0);
       bar(r.a.clone().add(inset), r.b.clone().add(inset), 0.022); // steel edge
@@ -136,7 +136,8 @@ export function buildScene(renderer: THREE.WebGLRenderer) {
       if (hit) bar(top, hit.point, 0.025);
     }
   }
-  trees(scene);
+  if (level.scenery) scene.add(level.scenery);
+  else trees(scene);
 
   const follow = (p: THREE.Vector3) => {
     // Snap to whole metres so shadow edges do not shimmer.

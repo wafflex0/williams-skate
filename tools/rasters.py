@@ -68,7 +68,7 @@ class Grids:
         v = np.where(n > 0.05, blur(self.s) / np.maximum(n, 1e-3), np.nan)
         a, b = np.nanmedian(v[roads]), np.nanmedian(v[grass])
         print('asphalt, grass intensity', a, b)
-        v = 8000 + (v - a) * 20000 / (b - a)
+        v = 7550 + (v - a) * 13200 / (b - a)
         return dict(dsm=fill(self.dsm, -1e9), solid=fill(self.solid, -1e9), ground=fill(self.ground, 1e9),
                     inten=v.astype('f4'), hits=self.hits.reshape(H, W), low=self.low.reshape(H, W))
 

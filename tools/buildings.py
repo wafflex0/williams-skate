@@ -1,12 +1,15 @@
 """Footprints + lidar -> named buildings with heights and simple roofs."""
+import hashlib
 import json
 import os
+import pickle
 from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 import shapely
 from rasterio import features
 from rasterio.transform import from_origin
+from scipy import ndimage as nd
 from shapely import affinity
 from shapely.geometry import Point, Polygon
 from shapely.strtree import STRtree
@@ -61,8 +64,48 @@ def align(poly, tall, dem_shape):
     return -k[1] / 2, k[0] / 2, frac[0, 0], frac[k]
 
 
+def spikes(poly, parts, x, y, z):
+    """Things standing on the roof (chimneys, cupolas, domes): [x, y, width, top], tallest first."""
+    if not len(x):
+        return []
+    roof = np.full(len(x), -1e9)
+    for p, pl in parts:
+        m = shapely.contains_xy(p.buffer(.3), x, y)
+        roof[m] = np.maximum(roof[m], lowest(pl, x[m] - p.centroid.x, y[m] - p.centroid.y))
+    up = (z > roof + 1.0) & (roof > -1e8)
+    b = poly.bounds
+    g = np.zeros((int((b[3] - b[1]) * 2) + 3, int((b[2] - b[0]) * 2) + 3), 'i4')
+    i, j = ((y - b[1]) * 2).astype(int) + 1, ((x - b[0]) * 2).astype(int) + 1
+    np.add.at(g, (i[up], j[up]), 1)
+    lab, n = nd.label(nd.binary_dilation(g > 0, np.ones((3, 3))))
+    out = []
+    own = lab[i, j]
+    for k in range(1, n + 1):
+        m = up & (own == k)
+        if m.sum() < 3:
+            continue
+        w = max(np.ptp(x[m]), np.ptp(y[m]))
+        rise = float((z[m] - roof[m]).max())
+        if w < 9 and rise > .5 * w:
+            c = m & (z > z[m].max() - max(1, rise * .5))
+            out.append([float(np.median(x[c])), float(np.median(y[c])), float(max(.7, w)), float(np.percentile(z[m], 98)), rise])
+    return sorted(out, key=lambda a: -a[3])[:12]
+
+
 def work(job):
     poly, x, y, z = job
+    key = hashlib.md5(poly.wkb + z.tobytes() + open(os.path.join(HERE, 'roofs.py'), 'rb').read()).hexdigest()
+    path = os.path.join(CACHE, 'fits', key)
+    if os.path.exists(path):
+        fit = pickle.load(open(path, 'rb'))
+    else:
+        fit = fitted(poly, x, y, z)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        pickle.dump(fit, open(path, 'wb'))
+    return (*fit, spikes(poly, fit[0], x, y, z))
+
+
+def fitted(poly, x, y, z):
     try:
         return fit_building(poly, x, y, z)
     except Exception as e:  # keep the building even if the roof fit fails
@@ -71,7 +114,7 @@ def work(job):
 
 def build(area, osm=None):
     osm = osm or OSM()
-    ident = json.load(open(os.path.join(HERE, 'identities.json')))
+    ident = json.load(open(os.path.join(HERE, 'campus_buildings.json')))
     g = np.load(os.path.join(CACHE, 'grids.npz'))
     dem = Raster(np.load(os.path.join(CACHE, 'dem.npy')), 1)
     dem2 = np.kron(dem.a, np.ones((2, 2), 'f4'))
@@ -175,8 +218,9 @@ def build(area, osm=None):
         ground = float(np.median(gz))
         who = ident['buildings'].get(b['id']) or b.get('ident') or {}
         err = ok = None
+        tops_ = []
         if j:
-            parts, err, ok = next(fits)
+            parts, err, ok, tops_ = next(fits)
             src = b['src']
         else:
             pub = {'wcma-new': (12.8, 'published (42 ft, https://www.fastepp.com/portfolio/williams-college-museum-of-art/)')}.get(b['id'])
@@ -210,11 +254,13 @@ def build(area, osm=None):
             'id': b['id'], 'name': who.get('name') or t.get('name'), 'nameEvidence': who.get('nameEvidence') or ('OpenStreetMap name tag' if t.get('name') else ('college map label' if who else None)),
             'address': (t.get('addr:housenumber', '') + ' ' + t.get('addr:street', '')).strip() or None,
             'campus': b['campus'], 'footprint': b['foot'], 'area': round(q.area, 1),
-            'height': round(float(max(tops.max(), cz.max()) - ground), 1), 'mainHeight': round(float(cz[np.argmax(areas)] - ground), 1), 'heightSource': src,
+            'height': round(float(max(tops.max(), cz.max()) - ground), 1), 'top': round(float(max([tops.max(), cz.max()] + [k[3] for k in tops_]) - ground), 1), 'mainHeight': round(float(cz[np.argmax(areas)] - ground), 1), 'heightSource': src,
             'fitError': None if err is None else round(err, 2), 'fitShare': ok if ok is None or isinstance(ok, str) else round(ok, 2),
             'roof': roof_label(parts), 'ground': round(ground - H0, 2), 'base': round(float(gz.min()) - H0, 2),
             'wall': who.get('wall') or ('clapboard' if q.area < 420 else 'brickWall'), 'wallEvidence': who.get('wallEvidence'),
             'x': round(q.centroid.x - E0, 1), 'z': round(N0 - q.centroid.y, 1),
+            'look': who.get('look'),
+            'spikes': [[round(a - E0, 1), round(N0 - c, 1), round(w, 1), round(t_ - H0, 1), round(r_, 1)] for a, c, w, t_, r_ in tops_],
             'outline': [[round(a - E0, 2), round(N0 - c, 2)] for a, c in q.exterior.coords[:-1]],
             'parts': [],
         }

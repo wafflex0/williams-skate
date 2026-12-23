@@ -5,7 +5,7 @@ import xml.etree.ElementTree as ET
 
 import numpy as np
 from pyproj import Transformer
-from shapely.geometry import LineString
+from shapely.geometry import LineString, Polygon
 from shapely.ops import polygonize, unary_union
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -59,6 +59,14 @@ class OSM:
     @property
     def campus(self):
         return self.multipolygon(CAMPUS_RELATION)
+
+    @property
+    def boundary(self):
+        """College land plus the public streets that run through it. This follows the dashed boundary in the
+        college's April 2023 campus plan (PDF pages 8 and 13), which also includes Route 2 and Spring Street."""
+        g = self.campus.buffer(45, join_style='mitre').buffer(-45, join_style='mitre')
+        g = max(getattr(g, 'geoms', [g]), key=lambda a: a.area)
+        return Polygon(g.exterior).simplify(1)
 
 
 class Raster:

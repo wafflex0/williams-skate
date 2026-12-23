@@ -2,19 +2,40 @@ import * as THREE from 'three';
 import GUI from 'lil-gui';
 import { ChaseCamera } from './camera';
 import { Input } from './input';
+import type { Level } from './level';
+import { Minimap } from './minimap';
+import { park } from './park';
 import { Physics } from './physics';
 import { Rider } from './rider';
 import { buildScene } from './scene';
 import { Scoring } from './scoring';
 import { idleInput, Skater, type SkateInput } from './skater';
 import { tuning } from './tuning';
+import { loadCampus, type CampusLevel } from './world/campus';
+import { browserReader } from './world/data';
 
 const STEP = 1 / 120;
 const $ = (id: string) => document.getElementById(id)!;
 const BEST_KEY = 'williams-skate-best';
 
+/** ?level=park or #park opens the test park; the campus is the default. */
+function chosen(): string {
+  return new URLSearchParams(location.search).get('level') ?? (location.hash.slice(1) || 'campus');
+}
+
 async function start() {
-  const physics = await Physics.create();
+  const level: Level = chosen() === 'park' ? park : await loadCampus(browserReader);
+  document.title = `Williams Skate: ${level.title}`;
+  $('levelTitle').textContent = level.title;
+  $('levelHint').textContent = level.hint;
+  $('credit').textContent = level.credit ?? '';
+  document.querySelectorAll<HTMLAnchorElement>('#levels a').forEach((a) => {
+    const id = a.hash.slice(1);
+    if (id === level.id) a.setAttribute('aria-current', 'page');
+    // The hash works in a page opened from a file as well as from a server.
+    a.onclick = (e) => { e.preventDefault(); if (id === level.id) return; history.replaceState(null, '', `${location.pathname}#${id}`); location.reload(); };
+  });
+  const physics = await Physics.create(level);
   const canvas = $('view') as HTMLCanvasElement;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.shadowMap.enabled = true;
@@ -22,7 +43,7 @@ async function start() {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.62;
 
-  const { scene, follow } = buildScene(renderer);
+  const { scene, follow } = buildScene(renderer, level);
   const skater = new Skater(physics);
   const rider = new Rider(physics);
   scene.add(rider.group);
@@ -31,6 +52,7 @@ async function start() {
   try { scoring.best = Number(localStorage.getItem(BEST_KEY)) || 0; } catch { /* storage blocked */ }
   let savedBest = scoring.best;
   const input = new Input();
+  const map = 'campus' in level ? new Minimap($('map') as HTMLCanvasElement, level as CampusLevel) : null;
 
   const resize = () => {
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -70,7 +92,11 @@ async function start() {
   // ---- HUD
   let shown = '';
   const text = (id: string, t: string) => { const el = $(id); if (el.textContent !== t) el.textContent = t; };
+  let placeTime = 1;
   const hud = (dt: number) => {
+    placeTime += dt;
+    if (level.placeAt && (placeTime > 0.25 || !dt)) { placeTime = 0; text('place', level.placeAt(skater.pos.x, skater.pos.z)); }
+    map?.draw(skater.pos.x, skater.pos.z, chase.heading);
     text('total', scoring.total.toLocaleString('en-US'));
     text('best', `Best combo ${scoring.best.toLocaleString('en-US')}`);
     text('speed', `${(skater.speed * 2.237).toFixed(0)} mph`);
@@ -125,7 +151,7 @@ async function start() {
   // Test hook: drive the game step by step, independent of frame rate.
   Object.assign(window, {
     game: {
-      skater, scoring, camera: chase.camera, renderer,
+      level, scene, skater, scoring, camera: chase.camera, renderer,
       pause: (p: boolean) => { paused = p; },
       place: (x: number, y: number, z: number, speed = 0, yaw = 0) => {
         skater.place(new THREE.Vector3(x, y, z), yaw);

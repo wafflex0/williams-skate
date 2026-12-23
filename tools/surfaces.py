@@ -14,6 +14,7 @@ from scipy import ndimage as nd
 from shapely.geometry import LineString, Polygon, box
 from shapely.ops import unary_union
 
+import basemap
 from common import CACHE, E1, N1, OSM, S0, W0
 
 KINDS = ['grass', 'asphalt', 'concrete', 'brickPaving', 'gravel', 'water']
@@ -151,12 +152,27 @@ def build(osm, area, footprints):
     road = unary_union([s for k in ('asphalt', 'concrete', 'brickPaving') for r, s in layers[k] if r])
     road = road.buffer(3, quad_segs=4).buffer(-3, quad_segs=4)
     houses = unary_union(footprints)
+    plan = basemap.load()
+    if plan:
+        # Where the college plan is confirmed, its curbs and walk edges replace the ribbons, which only have even widths.
+        curb, walk, green = (unary_union(plan[k]).intersection(area) for k in ('asphalt', 'concrete', 'grass'))
+        firm = unary_union([curb, walk])
+        tidy = lambda g, r: g.buffer(-r, quad_segs=2).buffer(r, quad_segs=2)
+        small = unary_union([p for p in plan['grass'] if p.area < 1200])
+        road = unary_union([tidy(road.difference(curb).difference(small), .8).buffer(.3), curb])
+        for k in ('asphalt', 'concrete', 'brickPaving', 'gravel'):
+            layers[k] = [(r, s if r else tidy(s.difference(firm), .45).buffer(.2).intersection(s)) for r, s in layers[k]]
+        # Add the plan's edges.
+        layers['concrete'] = [(r, s) for r, s in layers['concrete']] + [(False, walk)]
+        stats['basemap_m2'] = {k: round(sum(p.area for p in v)) for k, v in plan.items()}
 
     # Paved ground that nobody mapped (driveways, lots, courts): dark in the laser image, not road, not water.
     known = unary_union([road] + [s for k in KINDS for _, s in layers[k]])
     fields = unary_union([Polygon(p).buffer(2) for p, t, _ in osm.ways.values() if len(p) > 3 and t.get('leisure') in ('pitch', 'track') and t.get('sport') not in ('tennis', 'basketball')]
                          + [s.buffer(6) for _, s in layers['water']])
     found = unmapped(inten, dark, known, fields, houses, area)
+    if plan:
+        found = found.difference(green)
     road_all = unary_union([road, found]).buffer(0.6, quad_segs=2).buffer(-0.6, quad_segs=2)
 
     done = road_all
