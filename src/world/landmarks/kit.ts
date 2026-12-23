@@ -401,9 +401,9 @@ export class Elevation {
    * Gothic window: splayed stone surround, mullions, cusped-looking heads and upper lights.
    * `spring` is where the arch starts, `rise` its height.
    */
-  gothic(c: number, y: number, w: number, spring: number, rise: number, o: { stone: Mat; lights: number; splay?: number; deep?: number; hood?: boolean; louvre?: Mat; circle?: boolean; transom?: number; bar?: number; band?: number; }) {
+  gothic(c: number, y: number, w: number, spring: number, rise: number, o: { stone: Mat; frame?: Mat; lights: number; splay?: number; deep?: number; hood?: boolean; louvre?: Mat; circle?: boolean; transom?: number; bar?: number; band?: number; }) {
     const k = this.kit, n = w > 2.5 ? 7 : 4, deep = o.deep ?? 0.35, sp = o.splay ?? 0.18;
-    const back = o.louvre ?? GLASS;
+    const back = o.louvre ?? GLASS, fr = o.frame ?? o.stone;
     if (k.far) { this.sheet(back, arched(c, w, y, spring, rise, 'pointed', 2), 0.03, []); return; }
     const outer = arched(c, w + 2 * sp, y - sp, spring, rise + sp * 1.2, 'pointed', n), inner = arched(c, w, y, spring, rise, 'pointed', n);
     this.holes.push(outer);
@@ -413,23 +413,23 @@ export class Elevation {
     this.band(o.stone, outer, 0, -deep, false, true, inner);
     this.sheet(back, inner, -deep - 0.02, []);
     const bar = o.bar ?? 0.09, d0 = -deep - 0.02, d1 = -deep + 0.09, curve = archCurve(c, w, spring, rise, 'pointed', n), lw = w / o.lights, top = (s: number) => archTop(curve, s) ?? spring;
-    for (let i = 1; i < o.lights; i++) { const s = c - w / 2 + lw * i; this.strip(o.stone, [[s, y], [s, o.circle && o.lights === 2 ? spring : top(s)]], bar, d0, d1); }
+    for (let i = 1; i < o.lights; i++) { const s = c - w / 2 + lw * i; this.strip(fr, [[s, y], [s, o.circle && o.lights === 2 ? spring : top(s)]], bar, d0, d1); }
     for (let i = 0; i < o.lights; i++) {
       const s = c - w / 2 + lw * (i + 0.5), h = lw * 0.75, mid = Math.abs(i + 0.5 - o.lights / 2) / o.lights;
       const from = o.circle ? spring : Math.min(spring + rise * (0.32 - mid * 0.5), top(s - Math.sign(s - c || 1) * -lw / 2 * 0.98) - 0.02, top(s) - h - 0.1);
       for (const e of o.transom ? [from, o.transom] : [from]) {
         const a = archCurve(s, lw, e, h, 'pointed', 4);
-        this.strip(o.stone, a.filter((p) => p[1] <= (archTop(curve, p[0]) ?? (p[1] <= spring + 0.01 ? 1e9 : -1e9)) + 0.01), bar * 0.8, d0, d1 - 0.02);
-        if (!(o.circle && e === from)) this.strip(o.stone, [[s, e + h], [s, e === from ? top(s) : e + h + 0.01]], bar * 0.6, d0, d1 - 0.03);
+        this.strip(fr, a.filter((p) => p[1] <= (archTop(curve, p[0]) ?? (p[1] <= spring + 0.01 ? 1e9 : -1e9)) + 0.01), bar * 0.8, d0, d1 - 0.02);
+        if (!(o.circle && e === from)) this.strip(fr, [[s, e + h], [s, e === from ? top(s) : e + h + 0.01]], bar * 0.6, d0, d1 - 0.03);
       }
-      if (o.transom) this.strip(o.stone, [[s - lw / 2, o.transom + h + 0.06], [s + lw / 2, o.transom + h + 0.06]], bar * 0.9, d0, d1 - 0.01);
+      if (o.transom) this.strip(fr, [[s - lw / 2, o.transom + h + 0.06], [s + lw / 2, o.transom + h + 0.06]], bar * 0.9, d0, d1 - 0.01);
     }
     if (o.circle) {
       const r = Math.min(lw * 0.42, rise * 0.24), v = spring + rise - r * 1.75;
-      this.strip(o.stone, Array.from({ length: 13 }, (_, i): P => [c + r * Math.cos((i * Math.PI) / 6), v + r * Math.sin((i * Math.PI) / 6)]), bar * 0.8, d0, d1 - 0.02);
-      for (let i = 0; i < 4; i++) { const t = (i * Math.PI) / 2 + Math.PI / 4; this.strip(o.stone, [[c + r * Math.cos(t), v + r * Math.sin(t)], [c + r * 0.45 * Math.cos(t), v + r * 0.45 * Math.sin(t)]], bar * 0.8, d0, d1 - 0.03); }
+      this.strip(fr, Array.from({ length: 13 }, (_, i): P => [c + r * Math.cos((i * Math.PI) / 6), v + r * Math.sin((i * Math.PI) / 6)]), bar * 0.8, d0, d1 - 0.02);
+      for (let i = 0; i < 4; i++) { const t = (i * Math.PI) / 2 + Math.PI / 4; this.strip(fr, [[c + r * Math.cos(t), v + r * Math.sin(t)], [c + r * 0.45 * Math.cos(t), v + r * 0.45 * Math.sin(t)]], bar * 0.8, d0, d1 - 0.03); }
     }
-    if (o.louvre) for (let v = y + 0.25; v < spring + rise - 0.3; v += 0.32) { const hw = v < spring ? w / 2 : Math.max(0, w / 2 * (1 - ((v - spring) / rise) ** 1.6)); if (hw > 0.1) k.poly(o.stone, [this.at(c - hw, v, d0 + 0.03), this.at(c + hw, v, d0 + 0.03), this.at(c + hw, v + 0.2, d0 - 0.0), this.at(c - hw, v + 0.2, d0)], this.way(0, 0.4, 1)); }
+    if (o.louvre) for (let v = y + 0.25; v < spring + rise - 0.3; v += 0.32) { const hw = v < spring ? w / 2 : Math.max(0, w / 2 * (1 - ((v - spring) / rise) ** 1.6)); if (hw > 0.1) k.poly(fr, [this.at(c - hw, v, d0 + 0.03), this.at(c + hw, v, d0 + 0.03), this.at(c + hw, v + 0.2, d0 - 0.0), this.at(c - hw, v + 0.2, d0)], this.way(0, 0.4, 1)); }
     if (o.hood !== false) {
       const p = 0.12, hi = archCurve(c, w + 2 * (sp + band + p), spring, rise + (sp + band + p) * 1.2, 'pointed', n), lo = archCurve(c, w + 2 * (sp + band), spring, rise + (sp + band) * 1.2, 'pointed', n);
       this.relief(o.stone, [...hi, ...[...lo].reverse()], 0, 0.12);

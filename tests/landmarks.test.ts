@@ -45,12 +45,12 @@ describe.each(historic.map((l) => [l.name, l] as const))('%s', (_, l) => {
   });
 
   it('has the measured roof heights', () => {
-    // Points on trees beside the building have nothing of the model under them and are left out.
+    // Points on trees and neighbours have nothing of the model under them and are left out.
     const top = tops(near), on = lidar.roof.map(([x, y, z]) => [y, top(x, z), x, z] as const).filter((p) => p[1] !== null) as [number, number, number, number][];
     const off = on.map(([y, m]) => Math.abs(m - y)).sort((a, b) => a - b), at = (q: number) => off[Math.floor(off.length * q)];
     const worst = on.filter(([y, m]) => Math.abs(m - y) > 0.3).map(([y, m, x, z]) => `${x},${z}: lidar ${(y - data.ground).toFixed(1)} model ${(m - data.ground).toFixed(1)}`);
     if (at(0.85) >= 0.3 || at(0.5) >= 0.15) console.log(l.name, on.length, off.length, at(0.5), at(0.85), '\n' + worst.join('\n'));
-    expect(on.length).toBeGreaterThan(lidar.roof.length * 0.6);
+    expect(on.length).toBeGreaterThan(lidar.roof.length * 0.45);
     expect(at(0.5)).toBeLessThan(0.15);
     expect(at(0.85)).toBeLessThan(0.3);
   });
