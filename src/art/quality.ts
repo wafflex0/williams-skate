@@ -20,13 +20,14 @@ export interface Quality {
   shadowRadius: number; // metres around the skater
   treeNear: number;     // full tree model out to here
   treeMid: number;      // simplified model out to here, flat pictures beyond
-  grassRadius: number;
-  grassSpacing: number;
+  grassReach: [number, number, number];   // metres: full blades, simple blades, coarse blades
+  grassSpacing: [number, number, number]; // metres between plants in each
+  grassBlades: number;                    // blades in a plant
 }
 const presets: Record<QualityName, Quality> = {
-  low: { maxPixels: 1280 * 720, ao: 0, contact: 0, haze: 0, hazeScale: 4, ssr: 0, probes: false, taa: false, motionBlur: 0, bloom: false, lut: true, autoScale: true, shadowSize: 1024, shadowRadius: 24, treeNear: 14, treeMid: 40, grassRadius: 10, grassSpacing: 0.36 },
-  medium: { maxPixels: 1920 * 1080, ao: 6, contact: 8, haze: 10, hazeScale: 4, ssr: 14, probes: true, taa: true, motionBlur: 6, bloom: true, lut: true, autoScale: true, shadowSize: 2048, shadowRadius: 30, treeNear: 26, treeMid: 62, grassRadius: 16, grassSpacing: 0.27 },
-  high: { maxPixels: 2560 * 1440, ao: 12, contact: 14, haze: 22, hazeScale: 2, ssr: 28, probes: true, taa: true, motionBlur: 10, bloom: true, lut: true, autoScale: true, shadowSize: 4096, shadowRadius: 42, treeNear: 42, treeMid: 100, grassRadius: 24, grassSpacing: 0.22 },
+  low: { maxPixels: 1280 * 720, ao: 0, contact: 0, haze: 0, hazeScale: 4, ssr: 0, probes: false, taa: false, motionBlur: 0, bloom: false, lut: true, autoScale: true, shadowSize: 1024, shadowRadius: 24, treeNear: 14, treeMid: 40, grassReach: [6, 18, 18], grassSpacing: [0.20, 0.40, 1], grassBlades: 12 },
+  medium: { maxPixels: 1920 * 1080, ao: 6, contact: 8, haze: 10, hazeScale: 4, ssr: 14, probes: true, taa: true, motionBlur: 6, bloom: true, lut: true, autoScale: true, shadowSize: 2048, shadowRadius: 30, treeNear: 26, treeMid: 62, grassReach: [9, 26, 70], grassSpacing: [0.135, 0.29, 0.8], grassBlades: 20 },
+  high: { maxPixels: 2560 * 1440, ao: 12, contact: 14, haze: 22, hazeScale: 2, ssr: 28, probes: true, taa: true, motionBlur: 10, bloom: true, lut: true, autoScale: true, shadowSize: 4096, shadowRadius: 42, treeNear: 42, treeMid: 100, grassReach: [13, 38, 110], grassSpacing: [0.12, 0.26, 0.7], grassBlades: 24 },
 };
 
 /** Effects the player can switch one by one. */
@@ -52,7 +53,7 @@ if (asked && asked in presets) name = asked as QualityName;
 
 let now = build();
 function build(): Quality {
-  const q = { ...presets[name] } as Record<string, number | boolean>;
+  const q = { ...presets[name] } as unknown as Record<string, number | boolean>;
   for (const e of off) q[e] = typeof q[e] === 'number' ? 0 : false;
   return q as unknown as Quality;
 }

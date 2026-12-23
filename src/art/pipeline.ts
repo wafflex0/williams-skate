@@ -58,6 +58,7 @@ export class Pipeline {
   private blooms: THREE.WebGLRenderTarget[] = [];
   private m: Record<'occ' | 'haze' | 'refl' | 'compose' | 'taa' | 'blur' | 'down' | 'up' | 'final' | 'copy', THREE.ShaderMaterial>;
   private quad: THREE.Mesh;
+  private sunView = new THREE.Vector4();
   private stage = new THREE.Scene();
   private flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private css = new THREE.Vector2(2, 2);
@@ -95,9 +96,10 @@ export class Pipeline {
       blur: mat(BLUR, { tNow: u(), uShutter: u(0) }, { SAMPLES: 1 }),
       down: mat(DOWN, { tNow: u(), uPx: u(new THREE.Vector2()), uFirst: u(0) }),
       up: mat(UP, { tNow: u(), uPx: u(new THREE.Vector2()) }),
-      final: mat(FINAL, { tNow: u(), tBloom: u(), tLut: u(gradeTexture()), uBloom: u(0), uExposure: u(0.86) }),
+      final: mat(FINAL, { tNow: u(), tBloom: u(), tLut: u(gradeTexture()), uBloom: u(0), uExposure: u(0.9), uSunAt: u(this.sunView) }),
       copy: mat('uniform sampler2D tNow; void main() { gl_FragColor = texture2D(tNow, vUv); }', { tNow: u() }),
     };
+    this.m.final.vertexShader = GLARE_VERT;
     this.m.up.blending = THREE.CustomBlending;
     this.m.up.blendSrc = this.m.up.blendDst = THREE.OneFactor;
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.m.copy);
@@ -198,6 +200,10 @@ export class Pipeline {
     s.uViewInv.value.copy(camera.matrixWorld);
     s.uEye.value.copy(camera.position);
     s.uSunV.value.copy(sunDirection).transformDirection(camera.matrixWorldInverse);
+    {
+      const v = s.uSunV.value as THREE.Vector3; // where the sun disc is on the screen
+      this.sunView.set((-v.x / v.z / s.uProj.value.x) * 0.5 + 0.5, (-v.y / v.z / s.uProj.value.y) * 0.5 + 0.5, v.z < -0.05 ? 1 : 0, W / H);
+    }
     s.uFrame.value = q.taa ? this.frame : 0;
     noiseSeed[0] = q.taa ? this.frame % 64 : 0;
     s.tDepth.value = this.scene.depthTexture;
@@ -375,8 +381,9 @@ void main() {
     float density = exp(-max(0.0, p.y - 1.0) / 14.0);
     vec4 s = uShadow * vec4(p, 1.0);
     vec2 e = min(s.xy, 1.0 - s.xy);
+    float near = smoothstep(4.0, 45.0, t);
     float open = min(e.x, e.y) > 0.0 && s.z < 1.0 ? texture(tShadow, vec3(s.xy, s.z - 0.0008)) : 1.0;
-    lit += open * density * w; depth += density * w;
+    lit += open * density * w * mix(0.45, 1.0, near); depth += density * w * near;
   }
   float c = dot(dir, uSunW), g = 0.62;
   float phase = 0.25 + 0.75 * (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * c, 1.5) * 0.28;
@@ -447,7 +454,7 @@ void main() {
   if (!(c.r + c.g + c.b < 1e5)) c = vec3(0.0);         // NaN or runaway pixels stop here
   float z = viewZ(vUv), ao = 1.0;
   #ifdef OCC
-  if (z < 90.0) {
+  if (z < 90.0 && textureLod(tSurface, vUv, 0.0).b < 0.995) {
     vec4 o = soft(tOcc, uHalf, z);
     ao = o.r;
     c *= (1.0 - s.a * (1.0 - o.g) * 0.9) * mix(ao, 1.0, s.a * 0.8);
@@ -476,8 +483,8 @@ void main() {
   #ifdef HAZE
   {
     vec4 h = soft(tHaze, uHazeRes, min(z, 90.0));
-    c *= exp(-h.g * 0.0011);
-    c += (uSunCol * 0.0092 * h.r + uHazeCol * 0.0010 * h.g) * 0.9;
+    c *= exp(-h.g * 0.0007);
+    c += uSunCol * 0.0040 * h.r + uHazeCol * 0.0004 * h.g;
   }
   #endif
   gl_FragColor = vec4(min(c, vec3(60.0)), 1.0);
@@ -573,8 +580,30 @@ void main() {
   gl_FragColor = vec4(c * 0.85, 1.0);
 }`;
 
+// Whether the sun disc is in sight is worked out once for the frame, from the depth around it.
+const GLARE_VERT = /* glsl */`
+varying vec2 vUv; varying float vSun; uniform highp sampler2D tDepth; uniform vec4 uSunAt;
+void main() {
+  vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0);
+  float seen = 0.0;
+  for (int i = 0; i < 16; i++) {
+    float a = float(i) * 2.4, r = sqrt(float(i) + 0.5) * 0.005;
+    vec2 p = uSunAt.xy + vec2(cos(a) / uSunAt.w, sin(a)) * r;
+    if (p.x > 0.0 && p.x < 1.0 && p.y > 0.0 && p.y < 1.0) seen += step(0.99999, textureLod(tDepth, p, 0.0).r) / 16.0;
+  }
+  vSun = seen * uSunAt.z;
+}`;
+
 const FINAL = /* glsl */`
-uniform sampler2D tNow, tBloom; uniform sampler3D tLut; uniform float uBloom, uExposure;
+uniform sampler2D tNow, tBloom; uniform sampler3D tLut; uniform float uBloom, uExposure; uniform vec4 uSunAt; varying float vSun;
+// Light scattered in the lens when the sun is in the picture: a warm pool and thin uneven rays.
+vec3 glare(vec2 d) {
+  if (vSun <= 0.001) return vec3(0.0);
+  float r = length(d), a = atan(d.y, d.x);
+  float rays = pow(abs(sin(a * 3.0 + 0.4)), 60.0) + 0.6 * pow(abs(sin(a * 4.0 + 1.3)), 90.0) + 0.35 * pow(abs(sin(a * 7.0 + 0.2)), 40.0);
+  float pool = 0.040 / (0.045 + r * r * 5.0) * exp(-r * 2.2);
+  return vSun * (vec3(1.0, 0.83, 0.58) * pool * 0.34 + vec3(1.0, 0.90, 0.72) * rays * 0.35 * exp(-r * 9.0));
+}
 // Filmic curve fitted by Stephen Hill (ACES RRT + ODT); keeps highlights from clipping.
 vec3 filmic(vec3 c) {
   c = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777) * c;
@@ -588,6 +617,7 @@ void main() {
   #ifdef BLOOM
     raw = mix(raw, textureLod(tBloom, vUv, 0.0).rgb * 0.36, uBloom);
   #endif
+  raw += glare(vec2((vUv.x - uSunAt.x) * uSunAt.w, vUv.y - uSunAt.y));
   vec3 c = filmic(raw * uExposure);
   #ifdef SHARPEN
   { // give back the crispness temporal filtering takes, without ringing
@@ -615,7 +645,7 @@ void main() {
     c = texture(tLut, c * (31.0 / 32.0) + 0.5 / 32.0).rgb;
   #endif
   vec2 v = vUv - 0.5;
-  c *= 1.0 - dot(v, v) * 0.26;
+  c *= 1.0 - dot(v, v) * 0.20;
   c += (ign(gl_FragCoord.xy) - 0.5) / 255.0;            // hides banding in the sky
   gl_FragColor = vec4(c, 1.0);
 }`;

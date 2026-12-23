@@ -41,8 +41,12 @@ def arr(im): return np.asarray(im).astype(np.float32) / 255
 def img(a): return Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8))
 
 
-def save(name, color, nra, q=82):
-    img(color).save(f'{OUT}/{name}.webp', quality=q, method=6)
+def save(name, color, nra, q=82, alpha=None):
+    """alpha: occlusion in the texture's own crevices, or for metal how metallic each spot is."""
+    im = img(color)
+    if alpha is not None:
+        im.putalpha(img(np.maximum(alpha, 0.08)))
+    im.save(f'{OUT}/{name}.webp', quality=q, alpha_quality=55, method=6, exact=True)
     img(nra).save(f'{OUT}/{name}_n.jpg', quality=78, subsampling=0, optimize=True)
 
 
@@ -56,7 +60,7 @@ def blur_wrap(a, r):
 
 # name: (asset, size, target mean sRGB, saturation, contrast, how much to flatten large blotches)
 MATERIALS = {
-    'asphalt':  ('asphalt_04', 1024, (97, 97, 97), 0.5, 1.3, 0.5),
+    'asphalt':  ('asphalt_04', 1024, (94, 94, 95), 0.5, 1.55, 0.6),
     'concrete': ('granular_concrete', 1024, (172, 167, 157), 0.6, 1.25, 0.3),
     'paving':   ('short_bricks_floor', 1024, (134, 98, 84), 0.85, 1.0, 0.2),
     'brick':    ('red_brick', 1024, (132, 78, 64), 0.9, 0.95, 0.4),
@@ -64,7 +68,7 @@ MATERIALS = {
     'slate':    ('grey_roof_tiles_02', 1024, (104, 108, 114), 0.9, 1.0, 0.3),
     'shingle':  ('grey_roof_01', 1024, (100, 97, 94), 0.8, 1.0, 0.4),
     'wood':     ('plywood', 1024, (176, 141, 99), 0.85, 1.1, 0.3),
-    'grass':    ('grass_ground', 1024, (86, 97, 47), 1.0, 1.1, 0.35),
+    'grass':    ('grass_ground', 1024, (86, 122, 44), 1.0, 1.0, 0.6),
     'leaves':   ('leaves_forest_ground', 1024, (120, 88, 52), 1.15, 0.95, 0.2),
     'dirt':     ('park_dirt', 512, (122, 103, 78), 0.8, 1.0, 0.3),
     'bark':     ('bark_brown_02', 1024, (104, 94, 82), 0.45, 1.0, 0.75),
@@ -81,11 +85,10 @@ def material(name):
     c = grey + (c - grey) * sat
     m = c.mean((0, 1))
     c = (c - m) * con + m
-    ao = arr(tex(asset, 'AO', size))[..., :1]
-    c *= 0.35 + 0.65 * ao
+    ao = arr(tex(asset, 'AO', size))[..., 0]
     n = arr(tex(asset, 'nor_gl', size))
     r = arr(tex(asset, 'Rough', size))[..., :1]
-    save(name, c, np.concatenate([n[..., :2], r], 2))
+    save(name, c, np.concatenate([n[..., :2], r], 2), alpha=ao)
 
 
 def normal_from(h, strength):
@@ -119,7 +122,7 @@ def clapboard():
         x = int(rng.integers(0, S)); c[i * row:(i + 1) * row, x:x + 1] *= 0.6
     c = np.stack([c * 0.985, c * 0.975, c * 0.94], -1)
     r = np.full((S, S, 1), 0.62) + noise(S, 20, 6)[..., None] * 0.03
-    save('clapboard', c, np.concatenate([normal_from(h, 0.5), r], 2))
+    save('clapboard', c, np.concatenate([normal_from(h, 0.5), r], 2), alpha=np.repeat(np.clip(y * 5, 0.35, 1)[:, None], S, 1))
 
 
 def metal():
@@ -127,7 +130,11 @@ def metal():
     n1, n2 = noise(S, 1, 40), noise(S, 14, 14)
     c = 0.70 + n1 * 0.012 + n2 * 0.02
     r = 0.36 + n1 * 0.03 + n2 * 0.06
-    save('metal', np.stack([c, c * 1.005, c * 1.01], -1), np.concatenate([normal_from(n1 * 0.05 + n2 * 0.25, 0.6), r[..., None]], 2))
+    grime = np.clip((noise(S, 22, 22) * 0.6 + noise(S, 3, 3) * 0.5 - 1.25) * 2.2, 0, 1)   # oxide and dirt are not metallic
+    col = np.stack([c, c * 1.005, c * 1.01], -1)
+    col = col * (1 - grime[..., None]) + np.array([0.34, 0.25, 0.18]) * grime[..., None]
+    r = r * (1 - grime) + 0.85 * grime
+    save('metal', col, np.concatenate([normal_from(n1 * 0.05 + n2 * 0.25, 0.6), r[..., None]], 2), alpha=1 - grime)
 
 
 # ---- leaves

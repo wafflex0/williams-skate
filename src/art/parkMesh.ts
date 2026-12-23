@@ -175,8 +175,8 @@ export function buildPark(): THREE.Group {
   const pile = new Pile(), flat = new Pile();
   const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
-  const asphalt = surface('asphalt', { litter: 0.10 });
-  const lawn = surface('grass', { litter: 0.30 });
+  const asphalt = surface('asphalt', { litter: 0.08, damp: 0.27 });
+  const lawn = surface('grass', { litter: 0.12 });
   const slab = surface('concrete', { joints: [1.5, 1.5] });
   const cast = surface('concrete', { tint: 0xf2eee4 });
   const paving = surface('paving', { litter: 0.08 });

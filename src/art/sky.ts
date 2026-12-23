@@ -2,19 +2,15 @@ import * as THREE from 'three';
 import { loadBinary, loadTexture } from './assets';
 import { GBUFFER_OUT, motionUniforms } from './gbuffer';
 import { noiseTexture } from './materials';
+import { hazeColor, LOWER, sunColor, sunDirection, TURN } from './sun';
+export { hazeColor, sunColor, sunDirection } from './sun';
 import { quality } from './quality';
 
 /**
  * Fall afternoon light: photographed sky, image-based light from the same sky,
  * one shadowed sun that follows the player, haze, and wooded hills on the horizon.
  */
-const SUN_ELEVATION = 36, SUN_AZIMUTH = 34; // degrees; azimuth matches the sun in the photo
-const el = THREE.MathUtils.degToRad(SUN_ELEVATION), az = THREE.MathUtils.degToRad(SUN_AZIMUTH);
-/** Unit vector toward the sun. */
-export const sunDirection = new THREE.Vector3(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az));
-export const sunColor = new THREE.Color(1.0, 0.87, 0.70);
-export const hazeColor = new THREE.Color(0.56, 0.65, 0.76);
-const SUN_POWER = 10.5;
+const SUN_POWER = 13.5;
 
 let skyMap: THREE.Texture, envData: Uint16Array;
 export async function loadSky() {
@@ -45,10 +41,15 @@ export function buildSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, o: S
   // ---- light from the sky; lower half is sunlit grass and paving bouncing back up
   const W = 256, H = 128;
   const px = new Uint16Array(envData);
+  for (let y = 0; y < H / 2; y++) for (let x = 0; x < W; x++) { // turn and lower the light with the visible sky
+    const e = 1 - (y + 0.5) / (H / 2), sy = Math.min(H / 2 - 1, Math.floor((1 - e) ** LOWER * (H / 2)));
+    const sx = (((x + Math.round((TURN / (2 * Math.PI)) * W)) % W) + W) % W;
+    for (let c = 0; c < 4; c++) px[(y * W + x) * 4 + c] = envData[(sy * W + sx) * 4 + c];
+  }
   const toHalf = THREE.DataUtils.toHalfFloat;
   for (let y = H / 2; y < H; y++) for (let x = 0; x < W; x++) {
     const i = (y * W + x) * 4, k = Math.min(1, (y - H / 2) / 6);
-    px[i] = toHalf(0.34 - 0.10 * k); px[i + 1] = toHalf(0.36 - 0.12 * k); px[i + 2] = toHalf(0.36 - 0.20 * k); px[i + 3] = toHalf(1);
+    px[i] = toHalf(0.62 - 0.12 * k); px[i + 1] = toHalf(0.64 - 0.14 * k); px[i + 2] = toHalf(0.60 - 0.28 * k); px[i + 3] = toHalf(1);
   }
   // Rows arrive top first; data textures run bottom up.
   const flipped = new Uint16Array(px.length);
@@ -59,7 +60,7 @@ export function buildSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, o: S
   equi.needsUpdate = true;
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromEquirectangular(equi).texture;
-  scene.environmentIntensity = 0.95;
+  scene.environmentIntensity = 1.75;
   const cube = new THREE.WebGLCubeRenderTarget(128);
   equi.minFilter = THREE.LinearMipmapLinearFilter;
   equi.generateMipmaps = true;
@@ -77,17 +78,19 @@ export function buildSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, o: S
       void main() {
         vec3 d = normalize(vDir);
         float e = max(0.0, asin(clamp(d.y, -1.0, 1.0)) / 1.5707963);
-        e = 1.0 - pow(1.0 - e, 1.49);                       // the photo's sun stood higher; lower the whole sky to match ours
-        float u = atan(d.z, d.x) / 6.2831853 + 0.5;
+        e = 1.0 - pow(1.0 - e, ${LOWER.toFixed(4)});
+        float u = fract((atan(d.z, d.x) + ${TURN.toFixed(5)}) / 6.2831853 + 0.5);
         float v = 1.0 - (0.5 - e * 0.5) * 2048.0 / 1100.0;  // the image stops just under the horizon
         vec2 dx = vec2(dFdx(u), dFdx(v)), dy = vec2(dFdy(u), dFdy(v));
         dx.x -= floor(dx.x + 0.5); dy.x -= floor(dy.x + 0.5);
         vec3 c = textureGrad(tSky, vec2(u, v), dx, dy).rgb;
         float l = dot(c, vec3(0.3, 0.6, 0.1));
-        c = mix(vec3(l), c, 0.74) * vec3(1.02, 1.06, 0.97);
-        c *= 1.75 + 0.9 * l;                                // clouds were clipped by the photo's own tone curve
-        c += vec3(1.0, 0.8, 0.55) * pow(max(0.0, dot(d, uSun)), 12.0) * 0.22;
-        c = mix(uHaze * 1.35, c, smoothstep(0.0, 0.16, d.y));
+        c = max(vec3(0.0), mix(vec3(l), c, 1.3)) * vec3(0.88, 1.03, 1.12);
+        c *= 1.9 + 1.5 * l;                                 // clouds were clipped by the photo's own tone curve
+        float s = max(0.0, dot(d, uSun));
+        c += vec3(1.0, 0.84, 0.58) * (pow(s, 8.0) * 0.07 + pow(s, 120.0) * 0.8);
+        c += vec3(1.0, 0.93, 0.80) * 46.0 * smoothstep(0.99986, 0.99993, s);
+        c = mix(uHaze * 1.5, c, smoothstep(-0.02, 0.20, d.y));
         gl_FragColor = vec4(c, 0.5);
         gWrite(vec3(0.0, 0.0, 1.0), 1.0, 0.0, 1.0);
       }`,
@@ -104,11 +107,11 @@ export function buildSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, o: S
   const shape = () => {
     const q = quality.now, c = sun.shadow.camera;
     c.left = c.bottom = -q.shadowRadius; c.right = c.top = q.shadowRadius;
-    c.near = 1; c.far = 160;
+    c.near = 1; c.far = 190;
     c.updateProjectionMatrix();
     if (sun.shadow.mapSize.x !== q.shadowSize) { sun.shadow.map?.dispose(); sun.shadow.map = null; }
     sun.shadow.mapSize.set(q.shadowSize, q.shadowSize);
-    sun.shadow.radius = 2.4;
+    sun.shadow.radius = 2.0;
     sun.shadow.bias = -0.0003;
     sun.shadow.normalBias = 0.028;
   };
@@ -130,7 +133,7 @@ export function buildSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, o: S
     const r = Math.round(c.dot(right) / texel) * texel, u = Math.round(c.dot(up) / texel) * texel, d = Math.round(c.dot(sunDirection));
     c.set(0, 0, 0).addScaledVector(right, r).addScaledVector(up, u).addScaledVector(sunDirection, d);
     sun.target.position.copy(c);
-    sun.position.copy(c).addScaledVector(sunDirection, 80);
+    sun.position.copy(c).addScaledVector(sunDirection, 100);
   };
   return { group, sun, follow, reflection: cube.texture };
 }
@@ -159,10 +162,10 @@ function hills(base: number): THREE.Group {
         col = mix(col, vec3(0.018, 0.033, 0.020), smoothstep(0.48, 0.60, b.a * 0.4 + c.g * 0.3 + d.b * 0.3) * 0.8);
         vec3 N = normalize(vN + (vec3(c.r, 0.5, c.a) - 0.5) * 0.9 + (vec3(d.g, 0.5, d.b) - 0.5) * 2.4);
         float crown = 0.30 + 0.95 * d.a;
-        vec3 light = uSunCol * 3.3 * max(0.0, dot(N, uSun)) + vec3(0.42, 0.50, 0.66) * (0.6 + 0.4 * N.y);
+        vec3 light = uSunCol * 5.5 * max(0.0, dot(N, uSun)) + vec3(0.80, 0.98, 1.30) * (0.6 + 0.4 * N.y);
         col *= light * crown;
-        float f = 1.0 - exp(-pow(vDist * 0.00050, 1.1));
-        gl_FragColor = vec4(mix(col, uHaze * 1.2, f), 0.5);
+        float f = 1.0 - exp(-pow(vDist * 0.00062, 1.05));
+        gl_FragColor = vec4(mix(col, uHaze * vec3(0.95, 1.12, 1.30), f * 0.92), 0.5);
         gWrite(vec3(0.0, 0.0, 1.0), 1.0, 0.0, 1.0);
       }`,
   });

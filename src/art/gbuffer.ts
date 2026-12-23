@@ -6,7 +6,8 @@ import * as THREE from 'three';
  *
  *   attachment 0  rgb light, a = share of it that is direct sun (opaque things only)
  *   attachment 1  rg motion since the last frame in screen units, b = mirror strength
- *   attachment 2  rg view normal (octahedral), b = roughness
+ *   attachment 2  rg view normal (octahedral), b = roughness; exactly 1 marks foliage, which
+ *                 carries its own shade at the roots and skips screen-space occlusion
  *
  * Static things need nothing. For things that move (skater, board, cars, people) call
  * trackMotion(object) once after building them. A shader that moves vertices itself
@@ -96,12 +97,20 @@ chunk.gbuffer_fragment = /* glsl */`
     #ifdef OPAQUE
       gl_FragColor.a = clamp(dot(reflectedLight.directDiffuse + reflectedLight.directSpecular, gL) / max(1e-4, dot(outgoingLight, gL)), 0.0, 1.0);
     #endif
-    gWrite(normal, material.roughness, gMirror, gA);
+    #ifdef FOLIAGE
+      gWrite(normal, 1.0, 0.0, gA);
+    #else
+      gWrite(normal, min(material.roughness, 0.98), gMirror, gA);
+    #endif
   #else
     #ifdef OPAQUE
       gl_FragColor.a = 0.5;
     #endif
-    gWrite(vec3(0.0, 0.0, 1.0), 1.0, 0.0, gA);
+    #ifdef LAMBERT
+      gWrite(normal, 1.0, 0.0, gA);
+    #else
+      gWrite(vec3(0.0, 0.0, 1.0), 1.0, 0.0, gA);
+    #endif
   #endif
 }
 `;

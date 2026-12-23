@@ -17,6 +17,7 @@ const roll = [[0.4, {}]];
 // name: [place, moves, camera offset from the skater (or absolute with abs), look-at offset, fov]
 const views = {
   start: { place: [0, 0.9, 25, 3], moves: roll },
+  street: { place: [18.3, 0, 8, 6], moves: [[0.6, {}]] },
   front: { place: [-18, 0, 12, 3], moves: roll, from: [1.5, 1.35, -1.9], to: [0, 0.95, 0], fov: 38 },
   back: { place: [-18, 0, 12, 3], moves: roll, from: [-1.7, 1.5, 1.9], to: [0, 0.95, 0], fov: 38 },
   face: { place: [-18, 0, 12, 3], moves: roll, from: [0.75, 1.55, -0.95], to: [0, 1.5, 0], fov: 30 },

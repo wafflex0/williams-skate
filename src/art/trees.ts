@@ -19,7 +19,8 @@ import { sunColor, sunDirection } from './sky';
  * TreeSpec
  *   x, y, z   foot of the trunk (y = ground height; the root flare is buried a little)
  *   height    metres, real tree height; everything scales with it. Sensible: 5..28
- *   kind      'maple' | 'oak' | 'elm' | 'birch' | 'conifer' (default 'maple')
+ *   kind      'maple' | 'oak' | 'elm' | 'birch' | 'conifer' (default 'maple'), or 'shrub'
+ *             (heights 0.6..2.5: burning bush, evergreen and golden hedging)
  *   color     optional leaf colour; otherwise a fall colour is picked from the position,
  *             so the same list always gives the same trees
  *
@@ -29,7 +30,7 @@ import { sunColor, sunDirection } from './sky';
  * A few thousand trees are fine. `forest.trunks` gives {x, z, radius} for collision.
  * crownRadius(kind, height) tells how much ground a tree shades.
  */
-export type TreeKind = 'maple' | 'oak' | 'elm' | 'birch' | 'conifer';
+export type TreeKind = 'maple' | 'oak' | 'elm' | 'birch' | 'conifer' | 'shrub';
 export interface TreeSpec { x: number; y: number; z: number; height: number; kind?: TreeKind; color?: THREE.ColorRepresentation }
 
 const H0 = 12; // models are built 12 m tall
@@ -42,11 +43,12 @@ const broad: Record<Exclude<TreeKind, 'conifer'>, Species> = {
   maple: { crownBase: 0.22, crownW: 0.36, trunk: 0.21, limbs: 11, rise: 0.75, cards: 820, cardSize: 1.25, cells: [0, 1], bark: 0xb5aca2, colors: [0xc4501c, 0xd2691e, 0xb8391a, 0xd98a22, 0xcf5f1a, 0xa83a1c] },
   oak: { crownBase: 0.24, crownW: 0.44, trunk: 0.26, limbs: 12, rise: 0.5, cards: 860, cardSize: 1.25, cells: [2], bark: 0x9a9086, colors: [0x9a5a26, 0x8c6a2c, 0x7d7430, 0xa0622a] },
   elm: { crownBase: 0.28, crownW: 0.38, trunk: 0.2, limbs: 10, rise: 1.15, cards: 760, cardSize: 1.2, cells: [3], bark: 0xa39a8e, colors: [0xd0a02c, 0xb99a30, 0x7f8a34, 0x6d7f30] },
+  shrub: { crownBase: 0.02, crownW: 0.58, trunk: 0.16, limbs: 10, rise: 0.8, cards: 420, cardSize: 1.9, cells: [3], bark: 0x9a9086, colors: [0x9c2a26, 0x4d7a2c, 0x5c8a30, 0xa84428, 0x466f2c, 0xb98f34] },
   birch: { crownBase: 0.2, crownW: 0.25, trunk: 0.12, limbs: 13, rise: 1.0, cards: 560, cardSize: 1.0, cells: [3], bark: 0xf0ece2, colors: [0xdcae30, 0xd9b93c, 0xc9a02a] },
 };
 export function crownRadius(kind: TreeKind, height: number) { return height * (kind === 'conifer' ? 0.19 : broad[kind].crownW); }
 
-const VARIANTS: [TreeKind, number][] = [['maple', 11], ['maple', 25], ['maple', 38], ['oak', 5], ['oak', 19], ['elm', 7], ['elm', 31], ['birch', 3], ['conifer', 13], ['conifer', 29]];
+const VARIANTS: [TreeKind, number][] = [['maple', 11], ['maple', 25], ['maple', 38], ['oak', 5], ['oak', 19], ['elm', 7], ['elm', 31], ['birch', 3], ['shrub', 9], ['shrub', 22], ['conifer', 13], ['conifer', 29]];
 
 // ---------------------------------------------------------------- model building
 
@@ -150,7 +152,7 @@ function broadleaf(sp: Species, seed: number, detail: 0 | 1): THREE.BufferGeomet
   const tr = trunk.map((_, i) => sp.trunk * [1.75, 1.08, 0.97, 0.88, 0.74, 0.6, 0.46, 0.33, 0.2, 0.06][i]);
   b.tube(lod ? trunk : trunk.filter((_, i) => i < 2 || i % 2 === 1), lod ? tr : tr.filter((_, i) => i < 2 || i % 2 === 1), lod ? 11 : 6, 0.2);
 
-  const tips: { p: THREE.Vector3; d: THREE.Vector3 }[] = [];
+  const tips: { p: THREE.Vector3; d: THREE.Vector3 }[] = [], ends: THREE.Vector3[] = [];
   let ang = r() * 6;
   for (let i = 0; i < sp.limbs; i++) {
     const t = i / (sp.limbs - 1);
@@ -173,30 +175,37 @@ function broadleaf(sp: Species, seed: number, detail: 0 | 1): THREE.BufferGeomet
       const sp2 = limb(a.p, sd, sl, 4, 0.25, 0.4, r);
       wood(sp2, r0 * 0.34 * (1 - j * 0.12), 0.012, 4, 0.8);
       for (let q = 0; q < 4; q++) tips.push(along(sp2, 0.3 + q * 0.23));
+      if (j % 2 === 0) ends.push(sp2[sp2.length - 1]);
     }
     for (let q = 0; q < 3; q++) tips.push(along(pts, 0.6 + q * 0.2));
+    ends.push(pts[pts.length - 1]);
   }
   for (let q = 0; q < 8; q++) tips.push(along(trunk, 0.66 + q * 0.045));
+  ends.push(trunk[trunk.length - 1], along(trunk, 0.8).p);
 
-  const count = lod ? sp.cards : Math.round(sp.cards * 0.34);
-  const grow = lod ? 1 : 1.62;
+  // Foliage hangs in separate pads around the ends of the limbs, with sky and wood showing between.
+  const pads: { c: THREE.Vector3; r: number }[] = [];
+  const pad = (c: THREE.Vector3, size: number) => {
+    if (inside(c) > 1.02) c.lerp(centre, 0.12);
+    if (pads.every((p) => p.c.distanceTo(c) > (p.r + size) * 0.52)) pads.push({ c, r: size });
+  };
+  for (const [k, t] of ends.entries()) pad(t.clone(), sp.crownW * H0 * (0.27 + r() * 0.12) * (k % 3 ? 0.85 : 1));
+  for (let k = 0; k < 160 && pads.length < 40; k++) pad(tips[Math.floor(r() * tips.length)].p.clone().add(new THREE.Vector3(0, 0.2, 0)), sp.crownW * H0 * (0.19 + r() * 0.12));
+  const area = pads.reduce((a, p) => a + p.r * p.r, 0);
+  const count = lod ? sp.cards * 1.2 : sp.cards * 0.42, grow = lod ? 0.86 : 1.5;
   const v = new THREE.Vector3();
-  for (let c = 0, tries = 0; c < count && tries < count * 6; tries++) {
-    const tip = tips[Math.floor(r() * tips.length)];
-    const p = tip.p.clone().add(v.set(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(1.5));
-    if (c % 5 < 2) { // fill the outline of the crown where branches missed it
-      v.set(r() - 0.5, r() - 0.42, r() - 0.5).normalize();
-      p.copy(v).multiplyScalar(reach(v) * (0.72 + r() * 0.26)).multiply(new THREE.Vector3(rx, ry, rx)).add(centre);
-    }
-    const depth = inside(p);
-    if (depth > 1.04) continue;
-    c++;
-    const outward = p.clone().sub(centre).multiply(v.set(1 / rx, 1 / ry, 1 / rx)).normalize();
-    const dir = outward.clone().multiplyScalar(0.7).add(tip.d.clone().multiplyScalar(0.5)).add(v.set(r() - 0.5, r() - 0.55, r() - 0.5).multiplyScalar(1.5)).normalize();
-    const side = new THREE.Vector3(r() - 0.5, (r() - 0.5) * 0.6, r() - 0.5).cross(dir).normalize();
-    const size = sp.cardSize * grow * (0.75 + r() * 0.5);
-    const shade = THREE.MathUtils.clamp(0.42 + 0.60 * depth ** 2.0, 0.42, 1) * (0.86 + 0.14 * THREE.MathUtils.clamp((p.y - centre.y) / ry + 0.6, 0, 1));
-    b.card(p.addScaledVector(dir, -size * 0.35), dir, side, size, size, sp.cells[Math.floor(r() * sp.cells.length)], 2, outward.clone().multiplyScalar(0.85).add(v.set(0, 0.25, 0)), shade);
+  for (const p of pads) for (let c = Math.round((count * p.r * p.r) / area); c > 0; c--) {
+    const d = new THREE.Vector3(r() - 0.5, r() - 0.40, r() - 0.5).normalize();
+    const at = p.c.clone().add(v.copy(d).multiplyScalar(p.r * (0.45 + 0.6 * Math.sqrt(r()))).multiply(new THREE.Vector3(1, 0.62, 1)));
+    const depth = Math.min(1.1, inside(at));
+    const outward = at.clone().sub(centre).multiply(v.set(1 / rx, 1 / ry, 1 / rx)).normalize();
+    // sprays reach outward and droop at the ends
+    const dir = new THREE.Vector3(d.x, d.y * 0.35 - 0.12, d.z).addScaledVector(outward, 0.35).add(v.set(r() - 0.5, (r() - 0.5) * 0.7, r() - 0.5)).normalize();
+    const side = new THREE.Vector3(r() - 0.5, (r() - 0.5) * 0.45, r() - 0.5).cross(dir).normalize();
+    const size = sp.cardSize * grow * (0.72 + r() * 0.5);
+    const top = d.y * 0.5 + 0.5;
+    const shade = THREE.MathUtils.clamp((0.40 + 0.62 * top) * (0.60 + 0.42 * depth * depth), 0.32, 1);
+    b.card(at.addScaledVector(dir, -size * 0.4), dir, side, size, size, sp.cells[Math.floor(r() * sp.cells.length)], 2, d.clone().multiplyScalar(0.8).addScaledVector(outward, 0.45).add(v.set(0, 0.22, 0)), shade);
   }
   return b.geometry();
 }
@@ -207,12 +216,12 @@ function conifer(seed: number, detail: 0 | 1): THREE.BufferGeometry {
   const trunk = limb(new THREE.Vector3(0, -0.25, 0), new THREE.Vector3(0, 1, 0), H0 * 1.0, 8, 0.9, 0.03, r);
   b.tube(trunk, trunk.map((_, i) => 0.2 * (1 - i / 8) ** 0.85 + 0.012 + (i ? 0 : 0.12)), lod ? 9 : 5, 0.1);
   const airy = 0.85 + r() * 0.3;
-  const whorls = lod ? 32 : 17;
+  const whorls = lod ? 42 : 21;
   for (let i = 0; i < whorls; i++) {
     const t = i / (whorls - 1);
     const y = H0 * (0.09 + 0.90 * t);
     const L = (2.35 * (1 - t) ** 0.8 + 0.22) * airy * (0.85 + r() * 0.3);
-    const n = Math.round((lod ? 9 : 7) * (1 - t * 0.35));
+    const n = Math.round((lod ? 11 : 8) * (1 - t * 0.35));
     const a0 = r() * 6;
     for (let k = 0; k < n; k++) {
       const a = a0 + (k / n) * 6.283 + (r() - 0.5) * 0.5, l = L * (0.72 + r() * 0.45);
@@ -279,7 +288,7 @@ function treeMaterial(needles: boolean, barkTint: number) {
     tLeaf: { value: needles ? needleMap : leafMap }, tBark: { value: barkMap }, tBarkN: { value: barkNra }, tNoise: { value: noiseTexture() }, uTime: clock, uTimeWas: clockWas,
     uLeafPx: { value: needles ? 512 : 1024 }, uBark: { value: new THREE.Color(barkTint) }, uSunDir: { value: sunDirection }, uSunCol: { value: sunColor },
   };
-  m.defines = { ...m.defines, MATTE: '', TREE_SEED: 'uNoise.x * 7.0' };
+  m.defines = { ...m.defines, MATTE: '', FOLIAGE: '', TREE_SEED: 'uNoise.x * 7.0' };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${TREE_VERT_HEAD}`).replace('#include <begin_vertex>', TREE_VERT);
@@ -320,7 +329,7 @@ function treeMaterial(needles: boolean, barkTint: number) {
         if (leaf) {
           // light coming through the leaves when looking toward the sun
           vec3 s = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz);
-          float through = pow(clamp(dot(-geometryViewDir, s) * 0.5 + 0.5, 0.0, 1.0), 3.0) * 0.30 + 0.045;
+          float through = pow(clamp(dot(-geometryViewDir, s) * 0.5 + 0.5, 0.0, 1.0), 3.0) * 0.95 + 0.14;
           reflectedLight.directDiffuse += diffuseColor.rgb * uSunCol * 3.0 * through * (vTree.y - 0.2);
         }`);
   };
@@ -410,7 +419,7 @@ function bakePictures(renderer: THREE.WebGLRenderer, models: Model[]) {
 
 function pictureMaterial(tex: { colour: THREE.Texture; extra: THREE.Texture }, rows: number) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.8 });
-  m.defines = { ...m.defines, MATTE: '', TREE_SEED: 'uNoise.x * 7.0' };
+  m.defines = { ...m.defines, MATTE: '', FOLIAGE: '', TREE_SEED: 'uNoise.x * 7.0' };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { tPic: { value: tex.colour }, tExt: { value: tex.extra }, uRows: { value: rows }, uSunDir: { value: sunDirection }, uSunCol: { value: sunColor } });
     sh.vertexShader = sh.vertexShader
@@ -457,7 +466,7 @@ function pictureMaterial(tex: { colour: THREE.Texture; extra: THREE.Texture }, r
         // no shadow map this far out: let crown depth darken the sunlight instead
         reflectedLight.directDiffuse *= 0.22 + 0.62 * shade * shade;
         vec3 s = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz);
-        reflectedLight.directDiffuse += diffuseColor.rgb * uSunCol * 3.0 * (pow(clamp(dot(-geometryViewDir, s) * 0.5 + 0.5, 0.0, 1.0), 3.0) * 0.28 + 0.04) * (shade - 0.2) * ext.b;`);
+        reflectedLight.directDiffuse += diffuseColor.rgb * uSunCol * 3.0 * (pow(clamp(dot(-geometryViewDir, s) * 0.5 + 0.5, 0.0, 1.0), 3.0) * 0.80 + 0.12) * (shade - 0.2) * ext.b;`);
   };
   m.customProgramCacheKey = () => 'tree-picture';
   return m;
@@ -569,10 +578,10 @@ export class Forest {
       const d = Math.hypot(t.x - camera.position.x, t.z - camera.position.z);
       ball.center.set(t.x, t.y + t.h * 0.5, t.z);
       ball.radius = t.h * 0.62 + 1.5;
-      const shades = d < q.shadowRadius * 1.45 + t.h * 1.2;
+      const shades = d < q.shadowRadius * 1.45 + t.h * 2;
       if (!shades && !frustum.intersectsSphere(ball)) continue;
       const seen = frustum.intersectsSphere(ball);
-      const scale = Math.max(0.6, t.h / 13); // big trees keep detail farther out
+      const scale = t.h < 3 ? 0.3 : Math.max(0.6, t.h / 13); // big trees keep detail farther out
       const n0 = q.treeNear * scale, n1 = q.treeMid * scale;
       const f0 = THREE.MathUtils.clamp((d - n0) / BAND, 0, 1), f1 = THREE.MathUtils.clamp((d - n1) / BAND, 0, 1);
       // A tree out of view only casts shadow, so the simple model will do.

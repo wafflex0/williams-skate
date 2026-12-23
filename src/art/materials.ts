@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { loadTexture } from './assets';
+import { sunDirection } from './sun';
 
 /**
  * PBR SURFACES, SIZED IN METRES
@@ -20,6 +21,11 @@ import { loadTexture } from './assets';
  *   asphalt concrete paving(brick underfoot) brick(red brick wall) stone(pale ashlar)
  *   clapboard(white painted) slate shingle wood(plywood) grass leaves dirt metal bark
  *
+ * MAPS  every kind has colour, tangent normal, roughness and ambient occlusion; metal has a
+ *   metallic mask instead of occlusion (oxide and grime are not metallic). Files are packed:
+ *   {kind}.webp = colour + occlusion (or metallic) in alpha, {kind}_n.jpg = normal x, y, roughness.
+ *   Asphalt also gets cracks, crazing and square-cut repairs from cracks.webp.
+ *
  * TEXTURE COORDINATES
  *   uv: 'world' (default) - worked out in the shader from world position and normal.
  *       Walls at any angle get level courses, floors use world x/z, and slate and
@@ -33,6 +39,7 @@ import { loadTexture } from './assets';
  *   scale       size multiplier for the pattern, default 1
  *   joints      [x, y] spacing in metres of cut joints (slabs, plywood sheets)
  *   screws      true draws screws along the joints (plywood)
+ *   damp        0..1, puddled damp patches on level ground; they are smooth, so they reflect
  *   litter      0..1, how much of the ground is under fallen leaves (grass, dirt, asphalt...)
  *   blend       true reads a vec2 attribute `aBlend` per vertex on grass:
  *               x = bare dirt 0..1, y = fallen leaves 0..1. Use it for terrain.
@@ -56,11 +63,12 @@ export interface SurfaceOptions {
   blend?: boolean;
   side?: THREE.Side;
   offset?: number;
+  damp?: number;
 }
 
-interface Spec { size: number; bump: number; macro: number; soft?: boolean; roof?: boolean; metal?: number; rough?: number }
+interface Spec { cracks?: boolean; size: number; bump: number; macro: number; soft?: boolean; roof?: boolean; metal?: number; rough?: number }
 const specs: Record<MaterialKind, Spec> = {
-  asphalt: { size: 3.0, bump: 0.8, macro: 0.34, soft: true },
+  asphalt: { size: 1.9, bump: 1.6, macro: 0.12, soft: true, rough: 0.80, cracks: true },
   concrete: { size: 2.0, bump: 0.7, macro: 0.26, soft: true },
   paving: { size: 1.9, bump: 1.0, macro: 0.26 },
   brick: { size: 1.15, bump: 1.0, macro: 0.24 },
@@ -69,18 +77,32 @@ const specs: Record<MaterialKind, Spec> = {
   slate: { size: 2.2, bump: 1.0, macro: 0.24, roof: true },
   shingle: { size: 4.6, bump: 1.2, macro: 0.22, roof: true },
   wood: { size: 1.22, bump: 0.35, macro: 0.2, rough: 0.92 },
-  grass: { size: 2.5, bump: 0.9, macro: 0.42, soft: true },
+  grass: { size: 2.5, bump: 0.9, macro: 0.10, soft: true },
   leaves: { size: 1.3, bump: 1.0, macro: 0.3, soft: true },
   dirt: { size: 2.4, bump: 0.9, macro: 0.3, soft: true },
-  metal: { size: 0.8, bump: 0.25, macro: 0.12, metal: 0.92 },
+  metal: { size: 0.8, bump: 0.25, macro: 0.12, metal: 1 },
   bark: { size: 1.2, bump: 1.3, macro: 0.2 },
 };
 
+/**
+ * Lawn colour at a world position, shared by surface('grass') and the grass blades so
+ * one runs into the other: living greens, with faint mower stripes. Needs tNoise.
+ */
+export const LAWN_GLSL = /* glsl */`
+vec3 lawnColour(vec2 p) {
+  vec4 a = textureLod(tNoise, p / 37.0, 0.0), b = textureLod(tNoise, p / 6.3 + 0.4, 0.0);
+  vec3 g = mix(vec3(0.060, 0.158, 0.020), vec3(0.150, 0.285, 0.034), clamp(a.r * 0.75 + b.g * 0.5 - 0.12, 0.0, 1.0));
+  g *= 1.0 + 0.09 * smoothstep(-0.25, 0.25, sin(dot(p, vec2(0.34, 0.94)) * 2.6));
+  return g;
+}`;
+
 const maps = new Map<MaterialKind, { color: THREE.Texture; nra: THREE.Texture }>();
 let noise: THREE.DataTexture | null = null;
+let crackMap: THREE.Texture;
 
 /** Loads all surfaces, or only the kinds named (plus leaves and dirt, which others mix in). */
 export async function loadMaterials(kinds: MaterialKind[] = Object.keys(specs) as MaterialKind[]) {
+  crackMap = await loadTexture('cracks.webp', false);
   await Promise.all([...new Set<MaterialKind>([...kinds, 'leaves', 'dirt'])].map(async (k) => {
     if (maps.has(k)) return;
     const [color, nra] = await Promise.all([loadTexture(`${k}.webp`, true), loadTexture(`${k}_n.jpg`, false)]);
@@ -167,21 +189,31 @@ uniform vec2 uJoints;
 uniform sampler2D tLeafCol, tLeafNra, tDirtCol;
 uniform float uLitter;
 #endif
+#ifdef ART_CRACKS
+uniform sampler2D tCrack;
+#endif
+#ifdef ART_DAMP
+uniform float uDamp;
+#endif
+#ifdef ART_GRASS
+uniform vec3 uSunDir;
+${LAWN_GLSL}
+#endif
 float artHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 #ifdef ART_SOFT
 // After Inigo Quilez, "texture repetition": blend two shifted copies chosen by slow noise.
-void artSample(sampler2D c, sampler2D n, vec2 uv, float k, out vec3 col, out vec3 nra) {
+void artSample(sampler2D c, sampler2D n, vec2 uv, float k, out vec4 col, out vec3 nra) {
   float l = k * 9.0, i = floor(l), f = fract(l);
   vec2 oa = sin(vec2(3.0, 7.0) * i), ob = sin(vec2(3.0, 7.0) * (i + 1.0));
   vec2 dx = dFdx(uv), dy = dFdy(uv);
-  vec3 ca = textureGrad(c, uv + oa, dx, dy).rgb, cb = textureGrad(c, uv + ob, dx, dy).rgb;
-  float w = smoothstep(0.25, 0.75, f - 0.35 * dot(ca - cb, vec3(1.0)));
+  vec4 ca = textureGrad(c, uv + oa, dx, dy), cb = textureGrad(c, uv + ob, dx, dy);
+  float w = smoothstep(0.25, 0.75, f - 0.35 * dot(ca.rgb - cb.rgb, vec3(1.0)));
   col = mix(ca, cb, w);
   nra = mix(textureGrad(n, uv + oa, dx, dy).rgb, textureGrad(n, uv + ob, dx, dy).rgb, w);
 }
 #else
-void artSample(sampler2D c, sampler2D n, vec2 uv, float k, out vec3 col, out vec3 nra) {
-  col = texture2D(c, uv).rgb;
+void artSample(sampler2D c, sampler2D n, vec2 uv, float k, out vec4 col, out vec3 nra) {
+  col = texture2D(c, uv);
   nra = texture2D(n, uv).rgb;
 }
 #endif
@@ -215,17 +247,33 @@ const FRAG_MAP = /* glsl */`
     }
   #endif
   vec4 nA = texture2D(tNoise, aM / 41.0), nB = texture2D(tNoise, aM / 6.7 + 0.37);
-  vec3 aCol, aNra;
-  artSample(tCol, tNra, aM * uArt.x, mix(nA.b, nB.b, 0.35), aCol, aNra);
+  vec4 aTex; vec3 aNra;
+  artSample(tCol, tNra, aM * uArt.x, mix(nA.b, nB.b, 0.35), aTex, aNra);
+  vec3 aCol = aTex.rgb; float aAo = aTex.a, aMetal = 1.0;
+  #ifdef ART_METAL
+    aMetal = aTex.a; aAo = 1.0;
+  #endif
   float aDrift = (nA.r - 0.5) + (nB.r - 0.5) * 0.7;
   float aRoughAdd = (nB.g - 0.5) * 0.22;
   #ifdef ART_GRASS
-    // Mown lawn: dry straw patches, darker damp ones, a second larger sample against tiling far off.
-    vec3 aFar = texture2D(tCol, aM * uArt.x * 0.17).rgb;
-    aCol = mix(aCol, aCol * aFar / max(vec3(0.02), vec3(0.093, 0.119, 0.028)), 0.45);
-    aCol = mix(aCol, aCol * vec3(1.42, 1.16, 0.82), smoothstep(0.5, 0.85, nA.g * 0.6 + nB.a * 0.4) * 0.6);
+    // The photo gives the detail, the shared lawn colour gives the hue.
+    float aL = dot(aCol, vec3(0.25, 0.65, 0.10)) / 0.155;
+    aCol = lawnColour(vArtPos.xz) * mix(1.0, aL, exp(-length(vViewPosition) / 60.0) * 0.8) * 0.98;
   #endif
   aCol *= 1.0 + aDrift * uArt.z * vec3(1.0, 1.0, 0.94);
+  #ifdef ART_CRACKS
+  {
+    vec3 k = texture2D(tCrack, aM / 8.0).rgb;
+    float repair = k.b * step(0.42, nA.b);
+    float gap = max(k.r * smoothstep(0.25, 0.5, nA.r + 0.1), k.g * 0.7 * smoothstep(0.45, 0.65, nB.g * 0.4 + nA.b * 0.6));
+    aCol *= mix(vec3(1.0), vec3(0.62, 0.62, 0.65), smoothstep(0.1, 0.4, repair)) * (1.0 + 0.10 * step(0.7, repair));
+    // sun-bleached and stained areas, tyre-polished lanes
+    aCol *= mix(vec3(0.66, 0.65, 0.66), vec3(0.84, 0.82, 0.78), smoothstep(0.3, 0.7, nA.g * 0.55 + nB.b * 0.45));
+    aCol *= 1.0 - 0.80 * gap; aAo *= 1.0 - 0.75 * gap;
+    aNra.rg = mix(aNra.rg, vec2(0.5) - clamp(vec2(dFdx(gap), -dFdy(gap)) * 0.9, -0.35, 0.35), min(1.0, gap * 1.5));
+    aRoughAdd += gap * 0.25;
+  }
+  #endif
   #ifdef ART_JOINTS
   {
     vec2 cell = aM / uJoints, fr = fract(cell);
@@ -246,8 +294,9 @@ const FRAG_MAP = /* glsl */`
   #endif
   #ifdef ART_LITTER
   {
-    vec3 lc, ln;
-    artSample(tLeafCol, tLeafNra, aM * 0.77, nB.b, lc, ln);
+    vec4 lt; vec3 ln;
+    artSample(tLeafCol, tLeafNra, aM * 0.77, nB.b, lt, ln);
+    vec3 lc = lt.rgb;
     float cover = uLitter, dirt = 0.0;
     #ifdef ART_BLEND
       cover = clamp(cover + vBlend.y, 0.0, 1.0); dirt = vBlend.x;
@@ -263,19 +312,43 @@ const FRAG_MAP = /* glsl */`
     float m = smoothstep(0.0, 0.09, h * 0.42 + drift * 0.75 + cover * 1.25 - 1.02);
     m *= step(0.001, cover);
     aCol = mix(aCol, lc * 1.1, m);
-    aNra = mix(aNra, ln, m);
+    aNra = mix(aNra, ln, m); aAo = mix(aAo, lt.a, m);
   }
+  #endif
+  #ifdef ART_DAMP
+  float aWet = smoothstep(0.0, 0.07, uDamp - 1.0 + nA.a * 0.62 + nB.r * 0.38 + (1.0 - aAo) * 0.15) * smoothstep(0.8, 0.98, aN.y);
+  aCol *= 1.0 - 0.55 * aWet;
+  #else
+  const float aWet = 0.0;
   #endif
   diffuseColor.rgb *= aCol;
 `;
 const FRAG_ROUGH = /* glsl */`
-  float roughnessFactor = clamp(aNra.b * uArt.w + aRoughAdd, 0.08, 1.0);
+  float roughnessFactor = mix(clamp(aNra.b * uArt.w + aRoughAdd, 0.08, 1.0), 0.09, aWet * 0.95);
 `;
 const FRAG_NORMAL = /* glsl */`
 {
-  vec2 b = (aNra.rg * 2.0 - 1.0) * uArt.y;
+  vec2 b = (aNra.rg * 2.0 - 1.0) * uArt.y * (1.0 - aWet * 0.85);
   normal = normalize((viewMatrix * vec4(normalize(aN + aT * b.x + aB * b.y), 0.0)).xyz);
 }
+`;
+
+// Crevices lose skylight fully and a little of the sun.
+const FRAG_AO = /* glsl */`
+  reflectedLight.indirectDiffuse *= aAo;
+  reflectedLight.indirectSpecular *= aAo;
+  reflectedLight.directDiffuse *= mix(1.0, aAo, 0.45);
+  reflectedLight.directSpecular *= aAo;
+  #ifdef ART_DAMP
+    reflectedLight.directSpecular *= 1.0 - 0.94 * aWet;     // the sun itself never glares out of a puddle
+  #endif
+  #ifdef ART_GRASS
+  { // the same light through the leaves that the blades have
+    float gAgainst = max(0.0, dot(-geometryViewDir, normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz)));
+    reflectedLight.directDiffuse *= 1.0 + vec3(1.55, 1.35, 0.55) * 0.55 * (0.30 + 1.2 * gAgainst * gAgainst);
+    reflectedLight.directSpecular *= 0.15; reflectedLight.indirectSpecular *= 0.2;
+  }
+  #endif
 `;
 
 const cache = new Map<string, THREE.MeshStandardMaterial>();
@@ -301,7 +374,10 @@ export function surface(kind: MaterialKind, o: SurfaceOptions = {}): THREE.MeshS
   if (o.uv === 'mesh') d.ART_MESH_UV = '';
   if (s.soft) d.ART_SOFT = '';
   if (s.roof) d.ART_ROOF = '';
-  if (kind === 'grass') d.ART_GRASS = '';
+  if (kind === 'grass') { Object.assign(d, { ART_GRASS: '', MATTE: '' }); uniforms.uSunDir = { value: sunDirection }; }
+  if (s.metal) d.ART_METAL = '';
+  if (s.cracks) { d.ART_CRACKS = ''; uniforms.tCrack = { value: crackMap }; }
+  if (o.damp) { d.ART_DAMP = ''; uniforms.uDamp = { value: o.damp }; }
   if (o.joints) { d.ART_JOINTS = ''; uniforms.uJoints = { value: new THREE.Vector2(...o.joints) }; }
   if (o.screws) d.ART_SCREWS = '';
   if (o.blend) d.ART_BLEND = '';
@@ -317,6 +393,8 @@ export function surface(kind: MaterialKind, o: SurfaceOptions = {}): THREE.MeshS
       .replace('#include <common>', `#include <common>\n${FRAG_HEAD}`)
       .replace('#include <map_fragment>', `float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;\n${FRAG_MAP}`)
       .replace('#include <roughnessmap_fragment>', FRAG_ROUGH)
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness * aMetal;')
+      .replace('#include <aomap_fragment>', FRAG_AO)
       .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace(/float faceDirection.*;/, ''))
       .replace('#include <normal_fragment_maps>', FRAG_NORMAL);
   };
