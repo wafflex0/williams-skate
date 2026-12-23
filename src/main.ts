@@ -67,9 +67,9 @@ async function start() {
   const toggleHelp = () => { help.classList.toggle('hidden'); canvas.focus(); };
   $('start').onclick = toggleHelp;
   const respawn = (toStart: boolean) => { skater.reset(toStart); chase.snap(skater); view.cut(); };
-  const benchmark = async () => {
+  const benchmark = async (rideSeconds = 12) => {
     paused = true;
-    await perf.benchmark(chase.camera, (s) => readout.say(s, 60));
+    await perf.benchmark(chase.camera, (s) => readout.say(s, 60), rideSeconds);
     const ok = await perf.copy();
     readout.say(`${perf.result}\n\n${ok ? 'Copied. Paste it to us.' : 'Press C to copy this.'}`, 30);
     chase.snap(skater); paused = false; last = 0;
@@ -82,7 +82,7 @@ async function start() {
     for (const key of Object.keys(tuning) as (keyof typeof tuning)[]) gui.add(tuning, key, 0, Math.max(1, tuning[key] * 3));
     gui.add({ copy: () => navigator.clipboard?.writeText(JSON.stringify(tuning, null, 2)).catch(() => {}) }, 'copy').name('Copy values');
   };
-  input.onKey = { KeyR: () => respawn(false), KeyT: () => respawn(true), KeyH: toggleHelp, Tab: togglePanel, KeyP: () => readout.toggle(), KeyC: copy, KeyB: benchmark };
+  input.onKey = { KeyR: () => respawn(false), KeyT: () => respawn(true), KeyH: toggleHelp, Tab: togglePanel, KeyP: () => readout.toggle(), KeyC: copy, KeyB: () => benchmark() };
 
   // ---- one physics step
   let messageTime = 0;
