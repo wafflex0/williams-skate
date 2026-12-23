@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { loadBinary, loadTexture } from './assets';
+import { aimFarShadows, bakeFarShadows } from './farShadow';
 import { GBUFFER_OUT, motionUniforms } from './gbuffer';
 import { hillMaterial } from './hills';
 import { hazeColor, LOWER, sunColor, sunDirection, TURN } from './sun';
@@ -38,6 +39,7 @@ export interface SkyOptions {
 }
 
 export function buildSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, o: SkyOptions = {}): SkyRig {
+  bakeFarShadows(renderer); // none, until the site bakes its own
   const group = new THREE.Group();
 
   // ---- light from the sky; lower half is sunlit grass and paving bouncing back up
@@ -140,6 +142,7 @@ export function buildSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, o: S
     c.set(0, 0, 0).addScaledVector(right, r).addScaledVector(up, u).addScaledVector(sunDirection, d);
     sun.target.position.copy(c);
     sun.position.copy(c).addScaledVector(sunDirection, 100);
+    aimFarShadows(sun);
   };
   return { group, sun, follow, reflection: cube.texture };
 }

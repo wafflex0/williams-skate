@@ -11,6 +11,7 @@ export const patch = (x: number, z: number, size: number, k = 0) =>
 
 /** Calls `put` for every cell whose centre is inside the outline, or within `grow` metres of it along the rows. */
 function fill(p: P[], grow: number, put: (x: number, z: number) => void) {
+  if (grow) for (const [x, z] of p) for (const dx of [-grow, 0, grow]) for (const dz of [-grow, 0, grow]) put(x + dx, z + dz);
   const zs = p.map((q) => q[1]), z1 = Math.max(...zs) + grow;
   for (let z = (Math.floor((Math.min(...zs) - grow) / RES) + 0.5) * RES; z < z1; z += RES) for (const dz of grow ? [-grow, 0, grow] : [0]) {
     const hits: number[] = [];
@@ -99,6 +100,9 @@ export class Cover {
 
   /** Tall-grass level 0..15, 0 where nothing grows. */
   grows(x: number, z: number) { const i = this.index(x, z); return i < 0 ? 0 : this.cells[i] & 15; }
+
+  /** Share of the ground hidden by fallen leaves, 0..1, for the lawn's own picture. */
+  leavesAt(x: number, z: number) { const i = this.index(x, z); return i < 0 ? 0 : ((this.cells[i] >> 4) / 15) * 0.55; }
 
   /** For Scatter. The result object is reused by the next call. */
   readonly at = (x: number, z: number): Cell | null => {

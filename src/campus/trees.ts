@@ -1,3 +1,4 @@
+import { Color } from 'three';
 import { crownRadius, type TreeKind, type TreeSpec } from '../art/trees';
 import type { CampusLevel } from '../world/campus';
 import { patch } from './cover';
@@ -15,7 +16,8 @@ export function campusTrees(level: CampusLevel): TreeSpec[] {
   return trees.map((t): TreeSpec => {
     const h = Math.abs(Math.sin(t.x * 91.7 + t.z * 47.3) * 9731.7) % 1, h2 = (h * 97.13) % 1;
     const at = { x: t.x, y: t.y, z: t.z, height: Math.min(28, t.height) };
-    if (t.kind === 'conifer') return { ...at, kind: 'conifer' };
+    // Spruce and pine, dark and a little blue (the picture of a distant one needs green above 0.9)
+    if (t.kind === 'conifer') return { ...at, kind: 'conifer', color: new Color(0.55 + h * 0.2, 0.92 + h2 * 0.06, 0.62 + h * 0.15) };
     let kind: TreeKind = 'maple', best = -1;
     broad.forEach(([k, share], i) => {
       const fit = share * (0.4 + ((h * (i + 3) * 17.7) % 1)) * Math.exp(-3 * Math.abs(Math.log(crownRadius(k, at.height) / Math.max(1, t.crown))));

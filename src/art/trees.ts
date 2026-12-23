@@ -438,14 +438,15 @@ function bakePictures(renderer: THREE.WebGLRenderer, models: Model[]) {
   return { colour: colour.texture, extra: extra.texture };
 }
 
+const BAND = 4, uMid = { value: 0 }; // metres over which one level of detail fades into the next
 function pictureMaterial(tex: { colour: THREE.Texture; extra: THREE.Texture }, rows: number) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.8 });
   m.defines = { ...m.defines, MATTE: '', FOLIAGE: '', TREE_SEED: 'uNoise.x * 7.0' };
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { tPic: { value: tex.colour }, tExt: { value: tex.extra }, uRows: { value: rows }, uSunDir: { value: sunDirection }, uSunCol: { value: sunColor } });
+    Object.assign(sh.uniforms, { tPic: { value: tex.colour }, tExt: { value: tex.extra }, uRows: { value: rows }, uMid, uSunDir: { value: sunDirection }, uSunCol: { value: sunColor } });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
-        attribute vec4 aInst; attribute vec3 aPic; varying vec4 vInst; varying vec2 vA, vB; varying float vF; varying vec3 vR, vC; uniform float uRows;`)
+        attribute vec4 aInst; attribute vec3 aPic; varying vec4 vInst; varying vec2 vA, vB; varying float vF; varying vec3 vR, vC; uniform float uRows, uMid;`)
       .replace('#include <begin_vertex>', /* glsl */`
         vec3 toCam = cameraPosition - instanceMatrix[3].xyz; toCam.y = 0.0; toCam = normalize(toCam);
         vC = toCam; vR = vec3(toCam.z, 0.0, -toCam.x);
@@ -456,7 +457,11 @@ function pictureMaterial(tex: { colour: THREE.Texture; extra: THREE.Texture }, r
         vec2 st = vec2(position.x + 0.5, position.y);
         vA = vec2((i + st.x) / ${VIEWS}.0, (aPic.x + st.y) / uRows);
         vB = vec2((mod(i + 1.0, ${VIEWS}.0) + st.x) / ${VIEWS}.0, (aPic.x + st.y) / uRows);
-        vInst = aInst;`);
+        // Shown from where the models end; the same sums as in Forest.update. Bushes are lost in the grass past 130 m.
+        float tall = instanceMatrix[0][0] * ${H0}.0, away = distance(cameraPosition.xz, instanceMatrix[3].xz);
+        float f1 = clamp((away - uMid * (tall < 3.0 ? 0.3 : max(0.6, tall / 13.0))) / ${BAND}.0, 0.0, 1.0);
+        if (f1 <= 0.0 || (tall < 3.0 && away > 130.0)) transformed = vec3(0.0);
+        vInst = vec4(aInst.rgb, f1 < 1.0 ? -f1 : 1.0);`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec4 vInst; varying vec2 vA, vB; varying float vF; varying vec3 vR, vC; uniform sampler2D tPic, tExt; uniform vec3 uSunDir, uSunCol; uniform float uRows;\n${DITHER}`)
@@ -515,19 +520,19 @@ function prepare(renderer: THREE.WebGLRenderer) {
 }
 
 interface Tree { x: number; y: number; z: number; s: number; yaw: number; variant: number; color: THREE.Color; m: THREE.Matrix4; h: number }
+/** Trees of one patch of ground, tested against the view together. */
+interface Cell { x: number; y: number; z: number; r: number; trees: Tree[] }
 interface Batch { mesh: THREE.InstancedMesh; inst: THREE.InstancedBufferAttribute; n: number }
 
 export class Forest {
   readonly group = new THREE.Group();
   readonly trunks: { x: number; z: number; radius: number }[] = [];
-  private trees: Tree[] = [];
+  private cells: Cell[] = [];
+  private tallest = 0;
   private near: Batch[] = [];
   private mid: Batch[] = [];
-  private far!: Batch;
-  private pic!: THREE.InstancedBufferAttribute;
   private lastPos = new THREE.Vector3(1e9, 0, 0);
   private lastDir = new THREE.Vector3();
-  private models: Model[];
   private all: Batch[] = [];
   private dir = new THREE.Vector3();
   private frustum = new THREE.Frustum();
@@ -536,8 +541,7 @@ export class Forest {
 
   constructor(renderer: THREE.WebGLRenderer, specs: TreeSpec[]) {
     const { models, mats, picture } = prepare(renderer);
-    this.models = models;
-    const counts = models.map(() => 0);
+    const counts = models.map(() => 0), trees: Tree[] = [];
     const q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
     for (const t of specs) {
       const h = Math.abs(Math.sin(t.x * 12.9898 + t.z * 78.233) * 43758.5453) % 1;
@@ -552,7 +556,7 @@ export class Forest {
       const s = t.height / H0, yaw = t.yaw ?? h3 * Math.PI * 2;
       counts[variant]++;
       this.trunks.push({ x: t.x, z: t.z, radius: (kind === 'conifer' ? 0.2 : broad[kind].trunk) * s });
-      this.trees.push({ x: t.x, y: t.y, z: t.z, s, yaw, variant, color, h: t.height, m: new THREE.Matrix4().compose(new THREE.Vector3(t.x, t.y, t.z), q.setFromAxisAngle(up, yaw), new THREE.Vector3(s, s, s)) });
+      trees.push({ x: t.x, y: t.y, z: t.z, s, yaw, variant, color, h: t.height, m: new THREE.Matrix4().compose(new THREE.Vector3(t.x, t.y, t.z), q.setFromAxisAngle(up, yaw), new THREE.Vector3(s, s, s)) });
     }
     const batch = (geo: THREE.BufferGeometry, mat: THREE.Material, depth: THREE.Material | null, count: number): Batch => {
       const g = new THREE.BufferGeometry();
@@ -573,12 +577,30 @@ export class Forest {
       this.near.push(batch(m.near, mats[i].m, mats[i].depth, counts[i]));
       this.mid.push(batch(m.mid, mats[i].m, mats[i].depth, counts[i]));
     });
-    const quad = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
-    this.far = batch(quad, picture, null, specs.length);
-    this.pic = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, specs.length) * 3), 3).setUsage(THREE.DynamicDrawUsage);
-    this.far.mesh.geometry.setAttribute('aPic', this.pic);
+    // Distant pictures never change: every tree has one, and the shader folds away those with a model.
+    const quad = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), far = batch(quad, picture, null, trees.length);
+    const pic = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, trees.length) * 3), 3), flat = new THREE.Matrix4();
+    trees.forEach((t, i) => {
+      far.mesh.setMatrixAt(i, flat.makeScale(t.s, t.s, t.s).setPosition(t.x, t.y, t.z)); // the picture turns itself
+      far.inst.setXYZW(i, t.color.r, t.color.g, t.color.b, 1);
+      pic.setXYZ(i, t.variant, t.yaw, models[t.variant].size);
+    });
+    for (const a of [far.mesh.instanceMatrix, far.inst, pic]) { a.setUsage(THREE.StaticDrawUsage); a.needsUpdate = true; }
+    far.mesh.geometry.setAttribute('aPic', pic);
+    far.mesh.count = trees.length;
+    far.mesh.visible = trees.length > 0;
+    const S = 40, cells = new Map<string, Cell>();
+    for (const t of trees) {
+      const k = `${Math.floor(t.x / S)},${Math.floor(t.z / S)}`;
+      let c = cells.get(k);
+      if (!c) cells.set(k, (c = { x: (Math.floor(t.x / S) + 0.5) * S, y: t.y, z: (Math.floor(t.z / S) + 0.5) * S, r: 0, trees: [] }));
+      c.trees.push(t);
+      c.r = Math.max(c.r, S * 0.71 + t.h * 1.1 + Math.abs(t.y - c.y));
+      this.tallest = Math.max(this.tallest, t.h);
+    }
+    this.cells = [...cells.values()];
     this.group.name = 'forest';
-    this.all = [...this.near, ...this.mid, this.far];
+    this.all = [...this.near, ...this.mid];
     quality.onChange(() => this.lastPos.set(1e9, 0, 0));
   }
 
@@ -599,11 +621,29 @@ export class Forest {
       t.m.toArray(b.mesh.instanceMatrix.array, b.n * 16);
       b.inst.setXYZW(b.n++, t.color.r, t.color.g, t.color.b, fade);
     };
-    const BAND = 4;
-    for (const t of this.trees) {
-      const ex = t.x - camera.position.x, ez = t.z - camera.position.z, d2 = ex * ex + ez * ez;
-      if (t.h < 3 && d2 > 130 * 130) continue; // bushes are lost in the grass from here
-      const d = Math.sqrt(d2);
+    uMid.value = q.treeMid;
+    const px = camera.position.x, pz = camera.position.z, reach = q.treeMid * Math.max(0.6, this.tallest / 13) + BAND, shade = q.shadowRadius * 1.45 + this.tallest * 2;
+    for (const c of this.cells) {
+      const away = Math.hypot(c.x - px, c.z - pz) - c.r;
+      if (away > reach) continue;
+      ball.center.set(c.x, c.y, c.z);
+      ball.radius = c.r;
+      if (away < shade || frustum.intersectsSphere(ball)) this.pick(c.trees, put, px, pz);
+    }
+    for (const b of all) {
+      b.mesh.count = b.n;
+      b.mesh.visible = b.n > 0;
+      if (!b.n) continue;
+      b.mesh.instanceMatrix.clearUpdateRanges(); b.mesh.instanceMatrix.addUpdateRange(0, b.n * 16); b.mesh.instanceMatrix.needsUpdate = true;
+      b.inst.clearUpdateRanges(); b.inst.addUpdateRange(0, b.n * 4); b.inst.needsUpdate = true;
+    }
+  }
+
+  /** Chooses the level of detail of each tree. */
+  private pick(trees: Tree[], put: (b: Batch, t: Tree, fade: number) => void, px: number, pz: number) {
+    const q = quality.now, { ball, frustum } = this;
+    for (const t of trees) {
+      const d = Math.hypot(t.x - px, t.z - pz);
       ball.center.set(t.x, t.y + t.h * 0.5, t.z);
       ball.radius = t.h * 0.62 + 1.5;
       const shades = d < q.shadowRadius * 1.45 + t.h * 2, seen = frustum.intersectsSphere(ball);
@@ -614,22 +654,6 @@ export class Forest {
       // A tree out of view only casts shadow, so the simple model will do.
       if (seen && f0 < 1) put(this.near[t.variant], t, f0 > 0 ? 1 - f0 : 1);
       if (seen ? f0 > 0 && f1 < 1 : f1 < 1) put(this.mid[t.variant], t, !seen ? 1 : f0 < 1 ? -f0 : f1 > 0 ? 1 - f1 : 1);
-      if (seen && f1 > 0) {
-        this.pic.setXYZ(this.far.n, t.variant, t.yaw, this.models[t.variant].size);
-        const n = this.far.n;
-        put(this.far, t, f1 < 1 ? -f1 : 1);
-        // the picture turns itself: keep only place and size
-        const a = this.far.mesh.instanceMatrix.array, o = n * 16;
-        a[o] = a[o + 5] = a[o + 10] = t.s; a[o + 1] = a[o + 2] = a[o + 4] = a[o + 6] = a[o + 8] = a[o + 9] = 0;
-      }
-    }
-    this.pic.needsUpdate = true;
-    for (const b of all) {
-      b.mesh.count = b.n;
-      b.mesh.visible = b.n > 0;
-      if (!b.n) continue;
-      b.mesh.instanceMatrix.clearUpdateRanges(); b.mesh.instanceMatrix.addUpdateRange(0, b.n * 16); b.mesh.instanceMatrix.needsUpdate = true;
-      b.inst.clearUpdateRanges(); b.inst.addUpdateRange(0, b.n * 4); b.inst.needsUpdate = true;
     }
   }
 }

@@ -46,7 +46,7 @@ const art: Partial<Record<WorldKind, [MaterialKind, SurfaceOptions]>> = {
   asphalt: ['asphalt', { litter: 0.02 }],
   concrete: ['concrete', { joints: [1.5, 1.5], litter: 0.02, tint: 0xe6e0d4 }],
   brickPaving: ['paving', { litter: 0.04 }],
-  grass: ['grass', { litter: 0.1 }],
+  grass: ['grass', { litter: 0.03, blend: true }],
   gravel: ['dirt', { tint: 0xfff2dc, litter: 0.08 }],
   curb: ['concrete', { tint: 0xf0ebdf, scale: 0.7 }],
   paint: ['concrete', { tint: level(0.5, 0.49, 0.46, 0.85), scale: 0.6 }],

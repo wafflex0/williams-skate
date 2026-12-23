@@ -58,6 +58,7 @@ function farGround(world: World, index: number, ground: CampusGround): Mesh {
   map.needsUpdate = true;
   const m = new Mesh(b.build(), new MeshStandardMaterial({ map, roughness: 0.95 }));
   m.name = 'farGround';
+  m.receiveShadow = true;
   m.matrixAutoUpdate = false;
   return m;
 }
@@ -252,5 +253,5 @@ export async function loadCampus(read: Reader, onProgress?: (done: number) => vo
   };
 }
 
-/** x, z, yaw. */
-const SPAWN: [number, number, number] = [0, 0, 0];
+/** x, z, yaw: Hopkins Hall Drive just above Main Street, Hopkins Hall on the left and the chapel on the right. */
+const SPAWN: [number, number, number] = [37.6, 52, -0.22];
