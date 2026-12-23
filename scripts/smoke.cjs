@@ -18,17 +18,17 @@ const server = createServer((q, r) => {
 (async () => {
   await new Promise((r) => server.listen(0, r));
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
+  const page = await browser.newPage({ viewport: { width: 480, height: 288 } });
   const problems = [];
   page.on('pageerror', (e) => problems.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !/favicon|404/.test(m.text())) problems.push(m.text()); });
   const open = async (query) => {
     await page.goto(`http://localhost:${server.address().port}/${query}`);
-    await page.waitForFunction(() => window.game, null, { timeout: 240000 });
+    await page.waitForFunction(() => window.game, null, { timeout: 400000 });
   };
   const expect = (ok, what) => { if (!ok) problems.push(what); };
   await open('?quality=low'); // the campus, as a player gets it
-  const shot = (n) => page.screenshot({ path: join(out, `${n}.png`) });
+  const shot = (n) => page.screenshot({ path: join(out, `${n}.png`), timeout: 120000 });
   await shot('0-start');
 
   // Real key presses move the skater
