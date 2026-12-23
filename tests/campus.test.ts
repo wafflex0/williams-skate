@@ -1,3 +1,4 @@
+// @ts-expect-error the project has no Node types; only tests read files
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
