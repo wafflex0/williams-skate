@@ -61,7 +61,7 @@ const art: Partial<Record<WorldKind, [MaterialKind, SurfaceOptions]>> = {
   gravel: ['dirt', { tint: 0xfff2dc, litter: 0.08 }],
   curb: ['concrete', { tint: 0xf0ebdf, scale: 0.7 }],
   paint: ['concrete', { tint: level(0.5, 0.49, 0.46, 0.85), scale: 0.6 }],
-  brickWall: ['brick', { tint: level(0.218, 0.084, 0.060, 0.46) }],
+  brickWall: ['brick', { tint: level(0.218, 0.078, 0.059, 0.46) }],
   stoneWall: ['roughstone', { tint: level(0.265, 0.259, 0.246, 0.72) }],
   clapboard: ['clapboard', { tint: level(0.607, 0.595, 0.545, 0.8) }],
   slateRoof: ['slate', { tint: level(0.144, 0.156, 0.174, 0.75) }],

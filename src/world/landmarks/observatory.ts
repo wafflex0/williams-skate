@@ -1,11 +1,11 @@
 import { Elevation, Kit, mat, quad, type P, type V } from './masonry';
 import type { Landmark } from './types';
 
-const MORTAR = mat('stoneWall', '#94835f'), QUOIN = mat('stoneWall', '#c6b793'), WHITE = mat('trim', '#f1f0eb'), BOARDS = mat('clapboard', '#f1f0eb'), SEAM = mat('trim', '#b9babb');
+const MORTAR = mat('trim', '#94835f'), QUOIN = mat('trim', '#c6b793'), WHITE = mat('trim', '#f1f0eb'), BOARDS = mat('clapboard', '#f1f0eb'), SEAM = mat('trim', '#b9babb');
 const PALE = mat('trim', '#ddd3b2'), PLAQUE = mat('trim', '#d2bd92'), VERDIGRIS = mat('trim', '#a5b07c'), LEAD = mat('flatRoof', '#85868a'), IRON = mat('trim', '#e6e8e8'), DARK = mat('trim', '#23272b');
 const STONE = mat('trim', '#b5ada0'), YEW = mat('needle', '#26351f'), PATH = mat('concrete', '#bdb8ab');
 /** Colours of the rubble: tans and ochres, with some rust, brown and grey. */
-const RUBBLE = ['#b79d72', '#c0a77c', '#a98d63', '#c9b48b', '#b39468', '#bda985', '#a08762', '#b8a07a', '#c4ae86', '#a57d54', '#93694a', '#7f6b56', '#6f6052', '#8f8677', '#a39c8c', '#cfc0a0'].map((c) => mat('stoneWall', c));
+const RUBBLE = ['#b79d72', '#c0a77c', '#a98d63', '#c9b48b', '#b39468', '#bda985', '#a08762', '#b8a07a', '#c4ae86', '#a57d54', '#93694a', '#7f6b56', '#6f6052', '#8f8677', '#a39c8c', '#cfc0a0'].map((c) => mat('trim', c));
 
 const FOOT = -1.4;
 /** Six-sided middle and upper storeys share a centre; the wings run east and west. All sizes from the lidar. */
