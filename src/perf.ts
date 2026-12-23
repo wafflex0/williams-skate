@@ -91,7 +91,7 @@ export class Perf {
    * About 12 seconds along World.tour at normal pace, then each part of the picture is left out
    * in turn with the graphics card forced to finish, which gives its true cost in any browser.
    */
-  async benchmark(camera: THREE.PerspectiveCamera, say: (s: string) => void) {
+  async benchmark(camera: THREE.PerspectiveCamera, say: (s: string) => void, rideSeconds = 12) {
     if (this.running) return;
     this.running = true;
     const { view, world } = this, path = new THREE.CatmullRomCurve3(world.tour.map((p) => new THREE.Vector3(...p)));
@@ -102,7 +102,7 @@ export class Perf {
       world.frame(at, camera, clock);
     };
     const tick = () => new Promise<number>((r) => requestAnimationFrame(r));
-    const LONG = 12000, start = performance.now();
+    const LONG = rideSeconds * 1000, start = performance.now();
     this.settle(); view.cut();
     for (let last = await tick(), now = last; now - start < LONG; ) {
       now = await tick();
@@ -124,17 +124,19 @@ export class Perf {
       ...world.layers.map(([label, o]): [string, (off: boolean) => void] => [label, (off) => { o.visible = !off; }]),
     ];
     const spots = [0.15, 0.5, 0.85], sums = new Float64Array(parts.length + 1);
-    let clock = 0;
+    let clock = 0, count = 4; // frames per timing; fewer on a slow machine
     const time = (t: number) => {
       let best = 0;
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < count + 1; i++) {
         pose(t, (clock += 1 / 60));
-        if (i === 2) { view.finish(); best = performance.now(); }
+        if (i === 1) { view.finish(); best = performance.now(); }
         view.render(world.scene, camera, 1 / 60);
       }
       view.finish();
-      return (performance.now() - best) / 4;
+      return (performance.now() - best) / count;
     };
+    time(spots[0]);
+    count = Math.max(1, Math.min(8, Math.round(150 / Math.max(1, time(spots[0])))));
     for (const [k, t] of spots.entries()) {
       sums[0] += time(t) / 2;
       for (const [i, [label, set]] of parts.entries()) {

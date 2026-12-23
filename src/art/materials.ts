@@ -181,6 +181,7 @@ const VERT = /* glsl */`
 }
 `;
 const FRAG_HEAD = /* glsl */`
+uniform float uGrey;
 varying vec3 vArtPos;
 varying vec3 vArtN;
 varying vec2 vArtUv;
@@ -190,7 +191,6 @@ varying vec2 vBlend;
 uniform sampler2D tCol, tNra, tNoise;
 uniform vec4 uArt;    // 1/size, bump, macro, roughness factor
 #ifdef ART_JOINTS
-uniform float uGrey;
 uniform vec2 uJoints;
 #endif
 #ifdef ART_LITTER
@@ -269,7 +269,7 @@ const FRAG_MAP = /* glsl */`
     aCol = lawnColour(vArtPos.xz) * mix(1.0, 0.80 + 0.35 * nA.a, smoothstep(40.0, 120.0, length(vViewPosition))) * mix(1.0, aL, exp(-length(vViewPosition) / 60.0) * 0.8) * 0.98;
   #endif
   #ifdef ART_GREY
-    aCol = mix(aCol, vec3(dot(aCol, vec3(0.4, 0.5, 0.1))) * 1.25, uGrey);
+    aCol = mix(aCol, vec3(dot(aCol, vec3(0.4, 0.5, 0.1))) * 1.8, uGrey);
   #endif
   aCol *= 1.0 + aDrift * uArt.z * vec3(1.0, 1.0, 0.94);
   #ifdef ART_CRACKS
@@ -435,17 +435,17 @@ const finishes = {
   greyBrick: () => surface('brick', { grey: 0.88, tint: 0xf4f1ea }),
   limestone: () => surface('stone', { tint: 0xfff6e4, joints: [0.9, 0.42] }),
   roughStone: () => surface('roughstone'),
-  boardConcrete: () => surface('concrete', { joints: [2.4, 0.15], tint: 0xe6e1d6 }),
+  boardConcrete: () => surface('concrete', { joints: [2.4, 0.15], tint: 0xf4f0e6 }),
   precast: () => surface('concrete', { joints: [3, 1.5], tint: 0xfaf5ea }),
   metalPanel: () => surface('metal', { joints: [1.2, 2.4], tint: 0xb9bcbe }),
   zinc: () => surface('metal', { joints: [0.45, 60], tint: 0x767c82 }),
-  copper: () => surface('concrete', { joints: [0.5, 60], tint: 0x86c4ab }),
-  timber: () => surface('wood', { joints: [0.14, 3.6], tint: 0xd9a066 }),
-  timberDark: () => surface('wood', { joints: [0.14, 3.6], tint: 0x8d7a68, grey: 0.6 }),
+  copper: () => surface('concrete', { joints: [0.5, 60], tint: 0xb0e2cd }),
+  timber: () => surface('wood', { joints: [0.14, 3.6], tint: 0xf0cda4 }),
+  timberDark: () => surface('wood', { joints: [0.14, 3.6], tint: 0xb5a592, grey: 0.6 }),
   clapboard: () => surface('clapboard'),
   slateRoof: () => surface('slate'),
   shingleRoof: () => surface('shingle'),
-  redTile: () => surface('slate', { grey: 1, tint: 0xc8543a, scale: 0.7 }),
+  redTile: () => surface('slate', { grey: 1, tint: 0xe0705a, scale: 0.7 }),
   granite: () => surface('concrete', { grey: 0.7, tint: 0xd9d8d4, joints: [1.8, 90] }),
   trim: () => surface('concrete', { grey: 0.6, tint: 0xffffff, scale: 2 }),
   curtainWall: () => glass(0x0d1317),
