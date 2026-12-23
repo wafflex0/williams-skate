@@ -335,7 +335,7 @@ const FRAG_MAP = /* glsl */`
   diffuseColor.rgb *= aCol;
 `;
 const FRAG_ROUGH = /* glsl */`
-  float roughnessFactor = mix(clamp(aNra.b * uArt.w + aRoughAdd, 0.08, 1.0), 0.09, aWet * 0.95);
+  float roughnessFactor = mix(clamp(aNra.b * uArt.w + aRoughAdd, 0.08, 1.0), 0.13, aWet * 0.95);
 `;
 const FRAG_NORMAL = /* glsl */`
 {
@@ -351,7 +351,7 @@ const FRAG_AO = /* glsl */`
   reflectedLight.directDiffuse *= mix(1.0, aAo, 0.45);
   reflectedLight.directSpecular *= aAo;
   #ifdef ART_DAMP
-    reflectedLight.directSpecular *= 1.0 - 0.94 * aWet;     // the sun itself never glares out of a puddle
+    reflectedLight.directSpecular *= 1.0 - 0.97 * aWet; reflectedLight.indirectSpecular *= 1.0 - 0.6 * aWet;     // the sun itself never glares out of a puddle
   #endif
   #ifdef ART_CRACKS
     reflectedLight.directSpecular *= 0.6;
