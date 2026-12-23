@@ -5,11 +5,10 @@ export function remember(key: string, value: string) { try { localStorage.setIte
 export interface Settings {
   /** Camera distance, 1 is normal. */
   camera: number;
-  stance: 'regular' | 'goofy';
   /** Show the speed while skating. */
   speed: boolean;
 }
-export const DEFAULTS: Readonly<Settings> = { camera: 1, stance: 'regular', speed: true };
+export const DEFAULTS: Readonly<Settings> = { camera: 1, speed: true };
 export const CAMERA: [number, number] = [0.75, 1.6];
 const KEY = 'williams-skate-settings';
 
@@ -19,7 +18,6 @@ export function loadSettings(): Settings {
   try { s = (JSON.parse(recall(KEY) ?? '{}') ?? {}) as typeof s; } catch { /* old or broken */ }
   return {
     camera: typeof s.camera === 'number' && s.camera >= CAMERA[0] && s.camera <= CAMERA[1] ? s.camera : DEFAULTS.camera,
-    stance: s.stance === 'goofy' ? 'goofy' : 'regular',
     speed: typeof s.speed === 'boolean' ? s.speed : DEFAULTS.speed,
   };
 }

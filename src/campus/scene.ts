@@ -45,6 +45,7 @@ export function buildCampus(renderer: THREE.WebGLRenderer, level: CampusLevel): 
   return {
     scene,
     sky,
+    benches: furniture.benches,
     // through Hopkins Hall Drive and past the chapel
     tour: ([[34, 72], [39, 46], [45, 20], [53, -8], [58, -20]] as const).map(([x, z]) => [x, level.ground.heightAt(x, z) + 1.7, z]),
     layers: [['grass, leaves and flowers', scatter.group], ['planting', planting.group], ['trees and bushes', forest.group], ['furniture', furniture.group]],

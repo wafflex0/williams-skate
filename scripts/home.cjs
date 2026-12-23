@@ -38,8 +38,10 @@ const problems = [], say = (ok, what) => { console.log(ok ? 'ok  ' : 'BAD ', wha
     say(a.x === b.x && a.z === b.z && b.speed === 0, 'the game stands still on the home screen');
     // Mouse: pick a building and go there
     await page.click('[data-tab=map]'); await view(page, 'map'); await page.waitForTimeout(500);
+    await page.evaluate(() => window.game.home.map.view.go(-47, -178, 3, true));
     await page.mouse.click(...await spot(page, 'Chapin Hall'));
-    say(await card(page) === 'Chapin Hall', 'clicking a building shows its card');
+    const got = await card(page);
+    say(got === 'Chapin Hall', `clicking a building shows its card (${got})`);
     await page.click('.card .go'); await view(page, 'closed');
     b = await where(page);
     const c = await page.evaluate(() => { const q = window.game.level.campus.buildings.find((v) => v.name === 'Chapin Hall'); return [q.x, q.z]; });
@@ -91,7 +93,7 @@ const problems = [], say = (ok, what) => { console.log(ok ? 'ok  ' : 'BAD ', wha
     const touch = (type, d) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: d ? [{ x: 195 - d, y: 450, id: 0 }, { x: 195 + d, y: 450, id: 1 }] : [] });
     await touch('touchStart', 40); for (let d = 50; d <= 90; d += 10) await touch('touchMove', d); await touch('touchEnd', 0);
     say(await zoom() > was * 1.5, 'pinch zooms');
-    await page.evaluate(() => { const b = window.game.level.campus.buildings.find((q) => q.name === 'Hopkins Hall'); window.game.home.map.view.go(b.x, b.z, 2, true); });
+    await page.evaluate(() => { const b = window.game.level.campus.buildings.find((q) => q.name === 'Hopkins Hall'); window.game.home.map.view.go(b.x, b.z, 3, true); });
     await page.touchscreen.tap(...await spot(page, 'Hopkins Hall'));
     say(await card(page) === 'Hopkins Hall', 'a tap shows the card');
     await page.tap('.card .go'); await view(page, 'closed');

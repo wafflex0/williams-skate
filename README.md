@@ -49,6 +49,7 @@ If it stutters: press P for the readout, or B for the benchmark, then paste the 
 - `scripts/build-art.py`, `scripts/drawn-art.py`, `scripts/build-skater.cjs`: rebuild `public/assets/` from downloads (not needed to play)
 - `node scripts/looks.cjs avenue street`: saves pictures of the built game to `shots/`
 
+- `src/life/`: students and cars. `paths.ts` and `roads.ts` turn the map into walks and lanes, `students.ts` and `traffic.ts` move everyone, `people.ts` and `carModel.ts` draw them; `index.ts` ties it together. `sound.ts`, `menu.ts`, `run.ts` and `spots.ts` are sketches, not in use
 - `src/tuning.ts`: every number that affects how skating feels
 - `tools/`: scripts that make the map data in `src/world/data`
 - `src/park.ts`: a small test park for the automatic tests, at `?level=park`; players never see it

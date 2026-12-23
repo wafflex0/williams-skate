@@ -61,11 +61,32 @@ export class Skater {
   dir: 1 | -1 = 1;
   lean = 0;
   charge = 0;
+  /** One push, 0..1: reach, foot down from 0.2, swing back, recover. */
   pushPhase = 0;
   pushing = false;
+  /** The pushing foot is on the ground right now. */
+  footDown = false;
+  /** Share of the cycle the foot stays down in this push; fast pushes are short. */
+  pushContact = 0.25;
+  /** The foot stays off the board and goes straight into the next push. */
+  pushChain = false;
+  braking = false;
+  /** Yaw rate of the carve, rad/s. */
+  turnRate = 0;
+  /** Lifting the nose round at a crawl: 0 when not, else progress to 1. */
+  kickTurn = 0;
+  /** Release to take-off, 0..1: the legs extend and the tail comes down. */
+  snap = 0;
   surface: Surface = 'asphalt';
 
   airTime = 0;
+  /** Seconds until the ground, as far as we can see. */
+  airLeft = 0;
+  popped = false;
+  /** Goes up by one with every landing; how hard and how crooked the last one was. */
+  landings = 0;
+  impact = 0;
+  crooked = 0;
   spin = 0;
   spinRate = 0;
   flip: { name: FlipName; t: number } | null = null;
@@ -77,6 +98,14 @@ export class Skater {
   manual = false;
   balance = 0;
   bailT = 0;
+  /** Stumbles off and keeps his feet, instead of falling. */
+  runOut = false;
+  /** Where the fallen skater lies, told by whoever animates the fall. */
+  readonly fallenAt = new Vector3();
+  fallen = false;
+  /** Getting up again, 0..1. */
+  rise = 0;
+  private canRise = true;
 
   events: SkateEvent[] = [];
 
@@ -84,7 +113,12 @@ export class Skater {
   private balanceVel = 0;
   private holdTime = 0;
   private popHeld = false;
-  private popped = false;
+  private leanVel = 0;
+  private kickSide = 1;
+  private kickRest = 0;
+  private pushGain = 0;
+  private resting = false;
+  private snapFor = 0;
   private queued: FlipName | null = null;
   private airTricks: { name: string; points: number }[] = [];
   private launch = new Vector3();
@@ -111,8 +145,10 @@ export class Skater {
     this.up.copy(UP);
     this.normal.copy(UP);
     this.dir = 1;
-    this.lean = this.charge = this.balance = this.balanceVel = this.bailT = 0;
-    this.manual = this.pushing = this.popHeld = this.popped = false;
+    this.lean = this.leanVel = this.charge = this.balance = this.balanceVel = this.bailT = 0;
+    this.snap = this.snapFor = this.turnRate = this.kickTurn = this.kickRest = this.airTime = this.rise = 0;
+    this.manual = this.popHeld = this.popped = this.resting = this.braking = this.fallen = this.runOut = false;
+    this.stopPush();
     this.rail = this.flip = this.grab = this.queued = null;
     this.airTricks = [];
     this.safePos.copy(pos);
@@ -159,9 +195,12 @@ export class Skater {
     const speed = Math.abs(along);
 
     // Steering: lean first, then carve. Tight at low speed, wide at high speed.
-    this.lean = approach(this.lean, input.steer, T.leanRate * dt);
-    const rate = Math.min(T.maxYawRate, Math.max(T.pivotRate * Math.max(0, 1 - speed / 2), Math.min(speed / 1.3, T.cornerGrip / Math.max(speed, 0.1))));
-    const turn = this.lean * rate * dt * (this.manual ? 0.5 : 1);
+    this.settleLean(dt, input.steer * (this.pushing ? 0.65 : 1)); // on one leg he cannot lean as far
+    const carve = Math.min(T.maxYawRate, speed / T.tightRadius, T.cornerGrip / Math.max(speed, 0.1));
+    let rate = this.lean * carve * (this.manual ? 0.5 : 1);
+    rate += this.stepKickTurn(dt, input, speed, fwd);
+    this.turnRate = rate;
+    const turn = rate * dt;
     this.yaw += turn;
     this.vel.applyAxisAngle(n, turn);
     fwd = this.forward();
@@ -171,48 +210,97 @@ export class Skater {
     const g = new Vector3(0, -T.gravity, 0);
     g.addScaledVector(n, -g.dot(n));
     this.vel.addScaledVector(g, dt);
-    const resist = surfaceDrag[this.surface] * T.gravity + T.airDrag * speed * speed + (input.brake && !this.manual ? T.brake : 0);
+    this.braking = input.brake && !this.manual && this.snapFor === 0;
+    const resist = surfaceDrag[this.surface] * T.gravity + T.airDrag * speed * speed + T.carveDrag * Math.abs(rate) * speed + (this.braking ? T.brake : 0);
     along = this.vel.dot(fwd);
     const side = this.vel.clone().addScaledVector(fwd, -along);
     side.addScaledVector(n, -side.dot(n));
     this.vel.addScaledVector(side, -Math.min(1, T.sideGrip * dt));
     this.vel.addScaledVector(fwd, approach(along, 0, resist * dt) - along);
 
-    // Pushing comes in strides: foot down, drive, foot back on the board
-    const crouching = input.pop;
-    if (input.push && !crouching && !input.manual) {
-      this.pushing = true;
-    } else if (this.pushPhase === 0 || crouching || input.manual) {
-      this.pushing = false;
-    }
-    if (this.pushing) {
-      this.pushPhase += dt / T.pushCycle;
-      if (this.pushPhase > 0.2 && this.pushPhase < 0.6) {
-        const power = clamp(1 - this.vel.length() / T.pushTopSpeed, 0, 1);
-        const boost = 1 / 0.4; // the drive is 40% of the stride
-        this.vel.addScaledVector(fwd, this.dir * T.pushAccel * Math.min(1, power * 1.6) * boost * 0.55 * dt);
-      }
-      if (this.pushPhase >= 1) { this.pushPhase = 0; this.pushing = input.push; }
-    } else this.pushPhase = 0;
-
+    this.stepPush(dt, input, fwd, speed);
     this.stepManual(dt, input);
     if (this.mode !== 'ground') return;
 
-    // Crouch while held, pop on release
+    // Crouch while held; on release the legs extend for a moment, then the board leaves the ground
     if (input.flip) this.queued = input.flip;
-    if (input.pop) this.charge = Math.min(1, this.charge + dt / T.popChargeTime);
-    else if (this.popHeld && this.charge > 0) return this.pop(input);
+    if (this.snapFor > 0) {
+      this.snap = Math.min(1, this.snap + dt / this.snapFor);
+      if (this.snap >= 1) return this.pop(input);
+    } else if (input.pop) this.charge = Math.min(1, this.charge + dt / T.popChargeTime);
+    else if (this.popHeld && this.charge > 0) this.snapFor = T.snapTime * (1.5 - 0.5 * Math.min(1, this.charge * 2));
     else { this.charge = 0; this.queued = null; }
 
     if (this.hitWall(dt, false)) return;
     this.pos.addScaledVector(this.vel, dt);
     this.followGround(dt);
+    // Rolled off an edge in the middle of the snap: it still counts.
+    if ((this.mode as Mode) === 'air' && this.snapFor > 0) return this.pop(input);
 
     this.safeTimer += dt;
     if (this.mode === 'ground' && this.safeTimer > 0.6 && n.y > 0.99 && this.surface !== 'stairs' && !this.manual) {
       this.safeTimer = 0;
       this.safePos.copy(this.pos);
       this.safeYaw = this.dir === 1 ? this.yaw : this.yaw + Math.PI;
+    }
+  }
+
+  /** The lean chases the stick like a body does: quickly, but never in one jump. */
+  private settleLean(dt: number, to: number) {
+    const w = T.leanRate;
+    this.leanVel += (w * w * (to - this.lean) - 2 * w * this.leanVel) * dt;
+    this.lean += this.leanVel * dt;
+  }
+
+  /** Nearly standing still there is no carve: weight on the tail, swing the nose round, set it down, again. */
+  private stepKickTurn(dt: number, input: SkateInput, speed: number, fwd: Vector3): number {
+    this.kickRest = Math.max(0, this.kickRest - dt);
+    const free = !this.manual && !input.pop && this.snapFor === 0 && !this.footDown;
+    if (this.kickTurn === 0) {
+      if (!free || Math.abs(input.steer) < 0.35 || speed > T.kickTurnSpeed || this.kickRest > 0 || (this.pushing && speed > 0.5)) return 0;
+      this.kickSide = Math.sign(input.steer) * Math.max(0.5, Math.abs(input.steer));
+    }
+    this.kickTurn += dt / T.kickTurnTime;
+    if (this.kickTurn >= 1 || !free) { this.kickTurn = 0; this.kickRest = 0.1; return 0; }
+    const rate = (this.kickSide * T.kickTurnAngle / T.kickTurnTime) * 2 * Math.sin(this.kickTurn * Math.PI) ** 2;
+    // The board swings about its back wheels
+    const arm = 0.215 * this.dir * rate * dt;
+    this.pos.x -= fwd.z * -arm;
+    this.pos.z -= fwd.x * arm;
+    return rate;
+  }
+
+  private stopPush() {
+    this.pushing = this.footDown = this.pushChain = false;
+    this.pushPhase = 0;
+  }
+
+  /** Reach, plant, sweep back, recover. Speed only comes while the foot is on the ground. */
+  private stepPush(dt: number, input: SkateInput, fwd: Vector3, speed: number) {
+    if (input.pop || input.manual || this.snapFor > 0 || this.braking) return this.stopPush();
+    if (speed > T.cruiseHigh) this.resting = true;
+    else if (speed < T.cruiseLow || !input.push) this.resting = false;
+    const again = input.push && !this.resting;
+    if (!this.pushing) {
+      if (!again || this.kickTurn > 0) return;
+      this.pushing = true;
+      this.pushPhase = 0;
+    }
+    const before = this.pushPhase;
+    this.pushPhase += dt / T.pushCycle;
+    if (before < 0.2 && this.pushPhase >= 0.2) {
+      this.pushGain = T.pushKick * Math.max(0, 1 - (speed / T.pushTopSpeed) ** 1.6);
+      this.pushContact = clamp(T.pushSweep / (speed + this.pushGain / 2 + 0.01), 0.15, 0.34) / T.pushCycle;
+    }
+    const u = (this.pushPhase - 0.2) / this.pushContact;
+    this.footDown = u >= 0 && u < 1;
+    if (this.footDown) this.vel.addScaledVector(fwd, this.dir * this.pushGain * 2 * Math.sin(Math.PI * u) ** 2 * (dt / T.pushCycle / this.pushContact));
+    const settled = 0.21 + this.pushContact; // foot just off the ground: on into the next push, or back on the board?
+    if (before < settled && this.pushPhase >= settled) this.pushChain = again;
+    if (this.pushPhase > settled && !again) this.pushChain = false;
+    if (this.pushPhase >= (this.pushChain ? 0.94 : 1)) {
+      if (this.pushChain) this.pushPhase = 0;
+      else this.stopPush();
     }
   }
 
@@ -255,16 +343,18 @@ export class Skater {
     this.grab = null;
     this.grabTime = 0;
     this.popped = false;
+    this.airLeft = 0.3;
     this.endManual();
-    this.pushing = false;
-    this.pushPhase = 0;
+    this.stopPush();
+    this.braking = false;
+    this.kickTurn = this.turnRate = 0;
     this.launch.copy(this.pos);
   }
 
   private pop(input: SkateInput) {
     const power = T.popMin + (T.popMax - T.popMin) * this.charge;
     const queued = this.queued;
-    this.charge = 0;
+    this.charge = this.snap = this.snapFor = 0;
     this.queued = null;
     const kick = this.mode === 'grind' ? UP : this.normal.clone().lerp(UP, 0.6).normalize();
     this.vel.addScaledVector(kick, power);
@@ -333,7 +423,11 @@ export class Skater {
     }
     this.yaw += turn;
     this.spin += turn;
-    this.lean = approach(this.lean, input.steer * 0.5, T.leanRate * dt);
+    this.settleLean(dt, input.steer * 0.5);
+    if (below) {
+      const h = Math.max(0, below.dist - 0.2), v = this.vel.y;
+      this.airLeft = (v + Math.sqrt(Math.max(0, v * v + 2 * T.gravity * h))) / T.gravity;
+    } else this.airLeft = 1;
     if (below) this.up.lerp(below.normal, Math.min(1, (below.dist < 0.8 ? 9 : 2.5) * dt)).normalize();
 
     if (input.flip && !this.grab) this.startFlip(input.flip);
@@ -404,6 +498,9 @@ export class Skater {
     if (off > T.bailAngle) return this.bail('Landed sideways');
 
     this.mode = 'ground';
+    this.landings++;
+    this.impact = impact;
+    this.crooked = off;
     if (hit.surface !== 'rail') this.surface = hit.surface;
     const clean = off <= T.cleanAngle;
     if (!clean) this.vel.multiplyScalar(0.7);
@@ -422,6 +519,7 @@ export class Skater {
       this.events.push({ type: 'land', clean });
     }
     this.lean *= 0.5;
+    this.leanVel *= 0.5;
   }
 
   // ---------------------------------------------------------------- grind
@@ -536,13 +634,18 @@ export class Skater {
 
   bail(reason: string) {
     if (this.mode === 'bail') return;
+    // Slow enough to step off and run a few paces; walls and hard landings put him down.
+    this.runOut = this.mode !== 'grind' && Math.hypot(this.vel.x, this.vel.z) < T.runOutSpeed && this.vel.y > -4.5 && !/wall|rail|impact/i.test(reason);
     this.mode = 'bail';
     this.bailT = 0;
+    this.fallen = false;
+    this.canRise = true;
     this.rail = null;
     this.flip = null;
     this.grab = null;
-    this.charge = 0;
-    this.pushing = false;
+    this.charge = this.snap = this.snapFor = this.kickTurn = this.turnRate = 0;
+    this.braking = false;
+    this.stopPush();
     this.endManual();
     this.airTricks = [];
     this.events.push({ type: 'bail', reason });
@@ -550,7 +653,51 @@ export class Skater {
 
   private stepBail(dt: number) {
     this.bailT += dt;
+    if (this.runOut) {
+      // Runs with what speed is left, slowing down
+      this.vel.y = 0;
+      this.vel.setLength(Math.max(0, this.vel.length() - 2.6 * dt));
+      if (this.vel.lengthSq() > 0.01 && this.wallAhead(this.pos, this.vel, 0.45)) this.vel.set(0, 0, 0);
+      this.pos.addScaledVector(this.vel, dt);
+      const g = this.physics.ray(this.pos.clone().addScaledVector(UP, 0.6), new Vector3(0, -1, 0), 1.6);
+      if (g) this.pos.y += clamp(g.point.y - this.pos.y, -3 * dt, 3 * dt);
+      this.up.lerp(UP, Math.min(1, 6 * dt)).normalize();
+      if (this.bailT < T.runOutTime) return;
+      if (this.standAt(this.pos)) this.place(this.pos.clone(), this.yaw);
+      else this.reset();
+      return;
+    }
     this.vel.multiplyScalar(Math.exp(-2.5 * dt));
-    if (this.bailT > T.bailTime) this.reset();
+    if (this.rise === 0 && this.fallen && this.canRise && this.bailT > T.bailTime - T.riseTime) this.canRise = this.standAt(this.fallenAt);
+    if (this.fallen && this.canRise) this.rise = clamp((this.bailT - T.bailTime + T.riseTime) / T.riseTime, 0, 1);
+    if (this.bailT <= T.bailTime) return;
+    if (this.rise > 0) this.place(this.pos.clone(), this.yaw);
+    else this.reset();
+  }
+
+  private wallAhead(from: Vector3, dir: Vector3, reach: number): boolean {
+    const d = new Vector3(dir.x, 0, dir.z).normalize();
+    const h = this.physics.ray(from.clone().addScaledVector(UP, 0.5), d, reach);
+    return !!h && h.normal.y < 0.5;
+  }
+
+  /** Moves to where he ended up, facing a clear way. False if one cannot stand there. */
+  private standAt(at: Vector3): boolean {
+    const g = this.physics.ray(at.clone().addScaledVector(UP, 0.6), new Vector3(0, -1, 0), 1.8);
+    const room = g && g.normal.y > 0.97 && g.surface !== 'stairs' && g.surface !== 'rail' && (!this.level.contains || this.level.contains(g.point));
+    if (!room) return false;
+    const yaw = this.dir === 1 ? this.yaw : this.yaw + Math.PI;
+    for (const turn of [0, 1, -1, 2, -2, 3, -3, 4]) {
+      const y = yaw + (turn * Math.PI) / 4;
+      const d = new Vector3(-Math.sin(y), 0, -Math.cos(y));
+      if (this.wallAhead(g.point, d, 2.5) || this.wallAhead(g.point, d.clone().negate(), 0.5)) continue;
+      this.pos.copy(g.point);
+      this.vel.set(0, 0, 0);
+      this.up.copy(UP);
+      this.yaw = y;
+      this.dir = 1;
+      return true;
+    }
+    return false;
   }
 }

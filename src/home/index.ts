@@ -1,8 +1,9 @@
 import './home.css';
-import { PerspectiveCamera, Vector3, type Object3D } from 'three';
+import { PerspectiveCamera, Vector3 } from 'three';
 import { effects, quality, type QualityName } from '../art/quality';
 import type { ChaseCamera } from '../camera';
 import type { Physics } from '../physics';
+import type { Rider } from '../rider';
 import type { Scoring } from '../scoring';
 import type { Skater } from '../skater';
 import type { CampusLevel } from '../world/campus';
@@ -25,7 +26,7 @@ export interface Game {
   chase: ChaseCamera;
   physics: Physics;
   /** The skater's model, out of the picture during camera flights. */
-  rider: Object3D;
+  rider: Rider;
   /** Draws the world from any camera, with grass and shadows around `focus`. */
   view(camera: PerspectiveCamera, focus: Vector3, dt: number): void;
   /** Draws the normal picture behind the skater, without moving anyone. */
@@ -34,8 +35,6 @@ export interface Game {
   busy(): string;
   /** Tells the picture that the camera has jumped. */
   cut(): void;
-  /** Regular or goofy, if the skater can do both. */
-  stance?: (s: Settings['stance']) => void;
 }
 
 type View = 'front' | 'pause' | 'over' | 'how' | 'tricks' | 'settings' | 'map' | 'closed';
@@ -135,6 +134,7 @@ export class Home {
     this.root.classList.add('ready');
     this.loading.textContent = '';
     this.apply();
+    this.syncs.forEach((f) => f());
     this.queued?.();
     this.queued = null;
   }
@@ -266,7 +266,7 @@ export class Home {
     this.moving = false; this.show('closed'); this.moving = true;
     if (to) g.chase.snap(g.skater);
     g.cut();
-    g.rider.visible = true;
+    g.rider.group.visible = true;
     for (let i = 0; i < 24; i++) { g.draw(1 / 60); await nextFrame(); if (i >= 5 && !g.busy()) break; }
     this.astray = false;
     this.wipe.className = 'wipe out';
@@ -279,7 +279,7 @@ export class Home {
   /** The paused game itself. */
   private behind() {
     const g = this.game!;
-    g.rider.visible = true;
+    g.rider.group.visible = true;
     if (this.astray) g.cut();
     for (let i = 0; i < (this.astray ? 4 : 1); i++) g.draw(this.astray ? 1 / 60 : 0);
     this.astray = false;
@@ -305,11 +305,11 @@ export class Home {
   }
   private from3d(o: Orbit, t: number, dt: number) {
     const g = this.game!;
-    g.rider.visible = false;
+    g.rider.group.visible = false;
     this.astray = true;
     fly(this.camera, this.places!, o, t, innerWidth / innerHeight);
     g.view(this.camera, o.at, dt);
-    g.rider.visible = true;
+    g.rider.group.visible = true;
   }
   private lookAt(at: [number, number] | null, size: number, tall: number) {
     this.look = at && this.places ? orbitOf(this.places, at[0], at[1], size, tall) : null;
@@ -338,7 +338,7 @@ export class Home {
   private apply() {
     const g = this.game, s = this.settings;
     document.body.classList.toggle('no-speed', !s.speed);
-    if (g) { g.chase.distance = s.camera; g.stance?.(s.stance); if (this.playing) this.astray = true; }
+    if (g) { g.chase.distance = s.camera; if (this.playing) this.astray = true; }
   }
   private settingsSheet() {
     const s = this.settings, save = () => { saveSettings(s); this.apply(); };
@@ -353,9 +353,9 @@ export class Home {
     const switches = audio.switches.map((q) => ({ label: q.label, s: toggle(q.label, q.get, q.set) }));
     const bars = audio.volumes.map((v) => ({ v, s: slider(v.label, v.min, v.max, v.get, v.set, (n) => `${Math.round(((n - v.min) / (v.max - v.min)) * 100)}%`) }));
     const camera = slider('Camera distance', ...CAMERA, () => s.camera, (v) => { s.camera = v; save(); }, (v) => `${Math.round(v * 100)}%`);
-    const stance = choice<Settings['stance']>('Stance', [['regular', 'Regular'], ['goofy', 'Goofy']], () => s.stance, (v) => { s.stance = v; save(); });
+    const stance = choice<'regular' | 'goofy'>('Stance', [['regular', 'Regular'], ['goofy', 'Goofy']], () => this.game?.rider.stance ?? 'regular', (v) => { if (this.game) this.game.rider.stance = v; save(); });
     const speed = toggle('Speed readout', () => s.speed, (v) => { s.speed = v; save(); });
-    this.syncs.push(picture.sync, ...switches.map((q) => q.s.sync), ...bars.map((b) => b.s.sync), camera.sync, stance.sync, speed.sync, () => { const r = stance.box.closest<HTMLElement>('.setting'); if (r) r.hidden = !this.game?.stance; });
+    this.syncs.push(picture.sync, ...switches.map((q) => q.s.sync), ...bars.map((b) => b.s.sync), camera.sync, stance.sync, speed.sync, () => { const r = stance.box.closest<HTMLElement>('.setting'); if (r) r.hidden = !this.game; });
     const rows: SettingRow[] = [
       { label: 'Picture quality', control: el('span', {}, picture.box, note), note: 'Auto follows your computer' },
       ...switches.map((q) => ({ label: q.label, control: q.s.box })), ...bars.map((b) => ({ label: b.v.label, control: b.s.box })),
@@ -366,6 +366,7 @@ export class Home {
     more.querySelector('select')!.append(...['auto', 'low', 'medium', 'high'].map((v) => el('option', { value: v }, v)));
     return settingSheet(rows, more, () => {
       Object.assign(s, DEFAULTS); save();
+      if (this.game) this.game.rider.stance = 'regular';
       audio.reset();
       for (const e of Object.keys(effects) as (keyof typeof effects)[]) if (!quality.isOn(e)) quality.toggle(e, true);
       if (quality.name !== 'auto') quality.set('auto');
