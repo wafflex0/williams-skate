@@ -6,7 +6,7 @@ import { loadWorld, type CampusData, type Reader, type World } from './data';
 import { islands, markings } from './details';
 import { MeshBuilder } from './geometry';
 import { CampusGround, groundMeshes } from './ground';
-import { addLandmark } from './landmarks';
+import { addLandmark, landmarkCover } from './landmarks';
 import { farColor, worldMaterial, type WorldKind } from './materials';
 import { treeMeshes, treesOf, trunkRadius, type Tree } from './trees';
 
@@ -186,6 +186,7 @@ export async function loadCampus(read: Reader, onProgress?: (done: number) => vo
   scenery.name = 'campus';
   const meshes: TriMesh[] = [], rails: Rail[] = [], posts: Post[] = [], trees: Tree[] = [];
 
+  const built = landmarkCover(campus.buildings, ground);
   const paint = markings(campus, ground);
   const lods: LOD[] = [];
   let rest = performance.now();
@@ -220,7 +221,7 @@ export async function loadCampus(read: Reader, onProgress?: (done: number) => vo
     lods.push(lod);
     scenery.add(lod);
 
-    const here = treesOf(world, i);
+    const here = treesOf(world, i).filter((t) => !built(t.x, t.z));
     trees.push(...here);
     scenery.add(treeMeshes(here));
     for (const q of here) posts.push({ x: q.x, y: q.y - 0.5, z: q.z, radius: trunkRadius(q), height: Math.min(4, q.height * 0.5) + 0.5 });
