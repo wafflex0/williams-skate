@@ -91,6 +91,43 @@ describe('rolling', () => {
   });
 });
 
+describe('feel', () => {
+  it('gains speed only while the pushing foot is down, about one push a second', () => {
+    const s = at(-20, 0, 36, 0);
+    let was = 0, pushes = 0, down = false, stray = 0;
+    run(s, 3, () => {
+      if (!s.footDown && !down) stray = Math.max(stray, s.speed - was);
+      if (s.footDown && !down) pushes++;
+      down = s.footDown; was = s.speed;
+      return { push: true };
+    });
+    expect(stray).toBeLessThan(1e-6);
+    expect(pushes).toBe(3);
+  });
+  it('coasts a long way on smooth ground', () => {
+    const s = at(-20, 0, 38, 5.5);
+    run(s, 10);
+    expect(38 - s.pos.z).toBeGreaterThan(38);
+    expect(s.speed).toBeGreaterThan(2.5);
+  });
+  it('turns wider the faster he goes, and reacts within a tenth of a second', () => {
+    const radius = (v: number) => {
+      const s = at(-10, 0, -32, v, -Math.PI / 2);
+      run(s, 0.5, { steer: 1 });
+      const yaw = s.yaw;
+      run(s, 0.3, { steer: 1 });
+      return s.speed / ((s.yaw - yaw) / 0.3);
+    };
+    expect(radius(3)).toBeLessThan(2);
+    expect(radius(5)).toBeGreaterThan(2.8);
+    expect(radius(5)).toBeLessThan(4.5);
+    expect(radius(8)).toBeGreaterThan(radius(5) * 1.8);
+    const s = at(-20, 0, 30, 5);
+    run(s, 0.1, { steer: 1 });
+    expect(s.lean).toBeGreaterThan(0.45);
+  });
+});
+
 /** Hold pop for `hold` seconds, release, then apply `air` input. */
 const popThen = (hold: number, air: (t: number) => Partial<SkateInput>) => (t: number) => (t < hold ? { pop: true } : air(t - hold));
 
@@ -99,8 +136,8 @@ describe('tricks', () => {
     const s = at(-20, 0, 30, 5);
     let top = 0;
     const e = run(s, 1.8, popThen(0.5, () => { top = Math.max(top, s.pos.y); return {}; }));
-    expect(top).toBeGreaterThan(0.6);
-    expect(top).toBeLessThan(1);
+    expect(top).toBeGreaterThan(0.5);
+    expect(top).toBeLessThan(0.7);
     expect(names(e)).toEqual(['Ollie']);
     expect(bails(e)).toEqual([]);
   });

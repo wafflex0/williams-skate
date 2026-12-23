@@ -47,6 +47,7 @@ export class Animator {
   private leanS = new Spring(13, 0.85);
   private leanZ = new Spring(11, 0.8);
   private legs = new Spring(8.2, 0.62);
+  private fold = new Spring(24, 0.9);
   private sway = new Spring(3.2, 0.35);
   private hand = [new Spring(20, 0.98), new Spring(20, 0.98)];
   private slip = [new PointOffset(), new PointOffset()];
@@ -80,10 +81,13 @@ export class Animator {
   private lean = new Quaternion();
   private at = new Vector3();
   private lastYaw = 0;
+  private flipped = false;
   private yawSlip = 0;
   private yawSlipV = 0;
   /** Balls of the feet in the world, so that they survive a turn of the board's frame. */
   private ballWorld = [new Vector3(), new Vector3()];
+  /** How fast each foot moves against the board. */
+  private footGo = [new Vector3(), new Vector3()];
   // stepping off
   private stride = 0;
   private standing = [true, true];
@@ -121,7 +125,7 @@ export class Animator {
     const jumped = !this.started;
     if (jumped) {
       this.flow.reset();
-      for (const f of [this.leanS, this.leanZ, this.legs, this.sway, ...this.hand]) f.reset();
+      for (const f of [this.leanS, this.leanZ, this.legs, this.fold, this.sway, ...this.hand]) f.reset();
       this.landings = s.landings; this.lastVy = s.vel.y; this.wasPushing = false; this.phase = 0; this.chained = 0; this.rest = this.brakeW = this.still = 0;
       this.free[0] = this.free[1] = false;
       for (let i = 0; i < 2; i++) { this.slip[i].catch(0, 0, 0); this.yawOff[i] = this.heelOff[i] = 0; }
@@ -163,6 +167,7 @@ export class Animator {
     this.rising = 0;
   }
   private rising = 0;
+  private upright = 0;
 
   private place(s: Skater, dt: number) {
     if (this.started && this.pos.distanceToSquared(s.pos) > 2.2 * 2.2) this.started = false;
@@ -170,10 +175,11 @@ export class Animator {
     const turned = Math.atan2(Math.sin(s.yaw - this.lastYaw), Math.cos(s.yaw - this.lastYaw));
     this.lastYaw = s.yaw;
     if (!this.started) this.yawSlip = this.yawSlipV = 0;
-    else if (Math.abs(turned) > 2) { this.flow.shift(C.pYaw, turned > 0 ? 2 * Math.PI - turned : -turned); this.follow[C.lYaw].x -= turned; }
-    else if (Math.abs(turned) > Math.max(0.05, 13 * dt)) { this.yawSlip -= turned; this.yawSlipV = 0; }
-    const e = Math.exp(-15 * dt), k = this.yawSlipV + 15 * this.yawSlip;
-    this.yawSlip = (this.yawSlip + k * dt) * e; this.yawSlipV = (this.yawSlipV - 15 * k * dt) * e;
+    this.flipped = this.started && Math.abs(turned) > 2;
+    if (this.flipped) { this.flow.shift(C.pYaw, turned > 0 ? 2 * Math.PI - turned : -turned); this.follow[C.lYaw].x -= turned; }
+    else if (this.started && Math.abs(turned) > Math.max(0.05, 13 * dt)) { this.yawSlip -= turned; this.yawSlipV = 0; }
+    const e = Math.exp(-12 * dt), k = this.yawSlipV + 12 * this.yawSlip;
+    this.yawSlip = (this.yawSlip + k * dt) * e; this.yawSlipV = (this.yawSlipV - 12 * k * dt) * e;
     const yaw = s.yaw + this.yawSlip;
     v0.set(-Math.sin(yaw), 0, -Math.cos(yaw)).addScaledVector(s.up, Math.sin(yaw) * s.up.x + Math.cos(yaw) * s.up.z).normalize();
     v1.crossVectors(v0, s.up); // right
@@ -191,7 +197,8 @@ export class Animator {
       T.set(s.slide ? P.SLIDE : P.GRIND);
       const b = s.balance * (this.goofy ? -1 : 1) * (s.slide ? 1 : s.dir);
       T[C.abF] += b * 0.45; T[C.abB] -= b * 0.45; T[C.cRoll] += b * 0.18; T[C.hx] += s.slide ? 0 : b * 0.05;
-      T[C.flF] += Math.sin(t * 5.1) * 0.10; T[C.flB] += Math.sin(t * 4.3 + 1) * 0.10;
+      const w1 = Math.sin(t * 5.1) * 0.6 + Math.sin(t * 8.3 + 1) * 0.4, w2 = Math.sin(t * 4.3 + 1) * 0.6 + Math.sin(t * 7.1) * 0.4;
+      T[C.flF] += w1 * 0.16; T[C.flB] += w2 * 0.16; T[C.abF] += w2 * 0.10; T[C.abB] -= w2 * 0.10; T[C.hy] += w1 * 0.012; T[C.cRoll] += w1 * 0.03; T[C.hz] += w2 * 0.012;
       T[C.bLift] = s.slide ? 0.002 - BOARD : -0.013;
       T[C.bRoll] = s.slide ? 0 : b * 0.05;
       if (s.slide) T[C.bPitch] = -b * 0.05;
@@ -209,7 +216,7 @@ export class Animator {
     T[C.cYaw] += clamp(spin * 0.05, -0.16, 0.16);
 
     // small, never repeating corrections, breathing, and the odd shift of weight
-    const calm = 1 - s.charge * 0.8;
+    const calm = (1 - s.charge * 0.8) * (1.5 + 0.7 * ramp(speed, 4, 10));
     const n1 = Math.sin(t * 1.31) * 0.6 + Math.sin(t * 2.17 + 1.3) * 0.4, n2 = Math.sin(t * 1.73 + 0.7) * 0.6 + Math.sin(t * 0.83 + 2.1) * 0.4;
     T[C.hz] += n2 * 0.012 * calm; T[C.hx] += n1 * 0.010 * calm; T[C.hy] += n2 * 0.006 * calm;
     T[C.cPitch] += Math.sin(t * 1.7) * 0.014 + n1 * 0.02 * calm; T[C.cYaw] += n2 * 0.05 * calm; T[C.cRoll] += n1 * 0.025 * calm;
@@ -230,11 +237,11 @@ export class Animator {
     }
 
     // foot on the ground: braking, or waiting
-    this.brakeW = damp(this.brakeW, s.braking && speed > 0.25 ? 1 : 0, s.braking ? 11 : 9, dt);
+    this.brakeW = damp(this.brakeW, s.braking && (speed > 0.25 || this.brakeW > 0.3) ? 1 : 0, s.braking ? 11 : 9, dt);
     this.still = speed < 0.2 && !s.pushing && s.charge === 0 && s.snap === 0 && s.kickTurn === 0 ? this.still + dt : 0;
     this.rest = damp(this.rest, this.still > (s.braking ? 0.05 : 2.5) ? 1 : 0, this.still > 0 ? 6 : 14, dt);
     mix(T, P.BRAKE, smooth(this.brakeW));
-    mix(T, P.REST, smooth(this.rest));
+    mix(T, P.REST, smooth(this.rest) * (speed < 0.3 ? 1 : 0));
 
     mix(T, P.SQUAT, this.rising);
 
@@ -277,7 +284,7 @@ export class Animator {
     if (s.flip) {
       const f = s.flip.t, on = Math.sin(clamp(f / 0.95, 0, 1) * Math.PI), first = Math.sin(clamp(f / 0.6, 0, 1) * Math.PI);
       T[C.hy] += 0.03 * on;
-      T[C.syB] = 0.15 * smooth(on * 1.3); T[C.syF] = 0.15 * smooth(on * 1.3);
+      T[C.syB] = 0.118 * smooth(on * 1.6); T[C.syF] = 0.118 * smooth(on * 1.6); T[C.bLift] += 0.05 * on;
       T[C.abF] += 0.12 * on; T[C.abB] += 0.12 * on;
       if (s.flip.name === 'Pop Shove-it') { T[C.szB] += 0.02 * on; T[C.sxB] -= 0.09 * first; T[C.srB] += 0.25 * first; T[C.syF] += 0.02 * on; }
       else {
@@ -329,7 +336,8 @@ export class Animator {
     const lowest = 0.34 - T[C.hy];
     const x = Math.max(Math.min(0, lowest), this.legs.x);
     T[C.hy] += x;
-    add(T, P.ABSORB, -x);
+    // the trunk folds a moment after the knees
+    add(T, P.ABSORB, -(dt > 0 ? this.fold.step(x, dt) : this.fold.x));
     T[C.hy] = Math.max(0.30, T[C.hy]);
     const w = this.sway.step(0, Math.max(dt, 1e-6));
     T[C.cRoll] += w * 0.35; T[C.abF] += w * 0.8; T[C.abB] -= w * 0.8;
@@ -351,9 +359,11 @@ export class Animator {
     // uphill of the slope: part of the way from the ground's normal to the vertical
     v0.copy(UP).applyQuaternion(q0.copy(this.rot).invert());
     if (this.goofy) v0.x = -v0.x;
-    const share = s.pushing || s.speed < 0.6 ? 0.7 : lerp(0.55, 0.2, ramp(s.speed, 0.6, 4));
+    // (rolling freely down a ramp, balance is square to the ramp)
+    const share = (s.pushing ? 0.7 : lerp(0.7, 0.2, ramp(s.speed, 0.4, 4))) * (1 - ramp(1 - v0.y, 0.03, 0.18));
+    this.upright = dt > 0 ? damp(this.upright, share, 8, dt) : share;
     q0.setFromUnitVectors(UP, v0);
-    this.lean.premultiply(q1.identity().slerp(q0, share));
+    this.lean.premultiply(q1.identity().slerp(q0, this.upright));
     // the deck tips on its trucks into the turn
     if (ground) T[C.bRoll] += clamp(l * 0.30, -0.15, 0.15);
     this.tilt = damp(this.tilt, ground ? clamp(l * 0.22, -0.11, 0.11) : 0, 20, dt);
@@ -418,9 +428,10 @@ export class Animator {
   private placeFoot(i: number, s: Skater, T: Channels, dt: number, jumped: boolean) {
     const f = this.feet[i], ball = this.ball[i], o = i ? C.sxB - C.sxF : 0;
     const x = T[C.sxF + o], z = T[C.szF + o], y = T[C.syF + o], trailing = i === (s.dir === 1 ? 1 : 0);
-    this.local(this.ballWorld[i], v0);
+    if (this.flipped) this.local(this.ballWorld[i], v0); else v0.copy(ball);
     const lead = v0.x, leadY = v0.y, leadZ = v0.z, yawWas = this.yaw[i], heelWas = this.heel[i];
 
+    this.slip[i].step(24, dt);
     // ---- on the deck
     const flat = q1.setFromAxisAngle(X, T[C.bPitch]); // the board without its spin
     const deckQ = q0.copy(s.flip ? flat : this.boardRot);
@@ -442,13 +453,15 @@ export class Animator {
       ball.y += Math.sin(w * Math.PI) * 0.055;
       yaw = lerp(yaw, 1.15 * back, w); on = 1 - w; heel = 0.10 * this.brakeW;
     }
-    if (free !== this.free[i] && !jumped) {
+    if ((free !== this.free[i] || (free && this.turned)) && !jumped) {
       // changed what it follows: carry on from where it was
       this.slip[i].catch(lead - ball.x, leadY - ball.y, leadZ - ball.z);
+      const v = this.footGo[i];
+      this.slip[i].push(v.x, v.y, v.z);
       this.yawOff[i] = yawWas - yaw; this.heelOff[i] = heelWas - heel;
     }
     this.free[i] = free;
-    this.slip[i].step(24, dt);
+    if (free) this.turned = false;
     const fade = Math.exp(-16 * dt);
     this.yawOff[i] *= fade; this.heelOff[i] *= fade;
     if (!(free && this.down)) { ball.x += this.slip[i].x; ball.y += this.slip[i].y; ball.z += this.slip[i].z; }
@@ -459,6 +472,7 @@ export class Animator {
     q1.identity().slerp(deckQ, on);
     if (slope && on > 0) q1.multiply(q0.setFromAxisAngle(X, slope * on * clamp(1 - y / 0.05, 0, 1)));
     f.ball.copy(ball);
+    if (dt > 0) this.footGo[i].set(ball.x - lead, ball.y - leadY, ball.z - leadZ).divideScalar(dt).clampLength(0, 7);
     this.world(ball, this.ballWorld[i]);
     let edge = 0;
     if (s.mode === 'air' && s.popped && i === (s.dir === 1 ? 0 : 1)) edge = 0.30 * Math.sin(clamp(s.airTime / 0.26, 0, 1) * Math.PI); // drags on the side of the shoe
@@ -466,6 +480,8 @@ export class Animator {
     f.bend = Math.max(0, heel) * (this.down && free ? 1 : 0.55);
     f.firm = free && !this.down ? 0 : on > 0.5 || (free && this.down) ? 1 : 0;
   }
+  private swingChain = false;
+  private turned = false;
   private pushYaw = 0;
   private pushHeel = 0;
 
@@ -475,7 +491,10 @@ export class Animator {
     if (p < 0.2) {
       this.down = false;
       const u = p / 0.2, a = smooth(u);
-      ball.set(lerp(this.from.x, this.plantTo.x, smooth(u * 1.35)), 0, lerp(this.from.z, this.plantTo.z, a));
+      ball.set(lerp(this.from.x, this.plantTo.x, smooth(u * 1.35)), 0, 0);
+      // comes back already moving with the ground, so it does not skid when it touches
+      const u2 = u * u, u3 = u2 * u;
+      ball.z = lerp(this.from.z, this.plantTo.z, a) + (u3 - u2) * s.speed * 0.2 * tuning.pushCycle * d;
       ball.y = lerp(this.from.y, 0, a) + Math.sin(u * Math.PI) * 0.035;
       this.pushYaw = lerp(this.fromYaw * d, 1.42, smooth(u * 1.2));
       this.pushHeel = -0.10 * Math.sin(u * Math.PI);
@@ -497,7 +516,11 @@ export class Animator {
       this.down = false;
       this.local(this.planted, v0);
       this.corr.set(v0.x - this.clipFoot.x, v0.y - cy, v0.z * d - cz);
+      this.slip[this.side].catch(0, 0, 0);
+      this.slip[this.side].push(0, 0, (s.speed - 0.8) * d);
+      this.swingChain = s.pushChain;
     }
+    if (s.pushChain !== this.swingChain) { this.swingChain = s.pushChain; this.turned = true; }
     this.lifted = Math.min(1, this.lifted + dt / 0.26);
     const k = 1 - smooth(this.lifted);
     ball.set(this.clipFoot.x + this.corr.x * k, cy + this.corr.y * k, (cz + this.corr.z * k) * d);
@@ -526,9 +549,13 @@ export class Animator {
       this.apart = true;
       this.world(this.boardPos, this.boardAt);
       this.boardGo.copy(s.vel).setY(0).multiplyScalar(1.15);
+      // he goes off over the toe edge, the board shoots out the other way
+      v0.set(this.goofy ? 1 : -1, 0, 0).applyQuaternion(this.rot);
+      this.boardGo.addScaledVector(v0, 1.3);
       this.stride = 0;
-      this.standing[0] = this.standing[1] = false;
-      for (let i = 0; i < 2; i++) this.planted2[i].copy(this.ballWorld[i]);
+      const first = s.dir === 1 ? 1 : 0;
+      this.standing[first] = false; this.standing[1 - first] = true;
+      this.planted2[first].copy(this.ballWorld[first]);
     }
     // ---- gait: each foot is down for half of its cycle
     const rate = lerp(1.15, 1.75, run);
@@ -563,6 +590,8 @@ export class Animator {
         if (this.standing[i]) { v0.copy(ball).setY(0); this.world(v0, this.ballWorld[i]); }
       } else {
         this.local(this.ballWorld[i], ball);
+        ball.y = damp(ball.y, 0, 14, dt);
+        this.world(ball, this.ballWorld[i]);
         heel = 0.8 * ramp(ph, 0.72, 1) * run;
         if (ph > 0.96 && speed > 0.25) { this.standing[i] = false; this.planted2[i].copy(this.ballWorld[i]); this.stride += 0.0; }
       }
@@ -606,7 +635,7 @@ export class Animator {
       // the wrist sits a hand's length outside the rail
       b.grab[i].set(e * 0.155, 0.055, (e > 0 ? 0.03 : -0.02) * s.dir).applyQuaternion(this.boardRot).add(this.boardPos);
     }
-    b.curl = 0.26 + 0.05 * Math.sin(this.time * 0.9);
+    b.curl = 0.40 + 0.05 * Math.sin(this.time * 0.9);
     for (let i = 0; i < 2; i++) b.wrist[i] = -0.12 + clamp(this.follow[C.flF + i * 4].v * -0.05, -0.35, 0.35);
   }
   private edge = [1, -1];

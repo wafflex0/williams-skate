@@ -81,6 +81,7 @@ export class Body {
     };
     this.legs = ['L_', 'R_'].map((s, i) => limb(`${s}Thigh`, `${s}Calf`, `${s}Foot`, new Vector3((i ? -1 : 1) * 0.08, 0, 1)));
     this.arms = ['L_', 'R_'].map((s, i) => limb(`${s}UpperArm`, `${s}Forearm`, `${s}Hand`, new Vector3((i ? -1 : 1) * 0.25, 0, -1)));
+    this.solid = ['L_', 'R_'].flatMap((s): [number, number][] => [[this.id[`${s}Calf`], 0.06], [this.id[`${s}Foot`], 0.085], [this.id[`${s}Toe0`], 0.0], [this.id[`${s}Hand`], 0.04], [this.id[`${s}Forearm`], 0.05]]);
     this.legLength = this.legs[0].l1 + this.legs[0].l2;
     this.hipHeight = this.rest[this.id.L_Thigh].y;
     ['L_', 'R_'].forEach((s, i) => {
@@ -230,6 +231,14 @@ export class Body {
   /** Blend toward another set of bones by turning each joint, so that no bone changes length. */
   blend(from: Pose, w: number) {
     if (w <= 0) return;
+    this.join(from, w);
+    // half way, straight legs would poke through the ground at y = 0
+    let low = 0;
+    for (const [i, r] of this.solid) low = Math.min(low, this.pos[i].y - r);
+    if (low < 0) for (const p of this.pos) p.y -= low;
+  }
+  private solid: [number, number][] = [];
+  private join(from: Pose, w: number) {
     const pel = this.id.Pelvis;
     this.pos[pel].lerp(from.pos[pel], w);
     for (let i = 0; i < this.rot.length; i++) this.rot[i].slerp(from.rot[i], w);

@@ -195,7 +195,7 @@ export class Skater {
     const speed = Math.abs(along);
 
     // Steering: lean first, then carve. Tight at low speed, wide at high speed.
-    this.settleLean(dt, input.steer);
+    this.settleLean(dt, input.steer * (this.pushing ? 0.65 : 1)); // on one leg he cannot lean as far
     const carve = Math.min(T.maxYawRate, speed / T.tightRadius, T.cornerGrip / Math.max(speed, 0.1));
     let rate = this.lean * carve * (this.manual ? 0.5 : 1);
     rate += this.stepKickTurn(dt, input, speed, fwd);
@@ -295,8 +295,9 @@ export class Skater {
     const u = (this.pushPhase - 0.2) / this.pushContact;
     this.footDown = u >= 0 && u < 1;
     if (this.footDown) this.vel.addScaledVector(fwd, this.dir * this.pushGain * 2 * Math.sin(Math.PI * u) ** 2 * (dt / T.pushCycle / this.pushContact));
-    if (before < 0.7 && this.pushPhase >= 0.7) this.pushChain = again;
-    if (this.pushPhase > 0.7 && !again) this.pushChain = false;
+    const settled = 0.21 + this.pushContact; // foot just off the ground: on into the next push, or back on the board?
+    if (before < settled && this.pushPhase >= settled) this.pushChain = again;
+    if (this.pushPhase > settled && !again) this.pushChain = false;
     if (this.pushPhase >= (this.pushChain ? 0.94 : 1)) {
       if (this.pushChain) this.pushPhase = 0;
       else this.stopPush();

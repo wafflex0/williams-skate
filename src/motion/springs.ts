@@ -23,8 +23,8 @@ export class Spring {
   reset(x = 0) { this.x = x; this.v = 0; }
 }
 
-/** How fast a channel may move before we treat the change as a cut to a new pose. */
-const limit = (n: Name) => (/^[hs][xyz]$|^s[xz][FB]$|bLift/.test(n) && !/^sy/.test(n) ? 3.2 : 15);
+/** How suddenly a channel may change its speed (per s2) before we treat it as a cut to a new pose. */
+const limit = (n: Name) => (/^h[xyz]$|^s[xyz][FB]$|bLift/.test(n) ? 45 : 190);
 
 /**
  * Keeps the body continuous when its orders change at once. The jump is stored as an offset that dies away
@@ -36,6 +36,7 @@ export class Continuity {
   private off = new Float32Array(N);
   private offV = new Float32Array(N);
   private limits = Float32Array.from(names, limit);
+  private settled = new Uint8Array(N);
   private fresh = true;
 
   reset() { this.fresh = true; }
@@ -44,17 +45,23 @@ export class Continuity {
 
   /** Changes `p` in place. */
   apply(p: Channels, rate: number, dt: number) {
-    const { last, speed, off, offV, limits } = this;
-    if (this.fresh) { last.set(p); speed.fill(0); off.fill(0); offV.fill(0); this.fresh = false; return; }
+    const { last, speed, off, offV, limits, settled } = this;
+    if (this.fresh) { last.set(p); speed.fill(0); off.fill(0); offV.fill(0); this.settled.fill(1); this.fresh = false; return; }
     if (dt <= 0) { for (let i = 0; i < N; i++) p[i] += off[i]; return; }
     const e = Math.exp(-rate * dt);
     for (let i = 0; i < N; i++) {
       const jump = p[i] - last[i];
-      if (Math.abs(jump) > limits[i] * dt) {
+      if (settled[i] && Math.abs(jump - speed[i] * dt) > limits[i] * dt * Math.max(dt, 0.008)) {
         off[i] -= jump;
         offV[i] += speed[i];
         speed[i] = 0;
-      } else speed[i] = jump / dt;
+        settled[i] = 0;
+      } else {
+        // the new pose's own speed arrives through the offset, too
+        const v = jump / dt;
+        if (!settled[i]) { offV[i] -= v; settled[i] = 1; }
+        speed[i] = v;
+      }
       last[i] = p[i];
       const k = offV[i] + rate * off[i];
       off[i] = (off[i] + k * dt) * e;
@@ -69,6 +76,7 @@ export class PointOffset {
   x = 0; y = 0; z = 0;
   private vx = 0; private vy = 0; private vz = 0;
   catch(x: number, y: number, z: number) { this.x = x; this.y = y; this.z = z; this.vx = this.vy = this.vz = 0; }
+  push(vx: number, vy: number, vz: number) { this.vx += vx; this.vy += vy; this.vz += vz; }
   step(rate: number, dt: number) {
     const e = Math.exp(-rate * dt);
     let k = this.vx + rate * this.x; this.x = (this.x + k * dt) * e; this.vx = (this.vx - rate * k * dt) * e;

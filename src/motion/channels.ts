@@ -43,8 +43,8 @@ export function add(a: Channels, b: Channels, w: number) {
 }
 
 const flipSign = ['hz', 'pYaw', 'pRoll', 'cYaw', 'cRoll', 'lYaw', 'lRoll', 'bPitch'].map((n) => C[n as Name]);
-const pairs = [['abF', 'abB'], ['flF', 'flB'], ['elF', 'elB'], ['twF', 'twB'], ['sxF', 'sxB'], ['srF', 'srB']].map(([a, b]) => [C[a as Name], C[b as Name]]);
-const swapFlip = [['szF', 'szB'], ['syF', 'syB']].map(([a, b]) => [C[a as Name], C[b as Name]]);
+const pairs = [['abF', 'abB'], ['flF', 'flB'], ['elF', 'elB'], ['twF', 'twB'], ['sxF', 'sxB'], ['syF', 'syB']].map(([a, b]) => [C[a as Name], C[b as Name]]);
+const swapFlip = [['szF', 'szB'], ['srF', 'srB']].map(([a, b]) => [C[a as Name], C[b as Name]]);
 /** The same pose rolling tail first: front and back trade places, the feet stay where they are. */
 export function reverse(p: Channels) {
   for (const i of flipSign) p[i] = -p[i];

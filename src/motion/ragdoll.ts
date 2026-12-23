@@ -14,6 +14,8 @@ const rods: [Joint, Joint][] = [
 ];
 /** Pairs that must not come closer than this: the body has thickness. */
 const apart: [Joint, Joint, number][] = [['kneeL', 'kneeR', 0.13], ['footL', 'footR', 0.13], ['hip', 'footL', 0.32], ['hip', 'footR', 0.32], ['head', 'hip', 0.42], ['haL', 'hip', 0.16], ['haR', 'hip', 0.16], ['kneeL', 'chest', 0.26], ['kneeR', 'chest', 0.26]];
+/** Distances the body settles to when it can. */
+const curl: [Joint, Joint, number][] = [['hipL', 'footL', 0.58], ['hipR', 'footR', 0.70], ['chest', 'kneeL', 0.50], ['chest', 'kneeR', 0.62], ['shL', 'haL', 0.40], ['shR', 'haR', 0.44]];
 /** Whose side of a wall each joint has to share. */
 const holds: [Joint, Joint][] = [
   ['chest', 'hip'], ['neck', 'chest'], ['head', 'neck'], ['hipL', 'hip'], ['hipR', 'hip'], ['kneeL', 'hip'], ['kneeR', 'hip'], ['footL', 'kneeL'], ['footR', 'kneeR'],
@@ -29,32 +31,44 @@ export class Ragdoll {
   private prev = Object.fromEntries(joints.map((j) => [j, new Vector3()])) as Joints;
   private rest = new Float32Array(rods.length);
   private time = 0;
+  private age = 0;
   readonly board = new Vector3();
   readonly boardTurn = new Quaternion();
   private boardVel = new Vector3();
   private flat = new Quaternion();
+  private go = new Vector3();
 
   constructor(private physics: Physics) {}
 
   /** p must hold the joints of the last pose, in the world. */
   start(s: Skater, board: Vector3, turn: Quaternion) {
     this.on = true;
-    this.time = 0;
+    this.time = this.age = 0;
     // Everything starts on the skater's own side of whatever he hit.
     a.copy(s.pos).addScaledVector(s.up, 0.5);
     this.keep(a, this.p.hip, 0.13);
     this.sameSide();
     rods.forEach(([i, j], k) => { this.rest[k] = this.p[i].distanceTo(this.p[j]); });
+    // Against a wall the speed is gone: he slaps into it, bounces a little and slumps.
+    a.copy(s.vel).setY(0);
+    const v = a.length();
+    this.go.copy(s.vel);
+    if (v > 0.1) for (const h of [0.15, 0.6, 1.1]) {
+      const wall = this.physics.ray(b.copy(s.pos).setY(s.pos.y + h), a.copy(s.vel).setY(0).divideScalar(v), 0.8);
+      if (!wall || Math.abs(wall.normal.y) > 0.5) continue;
+      this.go.addScaledVector(wall.normal, -1.22 * Math.min(0, s.vel.dot(wall.normal)));
+      break;
+    }
     for (const j of joints) {
       const height = this.p[j].y - s.pos.y; // the feet stop, the head keeps going
-      a.copy(s.vel).multiplyScalar(0.42 + Math.min(1.7, height) * 0.38);
+      a.copy(this.go).multiplyScalar(0.55 + Math.min(1.7, height) * 0.28);
       a.y = Math.min(a.y, 0) * 0.4 + 0.7;
       this.prev[j].copy(this.p[j]).addScaledVector(a, -H);
     }
     this.board.copy(board);
     this.boardTurn.copy(turn);
     this.flat.setFromAxisAngle(b.set(0, 1, 0), s.yaw);
-    this.boardVel.copy(s.vel).multiplyScalar(0.5);
+    this.boardVel.copy(this.go).multiplyScalar(0.6);
     this.boardVel.y = 1.4;
     this.boardVel.addScaledVector(a.set(Math.cos(s.yaw), 0, -Math.sin(s.yaw)), 0.8);
   }
@@ -73,7 +87,9 @@ export class Ragdoll {
     const p = this.p;
     a.copy(p[top]).add(p[end]).multiplyScalar(0.5);
     const out = b.copy(p[mid]).sub(a).dot(front) * sign;
-    if (out < 0.03) p[mid].addScaledVector(front, sign * (0.03 - out) * 0.5);
+    if (out >= 0.03) return;
+    const by = sign * (0.03 - out) * 0.25; // push and counter-push, so that nothing gains speed from it
+    p[mid].addScaledVector(front, by); p[top].addScaledVector(front, -by / 2); p[end].addScaledVector(front, -by / 2);
   }
 
   step(dt: number) {
@@ -81,9 +97,15 @@ export class Ragdoll {
     this.time = Math.min(this.time + dt, 0.1);
     while (this.time >= H) {
       this.time -= H;
+      this.age += H;
+      // Flesh is not springy: limbs lose their own movement, and after a second he lies still.
+      c.set(0, 0, 0);
+      for (const j of joints) c.add(p[j]).sub(this.prev[j]);
+      c.divideScalar(joints.length);
+      const keep = 1 - 0.035 - 0.05 * Math.min(1, this.age);
       for (const j of joints) {
         const at = p[j], old = this.prev[j];
-        a.copy(at).sub(old).multiplyScalar(0.996);
+        a.copy(at).sub(old).sub(c).multiplyScalar(keep).addScaledVector(c, 0.997);
         old.copy(at);
         at.add(a);
         at.y -= T.gravity * H * H;
@@ -103,6 +125,13 @@ export class Ragdoll {
           a.multiplyScalar(((len - min) / len) * 0.4);
           p[i].add(a); p[j].sub(a);
         }
+      }
+      // Muscles: he curls up rather than going stiff as a plank
+      for (const [i, j, want] of curl) {
+        a.copy(p[j]).sub(p[i]);
+        const len = a.length() || 1e-6;
+        a.multiplyScalar(((len - want) / len) * 0.010 * Math.max(0, 1 - this.age));
+        p[i].add(a); p[j].sub(a);
       }
       front.copy(p.hipL).sub(p.hipR).cross(c.copy(p.neck).sub(p.hip)).normalize();
       this.hinge('hipL', 'kneeL', 'footL', 1); this.hinge('hipR', 'kneeR', 'footR', 1);
