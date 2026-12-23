@@ -32,6 +32,10 @@ export interface Rider {
   readonly runOut?: boolean;
   /** Getting up again, 0 to 1. */
   readonly rise?: number;
+  /** From letting go of the crouch to take-off, 0 to 1. The tail meets the ground just before the end. */
+  readonly snap?: number;
+  /** Speed into the ground at the last landing. */
+  readonly impact?: number;
 }
 /** The parts of the skater's own events that change the sound. */
 export interface EventData { type?: string; clean?: boolean; reason?: string }
@@ -61,6 +65,8 @@ export const roads: Record<Ground, Road> = {
   stairs: { loop: 'brick', loud: 0.9, low: [170, 6], mid: [760, 5], hiss: 0.05, rattle: 0.5, joint: [0.32, 0.03, 1], land: 'land' },
   gravel: { loop: 'gravel', loud: 1.15, low: [150, 2], mid: [900, 0], hiss: 0, rattle: 0.25, joint: null, land: 'landSoft' },
 };
+/** Share of the snap after which the tail touches. */
+const TAIL = 0.93;
 const RANK = { small: 1, step: 2, hit: 4, big: 6 };
 
 /** Wheels, trucks, deck and shoes. */
@@ -83,6 +89,7 @@ export class BoardSounds {
   private sloppy = false;
   private up = false;
   /** Why the skater fell, until the next frame makes it heard. */
+  private snap = 0; private struck = false;
   private fell: string | null = null;
   private toStep = 0; private steps = 0;
   /** When the tumbling board next hits something, and how often it still will. */
@@ -108,9 +115,8 @@ export class BoardSounds {
   event(name: string, data?: EventData) {
     const m = this.m;
     if (name === 'pop') {
-      const soft = this.ground === 'grass' || this.ground === 'gravel';
-      m.play('pop', 'board', 0.85, { cut: soft ? 1600 : this.ground === 'wood' ? 7000 : 17000, rank: RANK.big });
-      if (this.ground === 'wood') m.play('landWood', 'board', 0.16, { rank: RANK.small });
+      if (!this.struck) this.tail(m.ctx.currentTime);
+      this.struck = false; this.snap = 0;
     } else if (name === 'land') this.sloppy = data?.clean === false;
     else if (name === 'bail') {
       this.fell = data?.reason ?? '';
@@ -126,9 +132,17 @@ export class BoardSounds {
     const m = this.m, now = m.ctx.currentTime, speed = k.vel.length(), rolling = k.mode === 'ground', road = roads[ground], v = speed / REF;
 
     if (this.fell !== null) { this.falls(this.fell, !!k.runOut); this.fell = null; }
+    // ---- the tail strikes: worked out ahead, to the thousandth of a second
+    const snap = k.snap ?? 0;
+    if (rolling && snap > this.snap && !this.struck) {
+      const left = ((TAIL - snap) / (snap - this.snap)) * dt;
+      if (left < dt) { this.tail(now + Math.max(0, left)); this.struck = true; }
+    } else if (!snap) this.struck = false;
+    this.snap = snap;
     // ---- arriving and leaving
     if (k.mode !== this.mode) {
-      if (k.mode === 'ground' && this.mode === 'air') this.landed(road, ground);
+      if (k.mode === 'ground' && this.mode === 'air') { this.fall = k.impact ?? this.fall; this.landed(road, ground); }
+      else if (k.mode === 'ground' && this.mode === 'bail') this.event('respawn'); // up again where they fell
       else if (k.mode === 'grind') {
         const steel = k.rail?.kind === 'rail';
         m.play(steel ? 'metalHit' : 'stoneHit', 'board', 0.5 + Math.min(0.25, this.fall * 0.07), { rank: RANK.big });
@@ -243,6 +257,11 @@ export class BoardSounds {
     this.fall = k.mode === 'air' ? Math.max(0, -k.vel.dot(k.up)) : 0;
   }
 
+  private tail(at: number) {
+    const soft = this.ground === 'grass' || this.ground === 'gravel';
+    this.m.play('pop', 'board', 0.85, { at, cut: soft ? 1600 : this.ground === 'wood' ? 7000 : 17000, rank: RANK.big });
+    if (this.ground === 'wood') this.m.play('landWood', 'board', 0.16, { at, rank: RANK.small });
+  }
   private falls(reason: string, onFoot: boolean) {
     const m = this.m, hard = Math.min(1, 0.45 + this.speed / 12 + this.fall / 14), soft = this.ground === 'grass';
     if (!onFoot) {
