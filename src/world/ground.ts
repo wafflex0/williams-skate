@@ -197,14 +197,27 @@ export function groundMeshes(world: World, index: number, ground: CampusGround):
     const [nx, ny, nz] = ground.normalAt(x, z);
     return b.vertex(x, y, z, nx, ny, nz, x, z);
   };
+  const beside = new Map(world.tiles.filter((q) => Math.abs(q.tx - t.tx) + Math.abs(q.tz - t.tz) <= 1).map((q) => [(q.tz - t.tz) * 3 + q.tx - t.tx, q.codes]));
+  const codeAt = (r: number, c: number) => {
+    const dr = r < 0 ? -1 : r >= n ? 1 : 0, dc = c < 0 ? -1 : c >= n ? 1 : 0;
+    return beside.get(dr * 3 + dc)?.[(r - dr * n) * n + c - dc * n] ?? 0;
+  };
   const w = 2 * n + 1, seen = new Map<number, Int32Array>();
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
     const code = t.codes[r * n + c];
     if (code >= CUT) {
       // Surface edges meet at hairline joints. A lining just below stops daylight showing through them.
       const under = get(ground.kindAt(X + (c + 0.5) * square, Z + (r + 0.5) * square));
-      const v = [[r, c], [r, c + 1], [r + 1, c], [r + 1, c + 1]].map(([rr, cc]) => put(under, X + cc * square, Z + rr * square, ground.gridAt(X + cc * square, Z + rr * square) - 0.12));
-      under.indices.push(v[0], v[2], v[1], v[1], v[2], v[3]);
+      // It sticks out a little on every side, close below, so that not even a flat line of sight slips between them.
+      const parts = code === CUT ? 2 : 1, O = 0.4, first = under.positions.length / 3;
+      for (let i = 0; i <= parts; i++) for (let j = 0; j <= parts; j++) {
+        const x = X + (c + j / parts) * square + (j === 0 ? -O : j === parts ? O : 0), z = Z + (r + i / parts) * square + (i === 0 ? -O : i === parts ? O : 0);
+        put(under, x, z, ground.gridAt(x, z) - 0.05);
+      }
+      for (let i = 0; i < parts; i++) for (let j = 0; j < parts; j++) {
+        const q = first + i * (parts + 1) + j, d = q + parts + 1;
+        under.indices.push(q, d, q + 1, q + 1, d, d + 1);
+      }
       continue;
     }
     const k = code & 127, b = get(k);
@@ -215,7 +228,22 @@ export function groundMeshes(world: World, index: number, ground: CampusGround):
       if (ids[i] < 0) ids[i] = put(b, X + cc * half, Z + rr * half, ground.gridAt(X + cc * half, Z + rr * half));
       return ids[i];
     };
-    const s = code & FINE ? 1 : 2;
+    if (!(code & FINE)) {
+      // Two triangles, split where a finer neighbour has a point half way along the edge, or a crack would show.
+      const i = 2 * r, j = 2 * c, nw = at(i, j), ne = at(i, j + 2), sw = at(i + 2, j), se = at(i + 2, j + 2);
+      const fine = (dr: number, dc: number) => codeAt(r + dr, c + dc) >= FINE;
+      const N = fine(-1, 0) ? at(i, j + 1) : -1, W = fine(0, -1) ? at(i + 1, j) : -1, S = fine(1, 0) ? at(i + 2, j + 1) : -1, E = fine(0, 1) ? at(i + 1, j + 2) : -1;
+      if (N < 0 && W < 0) b.indices.push(nw, sw, ne);
+      else if (N < 0) b.indices.push(nw, W, ne, W, sw, ne);
+      else if (W < 0) b.indices.push(nw, sw, N, N, sw, ne);
+      else b.indices.push(nw, W, N, W, sw, N, N, sw, ne);
+      if (S < 0 && E < 0) b.indices.push(ne, sw, se);
+      else if (E < 0) b.indices.push(ne, sw, S, ne, S, se);
+      else if (S < 0) b.indices.push(ne, sw, E, E, sw, se);
+      else b.indices.push(ne, sw, S, ne, S, E, E, S, se);
+      continue;
+    }
+    const s = 1;
     for (let i = 2 * r; i < 2 * r + 2; i += s) for (let j = 2 * c; j < 2 * c + 2; j += s) {
       const ne = at(i, j + s), sw = at(i + s, j);
       b.indices.push(at(i, j), sw, ne, ne, sw, at(i + s, j + s));
