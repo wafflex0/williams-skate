@@ -1,3 +1,4 @@
+import { chapin } from './chapin';
 import { griffin } from './griffin';
 import { hopkins } from './hopkins';
 import { lasell } from './lasell';
@@ -5,4 +6,4 @@ import { thompson } from './thompson';
 import type { Landmark } from './types';
 
 /** Detailed models of the older landmarks. */
-export const historic: Landmark[] = [thompson, hopkins, lasell, griffin];
+export const historic: Landmark[] = [thompson, hopkins, lasell, griffin, chapin];
