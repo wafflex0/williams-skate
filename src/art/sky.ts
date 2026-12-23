@@ -97,7 +97,7 @@ export function buildSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, o: S
         c += vec3(1.0, 0.84, 0.58) * (pow(s, 8.0) * 0.16 + pow(s, 90.0) * 1.1);
         c += vec3(1.0, 0.93, 0.80) * 46.0 * smoothstep(0.99986, 0.99993, s);
         c = mix(uHaze * 1.5, c, smoothstep(-0.02, 0.20, d.y));
-        c = mix(c, vec3(0.44, 0.76, 1.20), 0.55 * (1.0 - smoothstep(0.15, 0.95, d.y))); // soft autumn air, not a mountain-top blue
+        c = mix(c, vec3(0.50, 0.84, 1.27), 0.58 * (1.0 - smoothstep(0.15, 0.95, d.y))); // soft autumn air, not a mountain-top blue
         gl_FragColor = vec4(c, 0.5);
         gWrite(vec3(0.0, 0.0, 1.0), 1.0, 0.0, 1.0);
       }`,

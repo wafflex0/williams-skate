@@ -140,6 +140,17 @@ export class CampusGround implements Ground {
       : h[i + this.cols + 1] + (sw - h[i + this.cols + 1]) * (1 - fx) + (ne - h[i + this.cols + 1]) * (1 - fz);
   }
 
+  /** Pushes the nearest grid point down to `y` if it stands higher. */
+  lower(x: number, z: number, y: number) {
+    const i = Math.round((z - this.z0) / this.cell) * this.cols + Math.round((x - this.x0) / this.cell);
+    if (this.heights[i] > y) this.heights[i] = y;
+  }
+
+  /** Forgets pieces of high ground whose middle passes the test. */
+  cutCover(gone: (x: number, y: number, z: number) => boolean) {
+    for (const [k, list] of this.cover) this.cover.set(k, list.filter((t) => !gone((t[0] + t[3] + t[6]) / 3, (t[1] + t[4] + t[7]) / 3, (t[2] + t[5] + t[8]) / 3)));
+  }
+
   /** Smooth upward normal, for shading. */
   normalAt(x: number, z: number): [number, number, number] {
     const d = this.cell;
