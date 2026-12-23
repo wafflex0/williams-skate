@@ -121,7 +121,7 @@ describe('tricks', () => {
     expect(s.dir).toBe(-1);
   });
   it('bails a landing at 90 degrees', () => {
-    const e = run(at(-20, 0, 30, 5), 1.8, popThen(0.5, (t) => ({ steer: t < 0.15 ? 1 : 0 })));
+    const e = run(at(-20, 0, 30, 5), 1.8, popThen(0.5, (t) => ({ steer: t < 0.22 ? 1 : 0 })));
     expect(bails(e)).toEqual(['Landed sideways']);
   });
   it('scores a grab when released, bails when held', () => {
