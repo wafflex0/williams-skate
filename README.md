@@ -2,7 +2,7 @@
 
 A third-person skateboarding game on the real Williams College campus in Williamstown, Massachusetts, at true scale. Unofficial fan project, not affiliated with the college.
 
-Hills, streets, paths, steps, buildings and trees stand where they do in Williamstown. Tree species and leaf colours, flower beds, hedges, long grass, lamp posts, benches and most windows are our own additions for the look; `?planting=off` leaves out the beds, hedges and extra trees. Map data © OpenStreetMap contributors. The full plan is in [docs/PROMPT.md](docs/PROMPT.md).
+Hills, streets, paths, steps, buildings and trees stand where they do in Williamstown. Tree species and leaf colours, flower beds, hedges, long grass, lamp posts, benches and most windows are our own additions for the look; `?planting=off` leaves out the beds, hedges and extra trees. Map data © OpenStreetMap contributors. What is measured, estimated or missing is in [docs/MAP_REPORT.md](docs/MAP_REPORT.md), all sources are in [ASSETS.md](ASSETS.md) and the full plan is in [docs/PROMPT.md](docs/PROMPT.md).
 
 ## Play it on your computer
 
@@ -50,6 +50,7 @@ If it stutters: press P for the readout, or B for the benchmark, then paste the 
 - `node scripts/looks.cjs avenue street`: saves pictures of the built game to `shots/`
 
 - `src/tuning.ts`: every number that affects how skating feels
+- `tools/`: scripts that make the map data in `src/world/data`
 - `src/park.ts`: a small test park for the automatic tests, at `?level=park`; players never see it
 - `src/skater.ts`: the board controller; Rapier is used for collision queries only
 - `src/rider.ts`: the animated skater and the crash ragdoll
