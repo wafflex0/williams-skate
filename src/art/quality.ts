@@ -33,7 +33,7 @@ export interface Quality {
 const presets: Record<Exclude<QualityName, 'auto'>, Quality> = {
   low: { maxPixels: 1280 * 720, ao: 0, contact: 0, haze: 0, hazeScale: 4, ssr: 0, probes: false, taa: false, motionBlur: 0, bloom: false, lut: true, size: 0, grassFar: 1, shadowSize: 1024, shadowRadius: 24, treeNear: 14, treeMid: 40, grassReach: [6, 18, 18], grassSpacing: [0.20, 0.40, 1], grassBlades: 12 },
   medium: { maxPixels: 1920 * 1080, ao: 6, contact: 8, haze: 10, hazeScale: 3, ssr: 14, probes: true, taa: true, motionBlur: 6, bloom: true, lut: true, size: 0, grassFar: 1, shadowSize: 2048, shadowRadius: 30, treeNear: 26, treeMid: 62, grassReach: [9, 26, 70], grassSpacing: [0.135, 0.29, 0.8], grassBlades: 20 },
-  high: { maxPixels: 2304 * 1296, ao: 12, contact: 14, haze: 22, hazeScale: 3, ssr: 28, probes: true, taa: true, motionBlur: 10, bloom: true, lut: true, size: 0, grassFar: 1, shadowSize: 4096, shadowRadius: 42, treeNear: 34, treeMid: 80, grassReach: [13, 38, 110], grassSpacing: [0.12, 0.26, 0.7], grassBlades: 24 },
+  high: { maxPixels: 2304 * 1296, ao: 12, contact: 14, haze: 22, hazeScale: 3, ssr: 28, probes: true, taa: true, motionBlur: 10, bloom: true, lut: true, size: 0, grassFar: 1, shadowSize: 4096, shadowRadius: 42, treeNear: 34, treeMid: 80, grassReach: [10, 36, 105], grassSpacing: [0.125, 0.26, 0.7], grassBlades: 24 },
 };
 
 const AUTO: Quality = { ...presets.high, contact: 10, shadowSize: 3072, shadowRadius: 36, treeNear: 30, treeMid: 72, grassReach: [10, 32, 110], grassSpacing: [0.13, 0.30, 0.75], grassBlades: 20 };

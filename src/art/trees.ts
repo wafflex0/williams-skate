@@ -461,6 +461,9 @@ function pictureMaterial(tex: { colour: THREE.Texture; extra: THREE.Texture }, r
         float tall = instanceMatrix[0][0] * ${H0}.0, away = distance(cameraPosition.xz, instanceMatrix[3].xz);
         float f1 = clamp((away - uMid * (tall < 3.0 ? 0.3 : max(0.6, tall / 13.0))) / ${BAND}.0, 0.0, 1.0);
         if (f1 <= 0.0 || (tall < 3.0 && away > 130.0)) transformed = vec3(0.0);
+        // Farther out every tree gets its own girth and height, so that the few models do not show as a pattern
+        float own = smoothstep(30.0, 110.0, away);
+        transformed *= mix(vec3(1.0), vec3(1.0, 0.0, 1.0) * (0.82 + 0.42 * fract(aPic.y * 7.31)) + vec3(0.0, 0.88 + 0.22 * fract(aPic.y * 3.77), 0.0), own);
         vInst = vec4(aInst.rgb, f1 < 1.0 ? -f1 : 1.0);`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>

@@ -57,6 +57,9 @@ If it stutters: press P for the readout, or B for the benchmark, then paste the 
 - `src/rider.ts`: the animated skater and the crash ragdoll
 - `npm test`: physics, scoring and map checks
 - `node scripts/campus.cjs OUTDIR quad:spot:1`: pictures of the built campus, with draw call and triangle counts
+- `src/world/landmarks/`: detailed models of the older landmarks. `masonry.ts` is the kit of walls, windows, columns and steps; each building has its own file and is listed in `historic.ts`
+- `node scripts/landmark.cjs OUTDIR "Hopkins Hall" 900x700 a=-27,1.5,-17/22,10,-6/52`: pictures of one landmark (needs Playwright); usage is at the top of the script
+- `tools/landmark_survey.py`: picks the lidar points that the landmark tests compare against
 - `npm run build`, then `npm run smoke`: plays the game in a browser and saves screenshots (needs Playwright)
 - `npm run build -- --mode single`: the whole game as one HTML file
 

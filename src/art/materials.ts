@@ -97,7 +97,7 @@ const specs: Record<MaterialKind, Spec> = {
 export const LAWN_GLSL = /* glsl */`
 vec3 lawnColour(vec2 p) {
   vec4 a = textureLod(tNoise, p / 37.0, 0.0), b = textureLod(tNoise, p / 6.3 + 0.4, 0.0);
-  vec3 g = mix(vec3(0.060, 0.158, 0.020), vec3(0.150, 0.285, 0.034), clamp(a.r * 0.75 + b.g * 0.5 - 0.12, 0.0, 1.0));
+  vec3 g = mix(vec3(0.058, 0.128, 0.026), vec3(0.142, 0.222, 0.046), clamp(a.r * 0.75 + b.g * 0.5 - 0.12, 0.0, 1.0));
   g *= 1.0 + 0.09 * smoothstep(-0.25, 0.25, sin(dot(p, vec2(0.34, 0.94)) * 2.6));
   return g;
 }`;
@@ -361,7 +361,7 @@ const FRAG_AO = /* glsl */`
   #ifdef ART_GRASS
   { // the same light through the leaves that the blades have
     float gAgainst = max(0.0, dot(-geometryViewDir, normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz)));
-    reflectedLight.directDiffuse *= 1.0 + vec3(1.55, 1.35, 0.55) * 0.55 * (0.30 + 1.2 * gAgainst * gAgainst);
+    reflectedLight.directDiffuse *= 1.0 + vec3(1.30, 1.15, 0.50) * 0.55 * (0.30 + 1.2 * gAgainst * gAgainst);
     reflectedLight.directSpecular *= 0.15; reflectedLight.indirectSpecular *= 0.2;
   }
   #endif

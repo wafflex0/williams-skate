@@ -1,10 +1,14 @@
 // @ts-expect-error The project has no Node typings; only the tests read files.
 import { readFile } from 'node:fs/promises';
+import { Vector3 } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { Physics } from '../src/physics';
 import { loadWorld, type BuildingData, type World } from '../src/world/data';
 import { CampusGround } from '../src/world/ground';
+import { landmarkCover } from '../src/world/landmarks';
 import { historic } from '../src/world/landmarks/historic';
 import type { LandmarkResult } from '../src/world/landmarks/types';
+import { treesOf } from '../src/world/trees';
 import survey from './landmark_survey.json';
 
 let world: World, ground: CampusGround;
@@ -68,4 +72,23 @@ describe.each(historic.map((l) => [l.name, l] as const))('%s', (_, l) => {
       if (b.colors.length) expect(b.colors.length).toBe(b.positions.length);
     }
   });
+});
+
+it('clears trees that were really towers, and keeps the ones beside the walls', () => {
+  const cover = landmarkCover(world.campus.buildings, ground), trees = world.tiles.flatMap((_, i) => treesOf(world, i));
+  const gone = trees.filter((t) => cover(t.x, t.z));
+  expect(gone.some((t) => t.height > 35)).toBe(true); // the chapel tower
+  expect(gone.length).toBeGreaterThan(5);
+  expect(gone.length).toBeLessThan(45);
+});
+it('gives the chapel door a platform and steps to skate on', async () => {
+  const l = historic[0], data = world.campus.buildings.find((b) => b.id === l.osmId)!, r = l.build({ data, ground, far: false });
+  const physics = await Physics.create({ id: 't', title: '', hint: '', spawn: { pos: new Vector3(), yaw: 0 }, solids: [], rails: r.rails, gaps: [], ground, meshes: r.collision });
+  const down = (x: number, z: number) => physics.ray(new Vector3(x, data.ground + 3.2, z), new Vector3(0, -1, 0), 6)!;
+  const top = down(83.3, 36.5), step = down(82.98, 38.05);
+  expect(top.surface).toBe('concrete');
+  expect(top.point.y - data.ground).toBeCloseTo(1.8, 2);
+  expect(step.surface).toBe('stairs');
+  expect(step.point.y).toBeLessThan(top.point.y - 0.1);
+  expect(r.rails.some((q) => q.kind === 'rail') && r.rails.some((q) => q.kind === 'ledge')).toBe(true);
 });

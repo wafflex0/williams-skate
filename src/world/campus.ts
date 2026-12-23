@@ -9,7 +9,7 @@ import { extraTrees, hedges, type ExtraTree, type PlantingData } from './plantin
 import { spots } from './spots';
 import { MeshBuilder } from './geometry';
 import { CampusGround, groundMeshes } from './ground';
-import { addLandmark } from './landmarks';
+import { addLandmark, append, builtSteps, landmarkCover, sinkGround } from './landmarks';
 import { farColor, worldMaterial, type WorldKind } from './materials';
 import { treesOf, trunkRadius, type Tree } from './trees';
 
@@ -21,6 +21,8 @@ export interface CampusLevel extends Level {
   /** Invented extras: more trees, and areas for grass, flowers, shrubs and hedges. Null when switched off. */
   planting: PlantingData | null;
   extraTrees: ExtraTree[];
+  /** True on the steps, porches and terraces of the landmark models, which stand on open ground. */
+  underSteps(x: number, z: number): boolean;
 }
 
 const mesh = (b: MeshBuilder, kind: WorldKind, cast: boolean) => {
@@ -168,6 +170,8 @@ export async function loadCampus(read: Reader, onProgress?: (done: number) => vo
   scenery.name = 'campus';
   const meshes: TriMesh[] = [], rails: Rail[] = [], posts: Post[] = [], trees: Tree[] = [];
 
+  campus.steps = campus.steps.filter((s) => !builtSteps.has(s.id));
+  const underRoof = landmarkCover(campus.buildings, ground), underSteps = sinkGround(ground, world.breaks);
   const paint = markings(campus, ground);
   const lods: LOD[] = [];
   let rest = performance.now();
@@ -182,14 +186,14 @@ export async function loadCampus(read: Reader, onProgress?: (done: number) => vo
     for (const [kind, b] of full.parts) if (!b.empty) near.add(mesh(b, kind, false));
     const lines = paint.get(`${t.tx},${t.tz}`);
     if (lines) near.add(mesh(lines, 'paint', false));
+    if (!full.shell.empty) meshes.push(tri(full.shell, 'concrete'));
+    append(full.shell, shade);
     if (!full.shell.empty) {
-      meshes.push(tri(full.shell, 'concrete'));
       // One bare shell throws the shadows, so shadow passes skip windows, trim and materials.
       const caster = mesh(full.shell, 'caster', true);
       caster.receiveShadow = false;
       near.add(caster);
     }
-    if (!shade.empty) near.add(Object.assign(mesh(shade, 'caster', true), { receiveShadow: false }));
     far.add(farGround(world, i, ground));
     if (!plain.one.empty) far.add(mesh(plain.one, 'farBuilding', false));
 
@@ -202,7 +206,7 @@ export async function loadCampus(read: Reader, onProgress?: (done: number) => vo
     lods.push(lod);
     scenery.add(lod);
 
-    const here = treesOf(world, i);
+    const here = treesOf(world, i).filter((t) => !underRoof(t.x, t.z));
     trees.push(...here);
     for (const q of here) posts.push({ x: q.x, y: q.y - 0.5, z: q.z, radius: trunkRadius(q), height: Math.min(4, q.height * 0.5) + 0.5 });
     tileEvent('build', lod.name, started);
@@ -232,7 +236,7 @@ export async function loadCampus(read: Reader, onProgress?: (done: number) => vo
   return {
     id: 'campus', title: 'Williams College', hint: 'Skate the real campus: its hills, paths, stairs and walls, where they are in Williamstown.',
     spawn: starts[0], spots: starts,
-    solids: [], rails: [...rails, ...built.rails, ...raised.rails], gaps: built.gaps, ground, meshes, posts, scenery, campus, trees, planting: world.planting, extraTrees: extra,
+    solids: [], rails: [...rails, ...built.rails, ...raised.rails], gaps: built.gaps, ground, meshes, posts, scenery, campus, trees, planting: world.planting, extraTrees: extra, underSteps,
     contains: (p) => [-3, 3].every((d) => ground.has(p.x + d, p.z) && ground.has(p.x, p.z + d)) && p.y > ground.heightAt(p.x, p.z) - 3,
     fog: [250, 3200],
     placeAt: namer(campus),

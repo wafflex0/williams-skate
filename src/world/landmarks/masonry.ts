@@ -134,6 +134,21 @@ export class Kit {
     }
   }
 
+  /** Rounded clump, for clipped bushes. `bump` is how uneven it is. */
+  mound(m: Mat, a: number, b: number, y: number, r: number, high: number, bump = 0.06) {
+    const mesh = this.mesh(m), targets = this.casts && !this.far ? [mesh, this.mesh({ kind: 'caster', tint: null })] : [mesh], across = this.far ? 6 : 16, up = this.far ? 2 : 7;
+    const size = (i: number, j: number) => 1 + bump * (Math.sin(i * 2.4 + a * 3) * Math.cos(j * 1.9 + b) + 0.6 * Math.sin(i * 5.03 + j * 2.7 + b * 2));
+    for (const g of targets) {
+      const first = g.positions.length / 3;
+      for (let j = 0; j <= up; j++) for (let i = 0; i <= across; i++) {
+        const t = ((i % across) * 2 * Math.PI) / across, e = -0.45 + (j / up) * (Math.PI / 2 + 0.45), q = size(i % across, j), c = Math.max(0, Math.cos(e)) ** 0.7, v = Math.sin(e);
+        const w = this.world([a + Math.cos(t) * r * c * q, y + high * (0.32 + 0.68 * v * (0.9 + q * 0.1)), b + Math.sin(t) * r * c * q]), x = Math.cos(t) * Math.cos(e), z = Math.sin(t) * Math.cos(e);
+        g.vertex(...w, x * this.c - z * this.s, v, x * this.s + z * this.c, t * r, y + high * v);
+      }
+      for (let j = 0; j < up; j++) for (let i = 0; i < across; i++) { const p = first + j * (across + 1) + i, q = p + across + 1; g.indices.push(p, q + 1, p + 1, p, q, q + 1); }
+    }
+  }
+
   /**
    * Runs a profile of [out, height] points along a plan path, with mitred corners: cornices, string courses,
    * plinths, copings. The path runs left to right as seen from outside.
