@@ -47,7 +47,8 @@ export class Cover {
     ground.eachTile((tx, tz, fine, green) => {
       const n = campus.tile / RES, c0 = (tx * campus.tile - this.x0) / RES, r0 = (tz * campus.tile - this.z0) / RES;
       for (let r = 0; r < n; r++) for (let c = 0; c < n; c++)
-        if (fine[r * n + c] === 0) cells[(r0 + r) * w + c0 + c] = heights[green[(r >> 1) * campus.tile + (c >> 1)]];
+        if (fine[r * n + c] === 0 || ground.isGreenExact((c0 + c + 0.25) * RES + this.x0, (r0 + r + 0.25) * RES + this.z0) || ground.isGreenExact((c0 + c + 0.75) * RES + this.x0, (r0 + r + 0.75) * RES + this.z0)
+          || ground.isGreenExact((c0 + c + 0.75) * RES + this.x0, (r0 + r + 0.25) * RES + this.z0) || ground.isGreenExact((c0 + c + 0.25) * RES + this.x0, (r0 + r + 0.75) * RES + this.z0)) cells[(r0 + r) * w + c0 + c] = heights[green[(r >> 1) * campus.tile + (c >> 1)]];
     });
     this.verges();
     const bare = (x: number, z: number) => { const i = this.index(x, z); if (i >= 0) cells[i] = 0; };
@@ -110,8 +111,8 @@ export class Cover {
     if (i < 0) return null;
     const v = this.cells[i], g = this.level.ground, o = this.out;
     let wild = v & 15;
-    // Edges are finer than the grid: nothing grows within a hand's width of hard ground.
-    if (wild) for (let k = 0; k < 4; k++) if (!g.isGreen(x + (k & 1 ? 0.12 : -0.12), z + (k & 2 ? 0.12 : -0.12))) wild = 0;
+    // The grid only says how tall; the drawn edge says where.
+    if (wild && !(g.isGreenExact(x - 0.05, z - 0.05) && g.isGreenExact(x + 0.05, z + 0.05))) wild = 0;
     o.y = g.heightAt(x, z);
     o.sx = (g.heightAt(x + 0.5, z) - g.heightAt(x - 0.5, z));
     o.sz = (g.heightAt(x, z + 0.5) - g.heightAt(x, z - 0.5));

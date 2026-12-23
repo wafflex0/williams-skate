@@ -476,7 +476,7 @@ function pictureMaterial(tex: { colour: THREE.Texture; extra: THREE.Texture }, r
         if (pic.a * (1.0 + 0.22 * lod) < 0.5) discard;
         ext.ba = clamp(ext.ba / max(pic.a, 0.05), 0.0, 1.0);
         vec3 alb = pic.rgb * pic.rgb;
-        bool needles = vInst.g > 0.9;
+        bool needles = vA.y * uRows > ${rows - 2}.0; // the conifers are the last two models
         float shade = clamp(ext.a, 0.25, 1.0);
         vec3 fall = mix(vec3(0.115, 0.125, 0.030), vInst.rgb, smoothstep(0.25, 0.70, shade));
         diffuseColor.rgb = mix(alb * 1.75, needles ? alb * vInst.rgb : alb * 1.75 * fall, ext.b);`)

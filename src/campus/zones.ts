@@ -14,7 +14,7 @@ const strip = (a: P, b: P, side: P, near: number, far: number): P[] =>
 export function plantingZones(level: CampusLevel, cover: Cover): Zone[] {
   const { campus, ground } = level, zones: Zone[] = [];
   const verge = (x: number, z: number) => cover.grows(x, z) > 3 && !near(x, z, 0.45);
-  const near = (x: number, z: number, d: number) => !ground.isGreen(x + d, z) || !ground.isGreen(x - d, z) || !ground.isGreen(x, z + d) || !ground.isGreen(x, z - d);
+  const near = (x: number, z: number, d: number) => !ground.isGreenExact(x + d, z) || !ground.isGreenExact(x - d, z) || !ground.isGreenExact(x, z + d) || !ground.isGreenExact(x, z - d);
   for (const way of campus.ways) for (let i = 1; i < way.p.length; i++) {
     const a = way.p[i - 1], b = way.p[i], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (len < 2 || !ground.has(...a) || !ground.has(...b)) continue;

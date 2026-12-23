@@ -15,7 +15,7 @@ beforeAll(async () => { level = await loadCampus(read); cover = new Cover(level)
 describe('ground cover', () => {
   it('leaves streets, paths and buildings bare', () => {
     for (const w of level.campus.ways) for (const [x, z] of w.p) {
-      if (level.ground.has(x, z) && !level.ground.isGreen(x, z)) expect(cover.at(x, z)?.grass ?? 0).toBe(0);
+      if (level.ground.has(x, z) && !level.ground.isGreen(x, z) && !level.ground.isGreenExact(x, z)) expect(cover.at(x, z)?.grass ?? 0).toBe(0);
     }
     for (const b of level.campus.buildings.filter((q) => q.campus)) for (const q of b.parts) for (const [x, z] of q.p) expect(cover.grows(x, z)).toBe(0);
   });
@@ -43,7 +43,7 @@ describe('ground cover', () => {
     const zones = plantingZones(level, cover);
     expect(zones.length).toBeGreaterThan(500);
     let planted = 0;
-    for (const z of zones) for (const [x, y] of z.outline) if (z.where!(x, y)) { planted++; expect(level.ground.isGreen(x, y)).toBe(true); expect(cover.grows(x, y)).toBeGreaterThan(0); }
+    for (const z of zones) for (const [x, y] of z.outline) if (z.where!(x, y)) { planted++; expect(level.ground.isGreenExact(x, y)).toBe(true); expect(cover.grows(x, y)).toBeGreaterThan(0); }
     expect(planted).toBeGreaterThan(100);
   });
 });

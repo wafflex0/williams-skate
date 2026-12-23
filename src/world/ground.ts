@@ -19,6 +19,8 @@ export class CampusGround implements Ground {
   /** The same half-metre kinds as `fine`, by tile number, for lookups that must not make strings. */
   private readonly kindsOf: (Uint8Array | undefined)[];
   private readonly across: number;
+  /** For each 2 m cell with a surface edge: 256 bits, one per 1/8 m, set where it is green. */
+  private readonly edges: { at: Int32Array; bits: Uint8Array }[] = [];
   private readonly fine = new Map<string, Uint8Array>();
   private readonly green = new Map<string, Uint8Array>();
   private readonly greens: Green[];
@@ -40,7 +42,9 @@ export class CampusGround implements Ground {
     this.across = Math.max(...xs) - Math.min(...xs) + 1;
     this.kindsOf = [];
     for (const t of world.tiles) {
-      this.kindsOf[(t.tz - Math.min(...zs)) * this.across + t.tx - Math.min(...xs)] = t.fine;
+      const id = (t.tz - Math.min(...zs)) * this.across + t.tx - Math.min(...xs);
+      this.kindsOf[id] = t.fine;
+      this.edges[id] = edgeBits(t, n);
       const c0 = (t.tx * tile - this.x0) / cell, r0 = (t.tz * tile - this.z0) / cell;
       for (let r = 0; r <= n; r++) this.heights.set(t.heights.subarray(r * (n + 1), (r + 1) * (n + 1)), (r0 + r) * this.cols + c0);
       this.fine.set(`${t.tx},${t.tz}`, t.fine);
@@ -58,6 +62,18 @@ export class CampusGround implements Ground {
     if (c < 0 || r < 0 || c >= this.across) return false;
     const f = this.kindsOf[r * this.across + c], n = this.tile * 2;
     return !!f && f[Math.floor((v - r) * n) * n + Math.floor((u - c) * n)] === 0;
+  }
+
+  /** Like isGreen, but exact to an eighth of a metre: true to the drawn edges of paths and streets. */
+  isGreenExact(x: number, z: number): boolean {
+    const u = (x - this.x0) / this.tile, v = (z - this.z0) / this.tile, c = Math.floor(u), r = Math.floor(v);
+    if (c < 0 || r < 0 || c >= this.across) return false;
+    const id = r * this.across + c, e = this.edges[id];
+    if (!e) return false;
+    const n = this.tile / this.cell, px = (u - c) * n, pz = (v - r) * n, cx = Math.floor(px), cz = Math.floor(pz), at = e.at[cz * n + cx];
+    if (at < 0) { const m = this.tile * 2; return this.kindsOf[id]![Math.floor((v - r) * m) * m + Math.floor((u - c) * m)] === 0; }
+    const bit = Math.floor((pz - cz) * 16) * 16 + Math.floor((px - cx) * 16);
+    return (e.bits[at * 32 + (bit >> 3)] & (1 << (bit & 7))) !== 0;
   }
 
   /** Hands over each tile's half-metre surface kinds and one-metre green classes. */
@@ -103,6 +119,28 @@ export class CampusGround implements Ground {
     const l = Math.hypot(nx, 2 * d, nz);
     return [nx / l, (2 * d) / l, nz / l];
   }
+}
+
+/** Reads the green triangles of a tile's edge cells into bits. Vertices are in 1/128 m, so a sample is 16 units. */
+function edgeBits(t: World['tiles'][number], n: number) {
+  const at = new Int32Array(n * n).fill(-1);
+  let count = 0;
+  for (let i = 0; i < at.length; i++) if (t.codes[i] === CUT) at[i] = count++;
+  const bits = new Uint8Array(count * 32), m = t.cuts.get(0), U = 16, side = n * 16;
+  if (m) for (let k = 0; k < m.i.length; k += 3) {
+    const [ax, az, bx, bz, cx, cz] = [m.i[k], m.i[k + 1], m.i[k + 2]].flatMap((v) => [m.v[v * 2] / U, m.v[v * 2 + 1] / U]);
+    const turn = (bx - ax) * (cz - az) - (bz - az) * (cx - ax);
+    if (!turn) continue;
+    const s = Math.sign(turn);
+    for (let z = Math.max(0, Math.floor(Math.min(az, bz, cz))); z < Math.min(side, Math.max(az, bz, cz)); z++)
+      for (let x = Math.max(0, Math.floor(Math.min(ax, bx, cx))); x < Math.min(side, Math.max(ax, bx, cx)); x++) {
+        const px = x + 0.5, pz = z + 0.5;
+        if (((bx - ax) * (pz - az) - (bz - az) * (px - ax)) * s < 0 || ((cx - bx) * (pz - bz) - (cz - bz) * (px - bx)) * s < 0 || ((ax - cx) * (pz - cz) - (az - cz) * (px - cx)) * s < 0) continue;
+        const cell = at[(z >> 4) * n + (x >> 4)], bit = (z & 15) * 16 + (x & 15);
+        if (cell >= 0) bits[cell * 32 + (bit >> 3)] |= 1 << (bit & 7);
+      }
+  }
+  return { at, bits };
 }
 
 /** The visible ground of one tile, one mesh per surface kind, sharing exact heights with the collision grid. */

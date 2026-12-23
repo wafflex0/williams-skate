@@ -12,12 +12,12 @@ const broad: [TreeKind, number][] = [['maple', 0.46], ['oak', 0.24], ['elm', 0.1
  */
 export function campusTrees(level: CampusLevel): TreeSpec[] {
   const { ground, trees } = level;
-  const paved = (x: number, z: number) => { let n = 0; for (let a = 0; a < 8; a++) if (!ground.isGreen(x + Math.cos(a * 0.785) * 4, z + Math.sin(a * 0.785) * 4)) n++; return n; };
+  const paved = (x: number, z: number) => { let n = 0; for (let a = 0; a < 8; a++) if (!ground.isGreenExact(x + Math.cos(a * 0.785) * 4, z + Math.sin(a * 0.785) * 4)) n++; return n; };
   return trees.map((t): TreeSpec => {
     const h = Math.abs(Math.sin(t.x * 91.7 + t.z * 47.3) * 9731.7) % 1, h2 = (h * 97.13) % 1;
     const at = { x: t.x, y: t.y, z: t.z, height: Math.min(28, t.height) };
-    // Spruce and pine, dark and a little blue (the picture of a distant one needs green above 0.9)
-    if (t.kind === 'conifer') return { ...at, kind: 'conifer', color: new Color(0.55 + h * 0.2, 0.92 + h2 * 0.06, 0.62 + h * 0.15) };
+    // Spruce and pine, dark and a little blue
+    if (t.kind === 'conifer') return { ...at, kind: 'conifer', color: new Color(0.46 + h * 0.16, 0.64 + h2 * 0.14, 0.5 + h * 0.16) };
     let kind: TreeKind = 'maple', best = -1;
     broad.forEach(([k, share], i) => {
       const fit = share * (0.4 + ((h * (i + 3) * 17.7) % 1)) * Math.exp(-3 * Math.abs(Math.log(crownRadius(k, at.height) / Math.max(1, t.crown))));
