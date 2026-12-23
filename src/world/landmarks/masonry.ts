@@ -243,6 +243,20 @@ export class Kit {
   }
 }
 
+/** Adds more geometry of one material to a result. */
+export function addTo(r: LandmarkResult, kind: WorldKind, b: MeshBuilder) {
+  let to = r.meshes.get(kind);
+  if (!to) r.meshes.set(kind, (to = new MeshBuilder()));
+  const first = to.positions.length / 3;
+  for (const q of ['positions', 'normals', 'uvs', 'colors'] as const) for (const v of b[q]) to[q].push(v);
+  for (const i of b.indices) to.indices.push(first + i);
+}
+/** Joins parts of a building that were drawn in different directions. */
+export function join(first: LandmarkResult, ...more: LandmarkResult[]): LandmarkResult {
+  for (const r of more) { for (const [kind, b] of r.meshes) addTo(first, kind, b); first.collision.push(...r.collision); first.rails.push(...r.rails); }
+  return first;
+}
+
 const insert = (p: P, y: number): V => [p[0], y, p[1]];
 export const rect = (a0: number, b0: number, a1: number, b1: number): P[] => [[a0, b0], [a0, b1], [a1, b1], [a1, b0]];
 /** Orders an outline so each edge runs left to right as seen from outside. */

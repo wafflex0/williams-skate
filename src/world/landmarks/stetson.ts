@@ -1,7 +1,5 @@
 import { addBuilding, BuildingMeshes } from '../buildings';
-import { MeshBuilder } from '../geometry';
-import type { WorldKind } from '../materials';
-import { arched, archCurve, between, Elevation, GLASS, Kit, mat, quad, type P, type SashOptions, type V } from './masonry';
+import { addTo, arched, archCurve, between, Elevation, GLASS, Kit, mat, quad, type P, type SashOptions, type V } from './masonry';
 import type { Landmark, LandmarkContext, LandmarkResult } from './types';
 
 const BRICK = mat('brickWall', '#925144'), STONE = mat('trim', '#d3c9b8'), WHITE = mat('trim', '#efece5'), SLATE = mat('slateRoof', '#67666a'), LEAD = mat('flatRoof', '#77787a');
@@ -30,17 +28,10 @@ export const stetson: Landmark = {
   build(ctx) {
     const r = buildStetson(ctx), rest = new BuildingMeshes(ctx.far), d = ctx.data;
     addBuilding(rest, { ...d, parts: d.parts.filter((_, i) => [3, 4, 5, 6, 11, 12, 13].includes(i)), spikes: d.spikes.filter((s) => s[0] > 95), look: d.look && { ...d.look, wallColour: '#8d8e90', features: d.look.features.filter((f) => f === 'glass wall') } }, ctx.ground);
-    const put = (kind: WorldKind, b: MeshBuilder) => {
-      let to = r.meshes.get(kind);
-      if (!to) r.meshes.set(kind, (to = new MeshBuilder()));
-      const first = to.positions.length / 3;
-      for (const q of ['positions', 'normals', 'uvs', 'colors'] as const) for (const v of b[q]) to[q].push(v);
-      for (const i of b.indices) to.indices.push(first + i);
-    };
-    if (ctx.far) put('stoneWall', rest.one);
+    if (ctx.far) addTo(r, 'stoneWall', rest.one);
     else {
-      for (const [kind, b] of rest.parts) put(kind, b);
-      put('caster', rest.shell);
+      for (const [kind, b] of rest.parts) addTo(r, kind, b);
+      addTo(r, 'caster', rest.shell);
       r.collision.push({ positions: new Float32Array(rest.shell.positions), indices: new Uint32Array(rest.shell.indices), surface: 'concrete' });
     }
     return r;
