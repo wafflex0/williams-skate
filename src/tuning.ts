@@ -3,23 +3,31 @@ export const tuning = {
   gravity: 9.81,
 
   // Rolling
-  pushAccel: 5.2,
-  pushTopSpeed: 7.5,
-  pushCycle: 0.95,
-  brake: 5.5,
-  airDrag: 0.007,
+  pushKick: 1.75,        // speed gained by a push from standstill
+  pushTopSpeed: 6.9,     // where a push stops adding anything
+  pushCycle: 1.0,
+  pushSweep: 0.62,       // how far the foot stays on the ground
+  cruiseHigh: 5.75,      // held push: glide above this ...
+  cruiseLow: 5.1,        // ... and push again below this
+  brake: 4.6,
+  airDrag: 0.0045,
+  carveDrag: 0.035,
   sideGrip: 14,
 
   // Steering
-  leanRate: 6,
-  maxYawRate: 2.4,
-  cornerGrip: 8.5,
-  pivotRate: 1.5,
+  leanRate: 16,
+  maxYawRate: 2.2,
+  cornerGrip: 6.2,       // sideways pull in a full carve, m/s2: about 32 degrees of lean
+  tightRadius: 1.35,
+  kickTurnAngle: 0.85,
+  kickTurnTime: 0.5,
+  kickTurnSpeed: 1.1,
 
   // Pop
-  popMin: 2.7,
-  popMax: 4.1,
-  popChargeTime: 0.45,
+  popMin: 2.65,
+  popMax: 3.45,
+  popChargeTime: 0.4,
+  snapTime: 0.07,        // legs extend, tail goes down, then the board leaves the ground
 
   // Air
   spinRate: 6.2,
@@ -47,15 +55,18 @@ export const tuning = {
   balanceNoise: 1.5,
 
   // Bail
-  bailTime: 2.1,
+  bailTime: 2.6,
+  riseTime: 1.1,         // the last part of it: getting up
+  runOutSpeed: 3.4,      // slower than this he runs it out instead of falling
+  runOutTime: 1.25,
 };
 export type Tuning = typeof tuning;
 
 /** Rolling resistance by surface (fraction of gravity). */
 export const surfaceDrag = {
-  asphalt: 0.012,
-  concrete: 0.009,
-  brick: 0.024,
+  asphalt: 0.011,
+  concrete: 0.008,
+  brick: 0.018,
   wood: 0.01,
   grass: 0.2,
   stairs: 0.05,

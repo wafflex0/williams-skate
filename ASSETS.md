@@ -23,6 +23,7 @@ Everything the game loads is in `public/assets/`. Files from Poly Haven were res
 | `understory.webp` | three plants cut from `assets/world/understory.webp` of [Fuji Drift](https://github.com/diffusionstudio/fuji-drift) (that project states the sheet was made with an image generator) | Diffusion Studio Inc. | MIT, see THIRD_PARTY_NOTICES.md |
 | `skater.bin`, `skater_body*`, `skater_head*` | Male_Adult_20 from the [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox), simplified skeleton, hoodie recoloured | Microsoft Corporation | MIT, see THIRD_PARTY_NOTICES.md |
 | `clapboard*`, `metal*`, `cracks.webp`, `flowers.webp` | drawn by `scripts/build-art.py` and `scripts/drawn-art.py` | this project | same as the project |
+| `src/motion/pushClip.ts` | trials 134_02 and 134_08 (Skateboard Motions) of the [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu), from the [BVH conversion](https://github.com/una-dinosauria/cmu-mocap) by Bruce Hahne; averaged, mirrored and scaled by `scripts/build-push-clip.py`. Other trials of the same subject were used as reference for rolling, crouching and turning. | Carnegie Mellon University. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. | Free for use in research and commercial projects |
 
 Trees, grass, furniture, walls, the skateboard and the hills are built by the game's own code. The way grass blades and flowers are built and lit follows Fuji Drift; the files say so at the top.
 

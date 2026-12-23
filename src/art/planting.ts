@@ -71,7 +71,7 @@ const VERT = /* glsl */`
   vec3 transformed = still + SWAY(uTime);
   #define MOTION_POS still + SWAY(uTimeWas)
   vCut = vec3((uv.x + aQ.x) / 3.0, uv.y, position.y);
-  vTone = mix(vec3(0.86, 0.95, 0.78), vec3(1.22, 1.12, 0.86), aQ.z);`;
+  vTone = mix(vec3(0.82, 0.95, 0.80), vec3(1.14, 1.06, 0.86), aQ.z);`;
 const HEAD = 'attribute vec4 aP, aQ; uniform float uTime, uTimeWas; varying vec3 vCut, vTone;';
 const CUT = /* glsl */`
   vec4 tx = texture2D(tSheet, vCut.xy);
@@ -113,11 +113,11 @@ export class Planting {
         .replace('#include <begin_vertex>', VERT);
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>\nuniform sampler2D tSheet; uniform vec3 uSunDir; varying vec3 vCut, vTone;')
-        .replace('#include <map_fragment>', `${CUT}\ndiffuseColor.rgb = tx.rgb * 1.75 * vTone * mix(0.42, 1.0, smoothstep(0.0, 0.75, vCut.z));`)
+        .replace('#include <map_fragment>', `${CUT}\ndiffuseColor.rgb = tx.rgb * 1.12 * vTone * mix(0.42, 1.0, smoothstep(0.0, 0.75, vCut.z));`)
         .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
           float against = max(0.0, dot(-geometryViewDir, normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz)));
-          reflectedLight.directDiffuse *= 1.0 + vec3(1.5, 1.35, 0.7) * vCut.z * (0.25 + against * against);`);
+          reflectedLight.directDiffuse *= 1.0 + vec3(1.3, 1.15, 0.6) * vCut.z * (0.16 + against * against);`);
     };
     mat.customProgramCacheKey = () => 'planting';
     this.mesh = new THREE.Mesh(g, mat);
@@ -159,12 +159,12 @@ export class Planting {
       const put = (cell: number, size: number) => this.plants.push({ x: px, y: y - 0.04, z: pz, size: size * (0.75 + r() * 0.5), cell, yaw: r(), tint: r(), lean: r() - 0.5 });
       const bush = (h: number) => this.shrubs.push({ x: px, y: y - 0.05, z: pz, kind: 'shrub', height: h * (0.8 + r() * 0.45) });
       if (zone.kind === 'verge') {
-        if (r() < 0.10) bush(0.8); else if (r() < 0.25) put(c > 0.6 ? CUSHION : FERN, 0.55);
+        if (r() < 0.10) bush(0.8); else if (r() < 0.25) put(c > 0.6 && r() < 0.6 ? CUSHION : FERN, 0.4 + r() * 0.25);
       } else if (zone.kind === 'foundation') {
         if (r() < 0.34) bush(c > 0.55 ? 1.25 : 0.95);
-        else if (d > 0.62) put(HYDRANGEA, 0.95); else if (r() < shade + 0.25) put(FERN, 0.75); else put(CUSHION, 0.6);
+        else if (d > 0.62) put(HYDRANGEA, 0.95); else if (r() < shade + 0.25) put(FERN, 0.75); else if (r() < 0.45) put(CUSHION, 0.35 + r() * 0.3); else if (r() < 0.5) put(HYDRANGEA, 0.6);
       } else if (zone.kind === 'bed') {
-        if (r() < 0.07) bush(0.7); else put(c > 0.62 ? HYDRANGEA : d > 0.55 ? CUSHION : r() < 0.3 + shade * 0.5 ? FERN : CUSHION, c > 0.62 ? 0.8 : 0.5);
+        if (r() < 0.07) bush(0.7); else put(c > 0.62 ? HYDRANGEA : r() < 0.3 + shade * 0.5 ? FERN : d > 0.55 || r() < 0.4 ? CUSHION : HYDRANGEA, (c > 0.62 ? 0.8 : 0.42) * (0.7 + r() * 0.6));
       } else if (r() < 0.35 + 0.5 * c) put(FERN, 0.6);
     }
   }
