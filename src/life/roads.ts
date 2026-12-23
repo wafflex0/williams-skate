@@ -51,16 +51,37 @@ function caps(line: Line, limit: number): Float32Array {
   return cap;
 }
 
-/** The line moved `off` metres to its right, as evenly spaced points between two distances. */
-function shifted(l: Line, off: number, from: number, to: number, back: boolean): Line {
-  const n = Math.max(2, Math.ceil((to - from) / 2)), out: P[] = [], s = spot(), a = spot(), b = spot();
+/**
+ * One lane of a road between two distances, as evenly spaced points. `side` is 1 for a lane on the right of
+ * the line, -1 for the other way, 0 for the middle. The lane is fitted to the pavement that is really there,
+ * because some drives are narrower than their mapped width or lie a little beside their line.
+ */
+function laneOf(l: Line, width: number, side: number, from: number, to: number, back: boolean, paved: (x: number, z: number) => boolean): Line {
+  const n = Math.max(2, Math.ceil((to - from) / 2)), s = spot(), a = spot(), b = spot(), reach = width / 2 + 1;
+  const mid = new Float32Array(n + 1), half = new Float32Array(n + 1), x = new Float32Array(n + 1), z = new Float32Array(n + 1), nx = new Float32Array(n + 1), nz = new Float32Array(n + 1);
   for (let i = 0; i <= n; i++) {
     const at = from + ((to - from) * i) / n;
     l.sample(at, s);
     l.sample(Math.max(0, at - 2.5), a);
     l.sample(Math.min(l.length, at + 2.5), b);
-    const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 1, k = back ? -off : off;
-    out.push([s.x - (dz / d) * k, s.z + (dx / d) * k]);
+    const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 1;
+    x[i] = s.x; z[i] = s.z; nx[i] = -dz / d; nz[i] = dx / d;
+    const on = (o: number) => paved(s.x + nx[i] * o, s.z + nz[i] * o);
+    let c = 0;
+    while (c < 5 && !on(c) && !on(-c)) c += 0.25;
+    if (c >= 5) { half[i] = width / 2; continue; } // no pavement drawn here at all: trust the line
+    if (!on(c)) c = -c;
+    let left = c, right = c;
+    while (left - 0.25 > -reach && on(left - 0.25)) left -= 0.25;
+    while (right + 0.25 < reach && on(right + 0.25)) right += 0.25;
+    mid[i] = (left + right) / 2; half[i] = (right - left) / 2;
+  }
+  const out: P[] = [];
+  for (let i = 0; i <= n; i++) {
+    let m = 0, h = Infinity, w = 0;
+    for (let j = Math.max(0, i - 3); j <= Math.min(n, i + 3); j++) { const k = 4 - Math.abs(i - j); m += mid[j] * k; w += k; h = Math.min(h, half[j]); }
+    const off = m / w + side * Math.min(width / 4, Math.max(1.05, h / 2));
+    out.push([x[i] + nx[i] * off, z[i] + nz[i] * off]);
   }
   return Line.of(back ? out.reverse() : out);
 }
@@ -74,6 +95,8 @@ export function roadGraph(campus: CampusData, ground: CampusGround, walks: WalkG
     more = false;
     for (const e of net.edges) if (alive[e.id]) for (const n of [e.a, e.b]) if (degree(n) === 1 && !atEdge(net.nodes[n].x, net.nodes[n].z)) { alive[e.id] = false; more = true; break; }
   }
+  // Asphalt only: the pavement beside it is for walking.
+  const asphalt = campus.kinds.indexOf('asphalt'), paved = (x: number, z: number) => ground.has(x, z) && ground.kindAt(x, z) === asphalt;
   const lanes: Lane[] = [], into: number[][] = net.nodes.map(() => []), out: number[][] = net.nodes.map(() => []);
   const radius = net.nodes.map((n, i) => (degree(i) > 2 ? Math.max(...n.edges.filter((e) => alive[e]).map((e) => net.edges[e].way.w / 2)) * 1.1 + 2.5 : 1));
   const add = (line: Line, l: Omit<Lane, 'id' | 'line' | 'cap' | 'next' | 'conflicts' | 'crossings' | 'back'>) => {
@@ -84,11 +107,10 @@ export function roadGraph(campus: CampusData, ground: CampusGround, walks: WalkG
     if (!alive[e.id]) continue;
     const one = ruleOf(e.way).oneway ?? 0, L = e.line.length;
     const ra = Math.min(radius[e.a], L * 0.36), rb = Math.min(radius[e.b], L * 0.36);
-    const off = one ? (e.way.w > 6.5 ? e.way.w * 0.18 : 0) : e.way.w / 4;
     for (const back of [false, true]) {
       if (one && back === one > 0) continue;
       const node = back ? e.a : e.b;
-      const i = add(shifted(e.line, off, ra, L - rb, back), { limit: speedLimit(e.way), turn: false, node, rank: rankOf[e.way.c], stop: false, from: -1, around: false });
+      const i = add(laneOf(e.line, e.way.w, one ? 0 : back ? -1 : 1, ra, L - rb, back, paved), { limit: speedLimit(e.way), turn: false, node, rank: rankOf[e.way.c], stop: false, from: -1, around: false });
       into[node].push(i);
       out[back ? e.b : e.a].push(i);
     }

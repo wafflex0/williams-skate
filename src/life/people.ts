@@ -22,10 +22,10 @@ const looks: Record<string, { top: number; bottom: number; hair: number; skin: [
 };
 /** How many of each body fit in each level of detail, and where each level ends, in metres from the eye. */
 const ROOM = [7, 18, 40], FAR = [17, 55, PEOPLE_DRAWN];
-const FLOATS = 24, HEAD = 5;
+const FLOATS = 28, HEAD = 5;
 
 const VERTEX_PARS = /* glsl */`
-attribute vec4 skinIndex, skinWeight, iPlace, iBefore, iAnim, iShape, iColour, iMore;
+attribute vec4 skinIndex, skinWeight, iPlace, iBefore, iAnim, iShape, iColour, iMore, iWas;
 uniform highp sampler2D tBones;
 uniform vec3 uHead;
 varying vec3 vTop, vBottom, vSkin, vHair;
@@ -54,7 +54,11 @@ if (ofHead > 0.0) { vec3 neck = (boneAt(${HEAD}.0, iAnim.x) * vec4(uHead, 1.0)).
 if (isBag && iMore.x < 0.0) local = vec3(0.0, 1.0, 0.0);
 local *= vec3(iShape.y, iShape.x, iShape.y);
 vec3 transformed = iPlace.xyz + facing * local;
-#define MOTION_POS (iBefore.xyz + turn(iBefore.w) * (body * local))
+// Where this point was in the last picture: limbs swing much faster than the body moves.
+vec3 was = ((poseAt(iWas.x) * (1.0 - iWas.z) + poseAt(iWas.y) * iWas.z) * vec4(position, 1.0)).xyz;
+if (ofHead > 0.0) { vec3 neck = (boneAt(${HEAD}.0, iWas.x) * vec4(uHead, 1.0)).xyz; was = neck + turn(iWas.w * ofHead) * (was - neck); }
+was = iBefore.xyz + turn(iBefore.w) * (body * (was * vec3(iShape.y, iShape.x, iShape.y)));
+#define MOTION_POS was
 `;
 const FRAGMENT_PARS = /* glsl */`
 varying vec3 vTop, vBottom, vSkin, vHair;
@@ -88,6 +92,7 @@ export class PeopleView {
   private readonly clips: Record<Clip, ClipInfo>;
   private readonly frames: number;
   private readonly owned: { dispose(): void }[] = [];
+  private frame = 0;
   /** Drawn in the last frame. */
   drawn = 0;
 
@@ -181,7 +186,7 @@ export class PeopleView {
     g.setIndex(new BufferAttribute(new Uint16Array(bin, at + l.ix, l.i), 1));
     const data = new Float32Array(room * FLOATS), buffer = new InstancedInterleavedBuffer(data, FLOATS, 1);
     buffer.setUsage(DynamicDrawUsage);
-    ['iPlace', 'iBefore', 'iAnim', 'iShape', 'iColour', 'iMore'].forEach((n, i) => g.setAttribute(n, new InterleavedBufferAttribute(buffer, 4, i * 4)));
+    ['iPlace', 'iBefore', 'iAnim', 'iShape', 'iColour', 'iMore', 'iWas'].forEach((n, i) => g.setAttribute(n, new InterleavedBufferAttribute(buffer, 4, i * 4)));
     g.instanceCount = 0;
     const mesh = new Mesh(g, material);
     mesh.name = name;
@@ -200,6 +205,7 @@ export class PeopleView {
   }
 
   update(people: readonly Person[], view: View) {
+    this.frame++;
     for (const set of this.sets) for (const l of set) l.mesh.geometry.instanceCount = 0;
     this.drawn = 0;
     for (const p of people) {
@@ -219,10 +225,14 @@ export class PeopleView {
       if (p.fade < 1) { a[i++] = Math.floor(this.row(p.old, p.oldTime, p.body)); a[i++] = whole; a[i++] = p.fade * p.fade * (3 - 2 * p.fade); }
       else { a[i++] = whole; a[i++] = whole + 1; a[i++] = row - whole; }
       a[i++] = p.head;
+      const now = i - 4;
       a[i++] = p.scale; a[i++] = p.scale * p.girth; a[i++] = p.tiltX; a[i++] = p.tiltZ;
       a[i++] = p.top; a[i++] = p.bottom; a[i++] = p.skin; a[i++] = p.hair;
       a[i++] = p.doing === 'sit' ? -1 : p.bag; // the bag is off on a bench
-      a[i++] = d > PEOPLE_DRAWN - 25 ? (PEOPLE_DRAWN - d) / 25 : 1;
+      a[i++] = d > PEOPLE_DRAWN - 25 ? (PEOPLE_DRAWN - d) / 25 : 1; i += 2;
+      const known = p.seen === this.frame - 1;
+      for (let k = 0; k < 4; k++) { a[i++] = known ? p.was[k] : a[now + k]; p.was[k] = a[now + k]; }
+      p.seen = this.frame;
       this.drawn++;
     }
     for (const set of this.sets) for (const l of set) if (l.mesh.geometry.instanceCount) l.buffer.needsUpdate = true;
