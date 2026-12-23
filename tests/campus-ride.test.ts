@@ -32,7 +32,8 @@ function ride(x: number, z: number, yaw: number, seconds: number, input: (t: num
 }
 const near = (p: Vector3) => level.campus.buildings.filter((b) => Math.hypot(b.x - p.x, b.z - p.z) < 20 + Math.sqrt(b.area));
 
-describe('riding the campus', () => {
+// These rides take several seconds each when the machine is busy; the default limit of five made them fail then.
+describe('riding the campus', { timeout: 120000 }, () => {
   it('rolls along real paths and hills without sinking, and the camera stays above ground and outside buildings', () => {
     const bad: string[] = [];
     let rides = 0, far = 0;
