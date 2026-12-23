@@ -1,0 +1,188 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { Vector3 } from 'three';
+import { extrude, Physics } from '../src/physics';
+import { solids } from '../src/park';
+import { Scoring } from '../src/scoring';
+import { idleInput, Skater, type SkateEvent, type SkateInput } from '../src/skater';
+
+let physics: Physics;
+beforeAll(async () => { physics = await Physics.create(); });
+const DT = 1 / 120;
+
+function run(s: Skater, seconds: number, input: Partial<SkateInput> | ((t: number) => Partial<SkateInput>) = {}): SkateEvent[] {
+  const out: SkateEvent[] = [];
+  for (let t = 0; t < seconds - 1e-9; t += DT) {
+    s.step(DT, { ...idleInput(), ...(typeof input === 'function' ? input(t) : input) });
+    out.push(...s.events.splice(0));
+  }
+  return out;
+}
+function at(x: number, y: number, z: number, speed: number, yaw = 0) {
+  const s = new Skater(physics);
+  s.place(new Vector3(x, y, z), yaw);
+  s.vel.copy(s.forward()).multiplyScalar(speed);
+  return s;
+}
+const names = (e: SkateEvent[]) => e.flatMap((x) => (x.type === 'trick' ? [x.name] : []));
+const bails = (e: SkateEvent[]) => e.flatMap((x) => (x.type === 'bail' ? [x.reason] : []));
+
+describe('geometry', () => {
+  it('is closed with outward faces (positive volume)', () => {
+    for (const s of solids) {
+      const { positions: p, indices: ix } = extrude(s);
+      let vol = 0;
+      for (let i = 0; i < ix.length; i += 3) {
+        const [a, b, c] = [0, 1, 2].map((k) => new Vector3().fromArray(p, ix[i + k] * 3));
+        vol += a.dot(b.cross(c)) / 6;
+      }
+      let area = 0;
+      s.profile.forEach(([z, y], i) => { const [z1, y1] = s.profile[(i + 1) % s.profile.length]; area += (z * y1 - z1 * y) / 2; });
+      expect(vol).toBeCloseTo(Math.abs(area) * (s.x1 - s.x0), 3);
+    }
+  });
+});
+
+describe('rolling', () => {
+  it('pushes up to a sensible speed and stays on the ground', () => {
+    const s = at(-20, 0, 30, 0);
+    run(s, 6, { push: true });
+    expect(s.mode).toBe('ground');
+    expect(s.speed).toBeGreaterThan(5);
+    expect(s.speed).toBeLessThan(7.6);
+    expect(s.pos.y).toBeCloseTo(0, 2);
+  });
+  it('coasts, brakes to a stop, and stays stopped', () => {
+    const s = at(-20, 0, 30, 6);
+    run(s, 2);
+    expect(s.speed).toBeGreaterThan(4.8);
+    run(s, 2, { brake: true });
+    expect(s.speed).toBeLessThan(0.01);
+  });
+  it('steers left without losing much speed', () => {
+    const s = at(-20, 0, 10, 5);
+    run(s, 0.8, { steer: 1 });
+    expect(s.yaw).toBeGreaterThan(0.7);
+    expect(s.pos.x).toBeLessThan(-20.5);
+    expect(s.speed).toBeGreaterThan(4.5);
+  });
+  it('grass is much slower than asphalt', () => {
+    const s = at(28, 0, 30, 6);
+    run(s, 2);
+    expect(s.speed).toBeLessThan(3);
+  });
+  it('rolls up a bank to the upper deck', () => {
+    const s = at(-10, 0, 0, 6.5, Math.PI);
+    run(s, 2.2);
+    expect(s.mode).not.toBe('bail');
+    expect(s.pos.y).toBeCloseTo(0.9, 1);
+  });
+  it('goes up a quarter pipe and rolls back fakie', () => {
+    const s = at(4, 0, -20, 4.5);
+    let top = 0;
+    run(s, 4, () => { top = Math.max(top, s.pos.y); return {}; });
+    expect(top).toBeGreaterThan(0.5);
+    expect(s.mode).toBe('ground');
+    expect(s.dir).toBe(-1);
+    expect(s.pos.z).toBeGreaterThan(-24);
+  });
+  it('bails on walls at speed, stops softly when slow', () => {
+    expect(bails(run(at(-20, 0, 35, 6, Math.PI), 2))).toContain('Hit a wall');
+    expect(bails(run(at(-20, 0, 38, 2, Math.PI), 2))).toEqual([]);
+  });
+});
+
+/** Hold pop for `hold` seconds, release, then apply `air` input. */
+const popThen = (hold: number, air: (t: number) => Partial<SkateInput>) => (t: number) => (t < hold ? { pop: true } : air(t - hold));
+
+describe('tricks', () => {
+  it('ollies to a realistic height', () => {
+    const s = at(-20, 0, 30, 5);
+    let top = 0;
+    const e = run(s, 1.8, popThen(0.5, () => { top = Math.max(top, s.pos.y); return {}; }));
+    expect(top).toBeGreaterThan(0.6);
+    expect(top).toBeLessThan(1);
+    expect(names(e)).toEqual(['Ollie']);
+    expect(bails(e)).toEqual([]);
+  });
+  for (const flip of ['Kickflip', 'Heelflip', 'Pop Shove-it'] as const) {
+    it(`lands a ${flip}`, () => {
+      const e = run(at(-20, 0, 30, 5), 1.8, popThen(0.5, (t) => ({ flip: t < DT ? flip : null })));
+      expect(names(e)).toEqual([flip]);
+    });
+  }
+  it('bails a flip started too late', () => {
+    const e = run(at(-20, 0, 30, 5), 1.8, popThen(0.5, (t) => ({ flip: Math.abs(t - 0.6) < DT ? 'Kickflip' : null })));
+    expect(bails(e)).toEqual(['Kickflip not finished']);
+  });
+  it('spins a 180 and rolls away fakie', () => {
+    const s = at(-20, 0, 30, 5);
+    const e = run(s, 1.8, popThen(0.5, (t) => ({ steer: t < 0.45 ? 1 : 0 })));
+    expect(names(e)).toEqual(['180 Ollie']);
+    expect(s.dir).toBe(-1);
+  });
+  it('bails a landing at 90 degrees', () => {
+    const e = run(at(-20, 0, 30, 5), 1.8, popThen(0.5, (t) => ({ steer: t < 0.15 ? 1 : 0 })));
+    expect(bails(e)).toEqual(['Landed sideways']);
+  });
+  it('scores a grab when released, bails when held', () => {
+    const ok = run(at(-20, 0, 30, 5), 1.8, popThen(0.5, (t) => ({ grab: t > 0.1 && t < 0.6 ? 'Indy' : null })));
+    expect(names(ok)).toEqual(['Indy']);
+    expect(bails(run(at(-20, 0, 30, 5), 1.8, popThen(0.5, () => ({ grab: 'Indy' }))))).toHaveLength(1);
+  });
+  it('clears the five stair and names the gap; rolling down it bails', () => {
+    const e = run(at(-2, 0.9, 13.2, 6), 2, popThen(0.45, () => ({})));
+    expect(names(e)).toEqual(['Ollie', 'Five Stair']);
+    expect(bails(run(at(-2, 0.9, 13, 3), 3))).toHaveLength(1);
+  });
+  it('clears the kicker gap', () => {
+    const e = run(at(0, 0, -2, 6.8), 2);
+    expect(bails(e)).toEqual([]);
+    expect(names(e)).toContain('Kicker Gap');
+  });
+});
+
+describe('grinds and manuals', () => {
+  const steerBalance = (s: Skater) => ({ steer: Math.max(-1, Math.min(1, s.balance * 3)) });
+  it('50-50s the flat rail end to end', () => {
+    const s = at(-6, 0, 1.6, 5);
+    const e = run(s, 2.6, (t) => (t < 0.45 ? { pop: true } : s.mode === 'grind' ? steerBalance(s) : { grind: true }));
+    expect(bails(e)).toEqual([]);
+    expect(names(e)).toEqual(['Ollie', '50-50']);
+    expect(s.pos.z).toBeLessThan(-9);
+  });
+  it('grinds the handrail down the stairs', () => {
+    const s = at(2, 0.9, 14.2, 6);
+    const e = run(s, 2.6, (t) => (t < 0.45 ? { pop: true } : s.mode === 'grind' ? steerBalance(s) : { grind: true }));
+    expect(bails(e)).toEqual([]);
+    expect(names(e)).toContain('50-50');
+  });
+  it('boardslides when turned across the rail', () => {
+    const s = at(-6, 0, 1.6, 5);
+    const e = run(s, 1, (t) => (t < 0.45 ? { pop: true } : { grind: true, steer: 1 }));
+    expect(names(e)).toEqual(['Ollie', 'Boardslide']);
+  });
+  it('manuals earn points and end if you never balance', () => {
+    const s = at(-20, 0, 30, 5);
+    let first = 0;
+    const e = run(s, 4, (t) => { if (!first && t > 0.1 && !s.manual) first = t; return { manual: true }; });
+    expect(e.some((x) => x.type === 'hold')).toBe(true);
+    expect(first).toBeGreaterThan(0.6);
+    expect(first).toBeLessThan(3.5);
+  });
+});
+
+describe('scoring', () => {
+  it('multiplies, devalues repeats, banks after a pause, loses on bail', () => {
+    const s = new Scoring();
+    s.handle({ type: 'trick', name: 'Kickflip', points: 200 });
+    s.handle({ type: 'trick', name: 'Ollie', points: 50 });
+    expect(s.comboScore).toBe(500);
+    for (let i = 0; i < 150; i++) s.step(DT, true);
+    expect(s.total).toBe(500);
+    s.handle({ type: 'trick', name: 'Kickflip', points: 200 });
+    expect(s.comboScore).toBe(150);
+    s.handle({ type: 'bail', reason: 'x' });
+    for (let i = 0; i < 150; i++) s.step(DT, true);
+    expect(s.total).toBe(500);
+  });
+});

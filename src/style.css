@@ -1,0 +1,23 @@
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; background: #a9c4d8; color: #fff; font: 16px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+#score, #speed, #combo, #message { position: fixed; text-shadow: 0 1px 3px #0009; pointer-events: none; }
+#score { top: 18px; left: 22px; }
+#score b { display: block; font-size: 40px; line-height: 1; font-variant-numeric: tabular-nums; }
+#speed { bottom: 18px; right: 22px; font-size: 20px; font-variant-numeric: tabular-nums; }
+#combo { left: 0; right: 0; bottom: 40px; text-align: center; padding: 0 20px; }
+#comboPoints { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
+#comboNames { font-size: 18px; }
+#message { top: 22%; left: 0; right: 0; text-align: center; font-size: 28px; font-weight: 700; }
+#balance { position: fixed; left: 50%; top: 74%; width: 180px; height: 8px; margin-left: -90px; border-radius: 4px; background: linear-gradient(90deg, #d8432f, #fffc 30%, #fffc 70%, #d8432f); display: none; }
+#balance i { position: absolute; top: -6px; left: 50%; width: 6px; height: 20px; margin-left: -3px; border-radius: 3px; background: #1c1c22; }
+#balance.vertical { width: 8px; height: 150px; left: 58%; top: 40%; margin: 0; background: linear-gradient(#d8432f, #fffc 30%, #fffc 70%, #d8432f); }
+#balance.vertical i { left: -6px; width: 20px; height: 6px; margin: -3px 0 0; }
+#help { position: fixed; top: 18px; right: 22px; width: min(380px, calc(100vw - 32px)); max-height: calc(100vh - 36px); overflow: auto; padding: 20px 22px; border-radius: 10px; background: #231633ee; }
+#help h1 { font-size: 26px; line-height: 1.1; margin-bottom: 6px; }
+#help dl { display: grid; grid-template-columns: 84px 1fr; gap: 5px 10px; margin: 14px 0; }
+#help dt { font-weight: 700; color: #ffcf33; }
+#pad { font-size: 14px; }
+#help button { margin-top: 14px; width: 100%; min-height: 46px; border: 0; border-radius: 6px; background: #ffcf33; color: #231633; font: inherit; font-weight: 700; cursor: pointer; }
+#help button:focus-visible { outline: 3px solid #fff; }
+.hidden { display: none; }
