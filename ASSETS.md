@@ -26,6 +26,10 @@ Everything the game loads is in `public/assets/`. Files from Poly Haven were res
 
 Trees, grass, furniture, walls, the skateboard and the hills are built by the game's own code. The way grass blades and flowers are built and lit follows Fuji Drift; the files say so at the top.
 
+## Sound
+
+No recordings are used and no sound files are loaded. Every sound (board, place, game and music) is computed when the game starts by `src/sound/bank.ts`, written for this project from general knowledge of how struck wood, metal, stone, bells and birds behave. The bell is a generic tower bell, not a recording of the Thompson Memorial Chapel's. License: same as the project.
+
 | Library | Source | License |
 |---|---|---|
 | three.js | https://github.com/mrdoob/three.js | MIT |
