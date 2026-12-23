@@ -164,7 +164,7 @@ vec2 wind(vec2 p, float t) {
 // long and short stems lean away from the skater and lie flat under the board
 vec3 part(vec3 p, float h) {
   vec2 d = p.xz - uBody.xz; float l = length(d);
-  float k = (1.0 - smoothstep(0.30, 0.85, l)) * step(abs(p.y - uBody.y), 0.8);
+  float k = (1.0 - smoothstep(0.30, 0.85, l)) * smoothstep(0.35, 0.12, abs(p.y - uBody.y));
   return vec3(d / max(l, 0.05) * k * 0.7 * h, -k * 0.85 * h).xzy;
 }
 `;
