@@ -33,6 +33,7 @@ const server = createServer((q, r) => {
 
   // Real key presses move the skater
   await page.click('#start');
+  await page.waitForFunction(() => !window.game.home.open, null, { timeout: 180000 }); // the camera flies down first
   await page.keyboard.down('KeyW');
   await page.waitForFunction(() => window.game.skater.speed > 1, null, { timeout: 180000 });
   await page.keyboard.up('KeyW');
@@ -56,7 +57,7 @@ const server = createServer((q, r) => {
 
   // The rest checks single tricks in the hidden test park
   await open('?level=park&quality=low');
-  await page.evaluate(() => { window.game.pause(true); document.getElementById('help').classList.add('hidden'); });
+  await page.evaluate(() => { window.game.pause(true); document.getElementById('help')?.classList.add('hidden'); });
   const play = async (name, place, moves) => {
     const state = await page.evaluate(([p, m]) => {
       const g = window.game;

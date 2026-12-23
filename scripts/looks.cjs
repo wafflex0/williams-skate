@@ -49,7 +49,7 @@ const views = {
   page.on('console', (m) => { if (/error|warn/.test(m.type())) console.log(m.type(), m.text().slice(0, 1500)); });
   await page.goto(`http://localhost:${server.address().port}/?level=park&quality=${process.env.QUALITY || 'medium'}`);
   await page.waitForFunction(() => window.game, null, { timeout: 240000 });
-  await page.evaluate(() => { window.game.pause(true); document.getElementById('help').classList.add('hidden'); });
+  await page.evaluate(() => { window.game.pause(true); document.getElementById('help')?.classList.add('hidden'); });
   if (process.env.OFF) await page.evaluate((l) => l.split(',').forEach((e) => window.game.quality.toggle(e, false)), process.env.OFF);
   const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(views);
   for (const n of names) {

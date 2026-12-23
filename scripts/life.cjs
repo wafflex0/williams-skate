@@ -23,7 +23,7 @@ const server = createServer((q, r) => {
   await page.goto(`http://localhost:${server.address().port}/?quality=${process.env.QUALITY || 'high'}`);
   await page.waitForFunction(() => window.game || /could not start/.test(document.getElementById('message').textContent), null, { timeout: 600000 });
   console.log('loaded in', Date.now() - t0, 'ms');
-  await page.evaluate(() => { window.game.pause(true); document.getElementById('help').classList.add('hidden'); });
+  await page.evaluate(() => { window.game.pause(true); document.getElementById('help')?.classList.add('hidden'); });
   for (const v of shots) {
     const t1 = Date.now();
     const info = await page.evaluate(([v, settle]) => {
