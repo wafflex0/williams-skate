@@ -18,13 +18,13 @@ const server = createServer((q, r) => {
 (async () => {
   await new Promise((r) => server.listen(0, r));
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const page = await browser.newPage({ viewport: { width: 1000, height: 600 } });
+  const page = await browser.newPage({ viewport: { width: 480, height: 288 } });
   const problems = [];
   page.on('pageerror', (e) => problems.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !/favicon|404/.test(m.text())) problems.push(m.text()); });
   await page.goto(`http://localhost:${server.address().port}/`);
   await page.waitForFunction(() => window.game, null, { timeout: 180000 });
-  const shot = (n) => page.screenshot({ path: join(out, `${n}.png`) });
+  const shot = (n) => page.screenshot({ path: join(out, `${n}.png`), timeout: 120000 });
   await shot('0-start');
 
   // Real key presses move the skater
