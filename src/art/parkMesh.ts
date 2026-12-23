@@ -326,8 +326,8 @@ export function buildPark(): THREE.Group {
   for (let i = 0; i <= 9; i++) lines.push(strip(v(14.5, 0, -34 + i * 2.7), v(19.5, 0, -34 + i * 2.7), 0.10));
   lines.push(strip(v(14.5, 0, -34), v(14.5, 0, -9.7), 0.10));
   add(lines, decal(0xd9d6cc, 0.62, 0.85, 0.03));
-  const patches = [strip(v(-21, 0, 38), v(-12.5, 0, -39), 0.55), strip(v(9.5, 0, -11), v(21.5, 0, -15.5), 1.6), strip(v(-4, 0, -21), v(-4, 0, -24.5), 1.6)];
-  add(patches, decal(0x4b4a49, 0.80, 0.95, 0.02));
+  const patches = [strip(v(-21, 0, 38), v(-19, 0, 20), 0.8), strip(v(-24, 0, -12), v(-15, 0, -13), 2.2), strip(v(9.5, 0, -11), v(21.5, 0, -15.5), 1.6), strip(v(-4, 0, -21), v(-4, 0, -24.5), 1.6)];
+  add(patches, surface('asphalt', { tint: 0xb4b4b6, offset: -2 }));
   const seal: THREE.BufferGeometry[] = [];
   let seed = 5; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   for (let k = 0; k < 13; k++) {

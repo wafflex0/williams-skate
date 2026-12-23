@@ -26,3 +26,10 @@ html, body { height: 100%; overflow: hidden; background: #a9c4d8; color: #fff; f
 #loadbar i { display: block; width: 0; height: 100%; background: #e9b44c; transition: width .15s; }
 #look { display: flex; justify-content: space-between; align-items: center; margin: 0 0 10px; font-size: 15px; }
 #look select { font: inherit; color: #fff; background: #0006; border: 1px solid #fff4; border-radius: 5px; padding: 4px 8px; }
+#look option { color: #222; }
+#picture { font-size: 14px; margin-bottom: 10px; }
+#picture summary { cursor: pointer; }
+#effects { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; margin-top: 8px; }
+#effects label { display: flex; gap: 6px; align-items: center; }
+#effects .unused { opacity: .5; }
+#meter { position: fixed; left: 22px; bottom: 18px; padding: 6px 10px; border-radius: 6px; background: #0008; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre; pointer-events: none; }

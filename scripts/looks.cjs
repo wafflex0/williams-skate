@@ -48,9 +48,12 @@ const views = {
   await page.goto(`http://localhost:${server.address().port}/?quality=${process.env.QUALITY || 'medium'}`);
   await page.waitForFunction(() => window.game, null, { timeout: 90000 });
   await page.evaluate(() => { window.game.pause(true); document.getElementById('help').classList.add('hidden'); });
+  if (process.env.OFF) await page.evaluate((l) => l.split(',').forEach((e) => window.game.quality.toggle(e, false)), process.env.OFF);
   const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(views);
   for (const n of names) {
-    const v = views[n];
+    const v = { ...views[n], settle: process.env.SETTLE };
+    if (v.settle === undefined) delete v.settle;
+    const t0 = Date.now();
     const info = await page.evaluate((v) => {
       const g = window.game;
       g.place(...v.place);
@@ -59,12 +62,13 @@ const views = {
       if (v.from) {
         const p = v.abs === true ? { x: 0, y: 0, z: 0 } : g.skater.pos;
         const at = (o) => [o[0] + p.x, o[1] + p.y, o[2] + p.z];
-        g.shoot(at(v.from), at(v.to), v.fov);
+        g.shoot(at(v.from), at(v.to), v.fov, +(v.settle ?? 12));
       }
       return { ...g.view.stats, mode: g.skater.mode };
     }, v);
-    await page.screenshot({ path: join(out, `look-${n}.png`) });
-    console.log(n, JSON.stringify(info));
+    await page.evaluate(() => { const gl = window.game.renderer.getContext(), b = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, b); });
+    await page.screenshot({ path: join(out, `look-${n}${process.env.TAG || ''}.png`), timeout: 200000 });
+    console.log(n, JSON.stringify(info), `${Date.now() - t0} ms`);
   }
   await browser.close();
   server.close();

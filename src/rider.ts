@@ -168,7 +168,7 @@ export class Rider {
       return sh.clone()
         .addScaledVector(across, side * (0.14 + this.arms * 0.32))
         .addScaledVector(face, 0.16 - this.arms * 0.04 + swingArm * side)
-        .add(new V(0, -0.43 + this.arms * 0.38, 0));
+        .add(new V(0, -0.50 + this.arms * 0.44, 0));
     };
     P.haF.copy(hand(1));
     P.haB.copy(hand(-1));

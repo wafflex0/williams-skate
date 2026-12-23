@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { loadBinary, loadTexture } from './assets';
+import { GBUFFER_OUT, motionUniforms } from './gbuffer';
 import { noiseTexture } from './materials';
 import { quality } from './quality';
 
@@ -26,6 +27,8 @@ export async function loadSky() {
 export interface SkyRig {
   group: THREE.Group;
   sun: THREE.DirectionalLight;
+  /** The open sky as a cube, for the pipeline's reflections. */
+  reflection: THREE.CubeTexture;
   /** Call every frame with the point of interest (the skater) and the camera. */
   follow(p: THREE.Vector3, camera: THREE.Camera): void;
 }
@@ -57,15 +60,20 @@ export function buildSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, o: S
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromEquirectangular(equi).texture;
   scene.environmentIntensity = 0.95;
+  const cube = new THREE.WebGLCubeRenderTarget(128);
+  equi.minFilter = THREE.LinearMipmapLinearFilter;
+  equi.generateMipmaps = true;
+  cube.fromEquirectangularTexture(renderer, equi);
   equi.dispose();
 
   // ---- visible sky
   const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { tSky: { value: skyMap }, uHaze: { value: hazeColor }, uSun: { value: sunDirection } },
-    vertexShader: `varying vec3 vDir;
-      void main() { vDir = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); gl_Position = p.xyww; }`,
-    fragmentShader: `uniform sampler2D tSky; uniform vec3 uHaze, uSun; varying vec3 vDir;
+    uniforms: { ...motionUniforms, tSky: { value: skyMap }, uHaze: { value: hazeColor }, uSun: { value: sunDirection } },
+    vertexShader: `varying vec3 vDir; varying highp vec4 vClipNow, vClipOld; uniform mat4 uViewProj, uPrevViewProj;
+      void main() { vDir = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); gl_Position = p.xyww;
+        vClipNow = uViewProj * vec4(position, 0.0); vClipOld = uPrevViewProj * vec4(position, 0.0); }`,
+    fragmentShader: `${GBUFFER_OUT} uniform sampler2D tSky; uniform vec3 uHaze, uSun; varying vec3 vDir;
       void main() {
         vec3 d = normalize(vDir);
         float e = max(0.0, asin(clamp(d.y, -1.0, 1.0)) / 1.5707963);
@@ -76,11 +84,12 @@ export function buildSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, o: S
         dx.x -= floor(dx.x + 0.5); dy.x -= floor(dy.x + 0.5);
         vec3 c = textureGrad(tSky, vec2(u, v), dx, dy).rgb;
         float l = dot(c, vec3(0.3, 0.6, 0.1));
-        c = mix(vec3(l), c, 0.74) * vec3(1.05, 1.02, 0.94);
-        c *= 1.45 + 0.9 * l;                                // clouds were clipped by the photo's own tone curve
+        c = mix(vec3(l), c, 0.74) * vec3(1.02, 1.06, 0.97);
+        c *= 1.75 + 0.9 * l;                                // clouds were clipped by the photo's own tone curve
         c += vec3(1.0, 0.8, 0.55) * pow(max(0.0, dot(d, uSun)), 12.0) * 0.22;
         c = mix(uHaze * 1.35, c, smoothstep(0.0, 0.16, d.y));
-        gl_FragColor = vec4(c, 1.0);
+        gl_FragColor = vec4(c, 0.5);
+        gWrite(vec3(0.0, 0.0, 1.0), 1.0, 0.0, 1.0);
       }`,
   }));
   dome.frustumCulled = false;
@@ -123,7 +132,7 @@ export function buildSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, o: S
     sun.target.position.copy(c);
     sun.position.copy(c).addScaledVector(sunDirection, 80);
   };
-  return { group, sun, follow };
+  return { group, sun, follow, reflection: cube.texture };
 }
 
 /** Three ridges of fall forest, 700 m to 3 km away, in the manner of the Berkshires. */
@@ -132,27 +141,29 @@ function hills(base: number): THREE.Group {
   let seed = 77;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const mat = new THREE.ShaderMaterial({
-    uniforms: { tNoise: { value: noiseTexture() }, uSun: { value: sunDirection }, uSunCol: { value: sunColor }, uHaze: { value: hazeColor } },
-    vertexShader: `varying vec3 vP; varying vec3 vN; varying float vDist;
-      void main() { vP = (modelMatrix * vec4(position, 1.0)).xyz; vN = normal; vec4 m = viewMatrix * vec4(vP, 1.0); vDist = length(m.xyz); gl_Position = projectionMatrix * m; }`,
-    fragmentShader: `uniform sampler2D tNoise; uniform vec3 uSun, uSunCol, uHaze; varying vec3 vP; varying vec3 vN; varying float vDist;
+    uniforms: { ...motionUniforms, tNoise: { value: noiseTexture() }, uSun: { value: sunDirection }, uSunCol: { value: sunColor }, uHaze: { value: hazeColor } },
+    vertexShader: `varying highp vec4 vClipNow, vClipOld; uniform mat4 uViewProj, uPrevViewProj; varying vec3 vP; varying vec3 vN; varying float vDist;
+      void main() { vP = (modelMatrix * vec4(position, 1.0)).xyz; vN = normal; vec4 m = viewMatrix * vec4(vP, 1.0); vDist = length(m.xyz); gl_Position = projectionMatrix * m; vClipNow = uViewProj * vec4(vP, 1.0); vClipOld = uPrevViewProj * vec4(vP, 1.0); }`,
+    fragmentShader: `${GBUFFER_OUT} uniform sampler2D tNoise; uniform vec3 uSun, uSunCol, uHaze; varying vec3 vP; varying vec3 vN; varying float vDist;
       vec4 n(vec2 p) { return texture2D(tNoise, p); }
       void main() {
         vec2 p = vP.xz * mat2(0.8, 0.6, -0.6, 0.8);
         vec4 a = n(p / 2600.0), b = n(p / 610.0 + 0.3), c = n(p / 170.0), d = n(p / 74.0);
         // whole stands lean to one species, single crowns differ
         float t = a.r * 0.22 + b.g * 0.25 + c.b * 0.38 + d.r * 0.42;
-        vec3 col = vec3(0.075, 0.085, 0.036);
-        col = mix(col, vec3(0.150, 0.115, 0.040), smoothstep(0.42, 0.62, t));
-        col = mix(col, vec3(0.185, 0.092, 0.034), smoothstep(0.62, 0.80, t));
-        col = mix(col, vec3(0.140, 0.050, 0.030), smoothstep(0.80, 0.92, t));
-        col = mix(col, vec3(0.030, 0.048, 0.030), smoothstep(0.48, 0.60, b.a * 0.4 + c.g * 0.3 + d.b * 0.3) * 0.8);
-        vec3 N = normalize(vN + (vec3(c.r, 0.5, c.a) - 0.5) * 0.9 + (vec3(d.g, 0.5, d.b) - 0.5) * 1.5);
-        float crown = 0.35 + 0.95 * d.a;
+        d = smoothstep(0.25, 0.75, d); c = smoothstep(0.2, 0.8, c);
+        vec3 col = vec3(0.045, 0.058, 0.022);
+        col = mix(col, vec3(0.110, 0.088, 0.026), smoothstep(0.50, 0.66, t));
+        col = mix(col, vec3(0.150, 0.066, 0.020), smoothstep(0.68, 0.82, t));
+        col = mix(col, vec3(0.120, 0.034, 0.018), smoothstep(0.84, 0.96, t));
+        col = mix(col, vec3(0.018, 0.033, 0.020), smoothstep(0.48, 0.60, b.a * 0.4 + c.g * 0.3 + d.b * 0.3) * 0.8);
+        vec3 N = normalize(vN + (vec3(c.r, 0.5, c.a) - 0.5) * 0.9 + (vec3(d.g, 0.5, d.b) - 0.5) * 2.4);
+        float crown = 0.30 + 0.95 * d.a;
         vec3 light = uSunCol * 3.3 * max(0.0, dot(N, uSun)) + vec3(0.42, 0.50, 0.66) * (0.6 + 0.4 * N.y);
         col *= light * crown;
         float f = 1.0 - exp(-pow(vDist * 0.00050, 1.1));
-        gl_FragColor = vec4(mix(col, uHaze * 1.2, f), 1.0);
+        gl_FragColor = vec4(mix(col, uHaze * 1.2, f), 0.5);
+        gWrite(vec3(0.0, 0.0, 1.0), 1.0, 0.0, 1.0);
       }`,
   });
   const ridges: [number, number, number][] = [[640, 46, 4], [1300, 120, 3], [2300, 265, 2]];

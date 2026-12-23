@@ -19,7 +19,7 @@ let tuftMap: THREE.Texture, leafMap: THREE.Texture;
 export async function loadScatter() {
   [tuftMap, leafMap] = await Promise.all([loadTexture('grasstuft.webp', true, false), loadTexture('fallen.webp', true, false)]);
 }
-const time = { value: 0 };
+const time = { value: 0 }, timeWas = { value: 0 };
 const hash = (x: number, z: number, k: number) => {
   const h = Math.sin(x * 127.1 + z * 311.7 + k * 74.7) * 43758.5453;
   return h - Math.floor(h);
@@ -75,20 +75,25 @@ class Pool {
   }
 }
 
-const HEAD = 'attribute vec4 aA, aB; varying vec2 vSuv; varying vec3 vTint; uniform float uTime, uRadius; uniform vec2 uEye;';
+const HEAD = 'attribute vec4 aA, aB; varying vec2 vSuv; varying vec3 vTint; uniform float uTime, uTimeWas, uRadius; uniform vec2 uEye;';
 
 function material(kind: 'grass' | 'leaves', radius: { value: number }, eye: { value: THREE.Vector2 }) {
   const m = new THREE.MeshStandardMaterial({ roughness: kind === 'grass' ? 0.9 : 0.75, side: THREE.DoubleSide });
+  m.defines = { ...m.defines, MATTE: '' };
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { tMap: { value: kind === 'grass' ? tuftMap : leafMap }, uTime: time, uRadius: radius, uEye: eye });
+    Object.assign(sh.uniforms, { tMap: { value: kind === 'grass' ? tuftMap : leafMap }, uTime: time, uTimeWas: timeWas, uRadius: radius, uEye: eye });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${HEAD}`)
       .replace('#include <beginnormal_vertex>', kind === 'grass' ? 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);' : '#include <beginnormal_vertex>')
       .replace('#include <begin_vertex>', kind === 'grass' ? /* glsl */`
         float a = aB.x * 6.2831853, c = cos(a), s = sin(a);
         float fade = aA.w * smoothstep(uRadius, uRadius * 0.7, distance(aA.xz, uEye));
         vec3 transformed = vec3(c * position.x + s * position.z, position.y * (0.65 + 0.7 * aB.z), c * position.z - s * position.x) * fade;
-        transformed.xz += (vec2(sin(uTime * 1.9 + aA.x * 0.7 + aA.z * 0.4), cos(uTime * 1.6 + aA.z * 0.8)) * 0.018 + (aB.zw - 0.5) * 0.05) * uv.y * fade;
+        transformed.xz += (aB.zw - 0.5) * 0.05 * uv.y * fade;
         transformed += aA.xyz;
+        #define BREEZE(t) vec3(vec2(sin(t * 1.9 + aA.x * 0.7 + aA.z * 0.4), cos(t * 1.6 + aA.z * 0.8)) * 0.018 * uv.y * fade, 0.0).xzy
+        vec3 still = transformed;
+        transformed += BREEZE(uTime);
+        #define MOTION_POS still + BREEZE(uTimeWas)
         vSuv = vec2((uv.x + floor(aB.y * 4.0)) * 0.25, uv.y);
         vTint = mix(vec3(1.05, 1.0, 0.8), vec3(1.75, 1.3, 0.85), aB.w * aB.w) * (0.55 + 0.55 * uv.y);` : /* glsl */`
         float a = aB.x * 6.2831853, c = cos(a), s = sin(a);
@@ -140,7 +145,9 @@ export class Scatter {
     for (const p of this.pools) this.group.add(p.mesh);
   }
   update(camera: THREE.Camera, now = performance.now() / 1000) {
-    time.value = now % 1000;
+    const t = now % 1000;
+    timeWas.value = Math.abs(t - time.value) < 0.2 ? time.value : t;
+    time.value = t;
     // Centre the pool a little ahead of the camera: nothing behind it is seen.
     const f = camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize();
     const R = this.pools[0].radius * 0.7;

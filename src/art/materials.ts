@@ -222,7 +222,7 @@ const FRAG_MAP = /* glsl */`
   #ifdef ART_GRASS
     // Mown lawn: dry straw patches, darker damp ones, a second larger sample against tiling far off.
     vec3 aFar = texture2D(tCol, aM * uArt.x * 0.17).rgb;
-    aCol = mix(aCol, aCol * aFar / max(vec3(0.02), vec3(0.127, 0.130, 0.043)), 0.45);
+    aCol = mix(aCol, aCol * aFar / max(vec3(0.02), vec3(0.093, 0.119, 0.028)), 0.45);
     aCol = mix(aCol, aCol * vec3(1.42, 1.16, 0.82), smoothstep(0.5, 0.85, nA.g * 0.6 + nB.a * 0.4) * 0.6);
   #endif
   aCol *= 1.0 + aDrift * uArt.z * vec3(1.0, 1.0, 0.94);

@@ -2,13 +2,14 @@ import * as THREE from 'three';
 import { surface } from './art/materials';
 import { buildPark } from './art/parkMesh';
 import { Scatter, type Ground } from './art/scatter';
-import { buildSky } from './art/sky';
+import { buildSky, type SkyRig } from './art/sky';
 import { crownRadius, Forest, type TreeKind, type TreeSpec } from './art/trees';
 
 export interface World {
   scene: THREE.Scene;
+  sky: SkyRig;
   /** Call once per frame before drawing. */
-  frame(focus: THREE.Vector3, camera: THREE.PerspectiveCamera): void;
+  frame(focus: THREE.Vector3, camera: THREE.PerspectiveCamera, time?: number): void;
 }
 
 const FIELD_Y = -0.15; // lawn around the walled park
@@ -51,10 +52,11 @@ export function buildScene(renderer: THREE.WebGLRenderer): World {
 
   return {
     scene,
-    frame(focus, camera) {
+    sky,
+    frame(focus, camera, time) {
       sky.follow(focus, camera);
-      forest.update(camera);
-      scatter.update(camera);
+      forest.update(camera, time);
+      scatter.update(camera, time);
     },
   };
 }

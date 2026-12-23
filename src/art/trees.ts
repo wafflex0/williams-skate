@@ -207,12 +207,12 @@ function conifer(seed: number, detail: 0 | 1): THREE.BufferGeometry {
   const trunk = limb(new THREE.Vector3(0, -0.25, 0), new THREE.Vector3(0, 1, 0), H0 * 1.0, 8, 0.9, 0.03, r);
   b.tube(trunk, trunk.map((_, i) => 0.2 * (1 - i / 8) ** 0.85 + 0.012 + (i ? 0 : 0.12)), lod ? 9 : 5, 0.1);
   const airy = 0.85 + r() * 0.3;
-  const whorls = lod ? 27 : 14;
+  const whorls = lod ? 32 : 17;
   for (let i = 0; i < whorls; i++) {
     const t = i / (whorls - 1);
     const y = H0 * (0.09 + 0.90 * t);
     const L = (2.35 * (1 - t) ** 0.8 + 0.22) * airy * (0.85 + r() * 0.3);
-    const n = Math.round((lod ? 7 : 6) * (1 - t * 0.35));
+    const n = Math.round((lod ? 9 : 7) * (1 - t * 0.35));
     const a0 = r() * 6;
     for (let k = 0; k < n; k++) {
       const a = a0 + (k / n) * 6.283 + (r() - 0.5) * 0.5, l = L * (0.72 + r() * 0.45);
@@ -225,7 +225,7 @@ function conifer(seed: number, detail: 0 | 1): THREE.BufferGeometry {
       const pieces = lod ? (l > 1.2 ? 3 : 2) : 1;
       for (let q = 0; q < pieces; q++) {
         const f = pieces === 1 ? 0.0 : (q / pieces) * 0.72;
-        const w = l * (lod ? (0.62 - f * 0.25) : 1.0), h = l * (1.08 - f);
+        const w = l * (lod ? (0.95 - f * 0.4) : 1.15), h = l * (1.08 - f);
         const roll = (r() - 0.5) * 0.9 + (q % 2 ? 0.35 : -0.35);
         const side = flat.clone().multiplyScalar(Math.cos(roll)).add(new THREE.Vector3(0, Math.sin(roll), 0));
         b.card(at.clone().addScaledVector(dir, l * f), dir, side, Math.max(0.35, w), h, 0, 1, light, 0.42 + 0.58 * Math.min(1, f + 0.35 + t * 0.4), -0.12);
@@ -237,8 +237,8 @@ function conifer(seed: number, detail: 0 | 1): THREE.BufferGeometry {
 
 // ---------------------------------------------------------------- materials
 
-const DITHER = /* glsl */`float treeDither() { vec3 p = fract(vec3(gl_FragCoord.xyx) * 0.1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }`;
-const clock = { value: 0 };
+const DITHER = /* glsl */`float treeDither() { vec3 p = fract(vec3(gl_FragCoord.xyx + TREE_SEED) * 0.1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }`;
+const clock = { value: 0 }, clockWas = { value: 0 };
 let leafMap: THREE.Texture, needleMap: THREE.Texture, barkMap: THREE.Texture, barkNra: THREE.Texture;
 
 export async function loadTrees() {
@@ -250,15 +250,18 @@ export async function loadTrees() {
 const TREE_VERT_HEAD = /* glsl */`
 attribute vec3 aTree; attribute vec4 aInst;
 varying vec3 vTree; varying vec4 vInst; varying vec2 vTuv; varying vec3 vTpos;
-uniform float uTime;`;
+uniform float uTime, uTimeWas;
+vec3 sway(vec3 p, float t) {
+  float ph = t * 1.3 + instanceMatrix[3].x * 0.35 + instanceMatrix[3].z * 0.21;
+  p.xz += vec2(sin(ph), cos(ph * 0.83)) * 0.018 * aTree.z * smoothstep(0.0, 10.0, position.y);
+  if (aTree.x > 0.5) p += 0.022 * (aTree.z - 0.6) * sin(t * vec3(3.1, 3.7, 2.9) + position.yzx * 2.3);
+  return p;
+}
+#define MOTION_POS sway(position, uTimeWas)`;
 const TREE_VERT = /* glsl */`
 #include <begin_vertex>
 vTree = aTree; vInst = aInst; vTuv = uv; vTpos = position;
-{
-  float ph = uTime * 1.3 + instanceMatrix[3].x * 0.35 + instanceMatrix[3].z * 0.21;
-  transformed.xz += vec2(sin(ph), cos(ph * 0.83)) * 0.018 * aTree.z * smoothstep(0.0, 10.0, position.y);
-  if (aTree.x > 0.5) transformed += 0.022 * (aTree.z - 0.6) * sin(uTime * vec3(3.1, 3.7, 2.9) + position.yzx * 2.3);
-}`;
+transformed = sway(transformed, uTime);`;
 const TREE_CUT = /* glsl */`
 {
   float d = treeDither();
@@ -267,15 +270,16 @@ const TREE_CUT = /* glsl */`
 vec4 tLeafS = texture2D(tLeaf, vTuv);
 if (vTree.x > 0.5) {
   vec2 lod = fwidth(vTuv) * uLeafPx;
-  if (tLeafS.a * (1.0 + 0.28 * clamp(log2(max(lod.x, lod.y)), 0.0, 4.0)) < 0.45) discard;
+  if (tLeafS.a * (1.0 + 0.13 * clamp(log2(max(lod.x, lod.y)), 0.0, 4.0)) < 0.45) discard;
 }`;
 
 function treeMaterial(needles: boolean, barkTint: number) {
   const m = new THREE.MeshStandardMaterial({ roughness: 1, side: THREE.DoubleSide });
   const uniforms = {
-    tLeaf: { value: needles ? needleMap : leafMap }, tBark: { value: barkMap }, tBarkN: { value: barkNra }, tNoise: { value: noiseTexture() }, uTime: clock,
+    tLeaf: { value: needles ? needleMap : leafMap }, tBark: { value: barkMap }, tBarkN: { value: barkNra }, tNoise: { value: noiseTexture() }, uTime: clock, uTimeWas: clockWas,
     uLeafPx: { value: needles ? 512 : 1024 }, uBark: { value: new THREE.Color(barkTint) }, uSunDir: { value: sunDirection }, uSunCol: { value: sunColor },
   };
+  m.defines = { ...m.defines, MATTE: '', TREE_SEED: 'uNoise.x * 7.0' };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${TREE_VERT_HEAD}`).replace('#include <begin_vertex>', TREE_VERT);
@@ -295,7 +299,7 @@ function treeMaterial(needles: boolean, barkTint: number) {
           fall = mix(vec3(0.115, 0.125, 0.030), fall, smoothstep(0.25, 0.70, vTree.y + (turn - 0.5) * 0.4));
           diffuseColor.rgb = tLeafS.rgb * 1.75 * fall;`}
         } else {
-          diffuseColor.rgb = texture2D(tBark, vTuv).rgb * uBark * 1.25;
+          diffuseColor.rgb = texture2D(tBark, vTuv).rgb * uBark * 2.6;
           bn = texture2D(tBarkN, vTuv).rgb;
         }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = leaf ? 0.62 : bn.b;')
@@ -310,8 +314,9 @@ function treeMaterial(needles: boolean, barkTint: number) {
       .replace('#include <normal_fragment_maps>', '')
       .replace('#include <aomap_fragment>', /* glsl */`
         reflectedLight.indirectDiffuse *= vTree.y;
-        reflectedLight.indirectSpecular *= vTree.y * 0.6;
+        reflectedLight.indirectSpecular *= vTree.y * 0.22;
         reflectedLight.directDiffuse *= 0.45 + 0.55 * vTree.y;
+        reflectedLight.directSpecular *= leaf ? 0.12 : 0.6;
         if (leaf) {
           // light coming through the leaves when looking toward the sun
           vec3 s = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz);
@@ -322,6 +327,7 @@ function treeMaterial(needles: boolean, barkTint: number) {
   m.customProgramCacheKey = () => `tree:${needles}`;
   // Shadows need the same cut-outs.
   const depth = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
+  depth.defines = { TREE_SEED: '0.0' };
   depth.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${TREE_VERT_HEAD}`).replace('#include <begin_vertex>', TREE_VERT);
@@ -352,7 +358,7 @@ function bakePictures(renderer: THREE.WebGLRenderer, models: Model[]) {
   for (const [pass, t] of [[0, colour], [1, extra]] as const) {
     renderer.setRenderTarget(t);
     // transparent texels keep a leaf-like colour, so mip levels have no dark rim
-    renderer.setClearColor(pass ? 0x8080ff : 0x7a7a72, 0);
+    renderer.setClearColor(pass ? new THREE.Color().setRGB(0.5, 0.5, 1) : new THREE.Color().setRGB(0.55, 0.55, 0.52), 0);
     renderer.clear();
     models.forEach((model, row) => {
       const mat = new THREE.ShaderMaterial({
@@ -366,7 +372,7 @@ function bakePictures(renderer: THREE.WebGLRenderer, models: Model[]) {
             bool leaf = vTree.x > 0.5;
             if (leaf && l.a < 0.4) discard;
             #if PASS == 0
-              vec3 c = leaf ? l.rgb : texture2D(tBark, vU).rgb * uBark * 0.7;
+              vec3 c = leaf ? l.rgb : texture2D(tBark, vU).rgb * uBark * 1.5;
               gl_FragColor = vec4(sqrt(c), 1.0);
             #else
               vec3 n = normalize(vN);
@@ -404,6 +410,7 @@ function bakePictures(renderer: THREE.WebGLRenderer, models: Model[]) {
 
 function pictureMaterial(tex: { colour: THREE.Texture; extra: THREE.Texture }, rows: number) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.8 });
+  m.defines = { ...m.defines, MATTE: '', TREE_SEED: 'uNoise.x * 7.0' };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { tPic: { value: tex.colour }, tExt: { value: tex.extra }, uRows: { value: rows }, uSunDir: { value: sunDirection }, uSunCol: { value: sunColor } });
     sh.vertexShader = sh.vertexShader
@@ -445,7 +452,8 @@ function pictureMaterial(tex: { colour: THREE.Texture; extra: THREE.Texture }, r
       .replace('#include <normal_fragment_maps>', '')
       .replace('#include <aomap_fragment>', /* glsl */`
         reflectedLight.indirectDiffuse *= shade * 0.95;
-        reflectedLight.indirectSpecular *= shade * 0.5;
+        reflectedLight.indirectSpecular *= shade * 0.2;
+        reflectedLight.directSpecular *= 0.12;
         // no shadow map this far out: let crown depth darken the sunlight instead
         reflectedLight.directDiffuse *= 0.22 + 0.62 * shade * shade;
         vec3 s = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz);
@@ -539,7 +547,9 @@ export class Forest {
   }
 
   update(camera: THREE.PerspectiveCamera, time = performance.now() / 1000) {
-    clock.value = time % 1000;
+    const t = time % 1000;
+    clockWas.value = Math.abs(t - clock.value) < 0.2 ? clock.value : t;
+    clock.value = t;
     const dir = camera.getWorldDirection(new THREE.Vector3());
     if (camera.position.distanceToSquared(this.lastPos) < 0.16 && dir.dot(this.lastDir) > 0.9995) return;
     this.lastPos.copy(camera.position);

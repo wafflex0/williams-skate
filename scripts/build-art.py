@@ -56,7 +56,7 @@ def blur_wrap(a, r):
 
 # name: (asset, size, target mean sRGB, saturation, contrast, how much to flatten large blotches)
 MATERIALS = {
-    'asphalt':  ('asphalt_04', 1024, (112, 110, 107), 0.6, 1.5, 0.35),
+    'asphalt':  ('asphalt_04', 1024, (97, 97, 97), 0.5, 1.3, 0.5),
     'concrete': ('granular_concrete', 1024, (172, 167, 157), 0.6, 1.25, 0.3),
     'paving':   ('short_bricks_floor', 1024, (134, 98, 84), 0.85, 1.0, 0.2),
     'brick':    ('red_brick', 1024, (132, 78, 64), 0.9, 0.95, 0.4),
@@ -64,7 +64,7 @@ MATERIALS = {
     'slate':    ('grey_roof_tiles_02', 1024, (104, 108, 114), 0.9, 1.0, 0.3),
     'shingle':  ('grey_roof_01', 1024, (100, 97, 94), 0.8, 1.0, 0.4),
     'wood':     ('plywood', 1024, (176, 141, 99), 0.85, 1.1, 0.3),
-    'grass':    ('grass_ground', 1024, (99, 101, 58), 0.95, 1.1, 0.35),
+    'grass':    ('grass_ground', 1024, (86, 97, 47), 1.0, 1.1, 0.35),
     'leaves':   ('leaves_forest_ground', 1024, (120, 88, 52), 1.15, 0.95, 0.2),
     'dirt':     ('park_dirt', 512, (122, 103, 78), 0.8, 1.0, 0.3),
     'bark':     ('bark_brown_02', 1024, (104, 94, 82), 0.45, 1.0, 0.75),
@@ -234,13 +234,13 @@ def card(kind, size, seed, count):
         im = im.rotate(-math.degrees(ang + r.uniform(-1.5, 1.5)), expand=True, resample=Image.BICUBIC)
         L = arr(im)
         hh, ww = L.shape[:2]
-        x0 = int(x - ww / 2 + math.sin(ang) * px * .3 + r.normal(0, px * .75)); y0 = int(y - hh / 2 - math.cos(ang) * px * .3 + r.normal(0, px * .75))
+        x0 = int(x - ww / 2 + math.sin(ang) * px * .3 + r.normal(0, px * 1.1)); y0 = int(y - hh / 2 - math.cos(ang) * px * .3 + r.normal(0, px * 1.1))
         if min(x0, y0) < 4 or max(x0 + ww, y0 + hh) > SS - 4: continue   # never cut a leaf at the cell edge
         sx, sy = max(0, -x0), max(0, -y0)
         ex, ey = min(ww, SS - x0), min(hh, SS - y0)
         if ex <= sx or ey <= sy: continue
         L = L[sy:ey, sx:ex].copy()
-        depth = .55 + .45 * i / count                 # early leaves sit deeper in shade
+        depth = .38 + .62 * i / count                 # early leaves sit deeper in shade
         tint = np.array([1 + r.normal(0, .03), 1 + r.normal(0, .055), 1 + r.normal(0, .03)])
         L[..., :3] *= depth * r.uniform(.85, 1.12) * tint
         dst = out[y0 + sy:y0 + ey, x0 + sx:x0 + ex]
@@ -264,7 +264,7 @@ def bleed(a, fill):
 def leaves_atlas():
     S = 512
     a = np.zeros((S * 2, S * 2, 4), np.float32)
-    cells = [('maple', 3, 430), ('maple', 4, 400), ('oak', 5, 460), ('heart', 6, 430)]
+    cells = [('maple', 3, 250), ('maple', 4, 230), ('oak', 5, 300), ('heart', 6, 250)]
     for i, (k, seed, n) in enumerate(cells):
         y, x = divmod(i, 2)
         a[y * S:(y + 1) * S, x * S:(x + 1) * S] = bleed(card(k, S, seed, n), np.array([.5, .5, .5]))
