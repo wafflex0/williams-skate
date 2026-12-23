@@ -3,7 +3,7 @@ import type { BuildingData } from '../data';
 import { append, Frame, Model, pulledIn, roofOf, type Opening, type P2, type Paint, type V3 } from './kit';
 import type { Landmark, LandmarkContext } from './types';
 
-const SLATE: Paint = ['blockStone', '#85847f'], CLEAR: Paint = ['tintGlass', '#8da69b'], LOBBY: Paint = ['tintGlass', '#62737a'], WARM: Paint = ['tintGlass', '#8a6a42'], LAMP: Paint = ['trim', '#ffe2ae'], BAND: Paint = ['metalPanel', '#8b8587'], DARK: Paint = ['trim', '#3f4346'], STONE: Paint = ['cutStone', '#a9a69e'];
+const SLATE: Paint = ['blockStone', '#837b6f'], CLEAR: Paint = ['tintGlass', '#8da69b'], LOBBY: Paint = ['tintGlass', '#5d625c'], WARM: Paint = ['tintGlass', '#8a6a42'], LAMP: Paint = ['trim', '#ffe2ae'], BAND: Paint = ['metalPanel', '#8b8587'], DARK: Paint = ['trim', '#3f4346'], STONE: Paint = ['cutStone', '#a9a69e'];
 const BRICK: Paint = ['brickWall', '#7e3a2d'], ROOF: Paint = ['flatRoof', '#a7a6a3'], EDGE: Paint = ['metalPanel', '#cfd0cd'], PANEL: Paint = ['metalPanel', '#6f7477'];
 const PANE: Paint = ['glass', '#33474e'];
 

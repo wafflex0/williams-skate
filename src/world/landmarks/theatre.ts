@@ -3,7 +3,7 @@ import { shutter } from './sawyer';
 import type { Landmark, LandmarkContext } from './types';
 
 const STONE: Paint = ['cutStone', '#cdb88f'], CAP: Paint = ['cutStone', '#d9cbaa'], PAVE: Paint = ['cutStone', '#b8b4aa'], BRICK: Paint = ['brickWall', '#96452f'], WHITE: Paint = ['trim', '#ddd6c4'];
-const STEEL: Paint = ['trim', '#3d4344'], TIMBER: Paint = ['timber', '#b06a35'], SLATS: Paint = ['timber', '#a98a58'], ROOF: Paint = ['flatRoof', '#b3aca0'], DARKROOF: Paint = ['flatRoof', '#5d4b41'], PANE: Paint = ['glass', '#33404a'];
+const STEEL: Paint = ['trim', '#3d4344'], TIMBER: Paint = ['timber', '#b8552a'], SLATS: Paint = ['timber', '#c4924f'], INSIDE: Paint = ['tintGlass', '#4b4034'], ROOF: Paint = ['flatRoof', '#b3aca0'], DARKROOF: Paint = ['flatRoof', '#5d4b41'], PANE: Paint = ['glass', '#33404a'];
 
 export const theatre: Landmark = {
   osmId: '214111337', name: "'62 Center for Theatre and Dance",
@@ -172,7 +172,7 @@ function shape(m: Model, { data, ground }: LandmarkContext, fine: boolean) {
   m.wall(L, STONE, 0, L.len, low, sillY);
   for (let i = 0; i < n; i++) {
     const a = (L.len * i) / n, b = (L.len * (i + 1)) / n, top = rise(...L.flat(a, 0)) - 0.3, t2 = rise(...L.flat(b, 0)) - 0.3;
-    m.glazing(L, a, b, sillY, top, 0, { cols: 1, bars: fine ? [0.95, 2.1, 3.25] : [], frame: STEEL, bar: 0.08, out: 0.13, ends: true });
+    m.glazing(L, a, b, sillY, top, 0, { cols: 1, bars: fine ? [0.95, 2.1, 3.25] : [], frame: STEEL, bar: 0.07, out: 0.13, ends: true, glass: INSIDE });
     m.face(STEEL, [L.at(a, top, 0.02), L.at(b, top, 0.02), L.at(b, t2, 0.02), L.at(a, top, 0.02)]);
   }
   const west = Frame.wall(q[59], q[58]);
@@ -196,7 +196,7 @@ function shape(m: Model, { data, ground }: LandmarkContext, fine: boolean) {
   }
   if (fine) {
     // Board joints in the timber, drawn as thin dark lines that fan out with the flare.
-    const seam = (p: V3, r: V3, u: V3) => { const k = 0.012, lift = 0.006; m.face(['timber', '#6e3f1e'], [[p[0] - u[0] * k, p[1] - lift, p[2] - u[2] * k], [p[0] + u[0] * k, p[1] - lift, p[2] + u[2] * k], [r[0] + u[0] * k, r[1] - lift, r[2] + u[2] * k], [r[0] - u[0] * k, r[1] - lift, r[2] - u[2] * k]]); };
+    const seam = (p: V3, r: V3, u: V3) => { const k = 0.012, lift = 0.006; m.face(['timber', '#74341a'], [[p[0] - u[0] * k, p[1] - lift, p[2] - u[2] * k], [p[0] + u[0] * k, p[1] - lift, p[2] + u[2] * k], [r[0] + u[0] * k, r[1] - lift, r[2] + u[2] * k], [r[0] - u[0] * k, r[1] - lift, r[2] - u[2] * k]]); };
     const along: V3 = [V.ux, 0, V.uz], depth: V3 = [-V.uz, 0, V.ux], mix = (a: number, b: number, t: number) => a + (b - a) * t;
     for (let i = 1; i < 40; i++) seam(V.at(mix(a0, a1, i / 40), neck, f0), V.at(mix(0, V.len, i / 40), lip, 0), along);
     for (let i = 1; i < 44; i++) { const t = i / 44, d = mix(back, f0, t), e = mix(back, 0, t); seam(V.at(a0, neck, d), V.at(0, lip, e), [-depth[0], 0, -depth[2]]); seam(V.at(a1, neck, d), V.at(V.len, lip, e), depth); }
@@ -204,8 +204,8 @@ function shape(m: Model, { data, ground }: LandmarkContext, fine: boolean) {
   // Glass box: narrow panes at the corners and the middle, wide ones between, timber blinds behind the upper panes.
   const stripes = (f: Frame, s: number[], d: number, wide: (i: number) => boolean) => {
     for (let i = 1; i < s.length; i++) {
-      m.glazing(f, s[i - 1], s[i], porch, neck, d, { cols: 1, bars: fine ? [1.35, 2.3, 3.25, 4.2, 5.15, 6.1, 6.75] : [1.35, 4.2], frame: STEEL, bar: 0.07, out: 0.13, ends: true });
-      if (fine && wide(i)) for (let y = 1.5; y < 6.6; y += 0.19) m.face(SLATS, [f.at(s[i - 1] + 0.08, y, d + 0.045), f.at(s[i] - 0.08, y, d + 0.045), f.at(s[i] - 0.08, y + 0.105, d + 0.045), f.at(s[i - 1] + 0.08, y + 0.105, d + 0.045)]);
+      m.glazing(f, s[i - 1], s[i], porch, neck, d, { cols: 1, bars: fine ? [1.35, 2.3, 3.25, 4.2, 5.15, 6.1, 6.75] : [1.35, 4.2], frame: STEEL, bar: 0.06, out: 0.13, ends: true, glass: INSIDE });
+      if (fine && wide(i)) for (let y = 1.5; y < 6.6; y += 0.19) m.face(SLATS, [f.at(s[i - 1] + 0.08, y, d + 0.045), f.at(s[i] - 0.08, y, d + 0.045), f.at(s[i] - 0.08, y + 0.12, d + 0.045), f.at(s[i - 1] + 0.08, y + 0.12, d + 0.045)]);
     }
   };
   const full = a1 - a0, slim = 0.75, broad = (full - 3 * slim) / 4;

@@ -357,3 +357,32 @@ export function outside(polys: P2[][], f: Frame, c: P2 = f.flat(f.len / 2, 0)): 
   const x = c[0] - f.uz * 0.4, z = c[1] + f.ux * 0.4;
   return !polys.some((p) => { let hit = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > z !== p[j][1] > z && x < ((p[j][0] - p[i][0]) * (z - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) hit = !hit; return hit; });
 }
+
+/** Evenly spaced windows in rows, left out where the ground or another opening is in the way. Rows are [sill, head]. */
+export function windows(f: Frame, rows: [number, number][], step: number, wide: number, o: { from?: number; to?: number; floor?: (s: number) => number; clear?: Opening[]; cols?: number; bar?: number; deep?: number; sill?: boolean } = {}): Opening[] {
+  const a = o.from ?? 0, b = o.to ?? f.len, n = Math.floor((b - a - 0.6 - wide) / step) + 1, out: Opening[] = [];
+  for (let i = 0; i < n; i++) for (const [y0, y1] of rows) {
+    const s = (a + b) / 2 + (i - (n - 1) / 2) * step, w: Opening = { s0: s - wide / 2, s1: s + wide / 2, y0, y1, cols: o.cols ?? 1, bars: o.bar ? [y1 - o.bar] : undefined, deep: o.deep ?? 0.25, sill: o.sill };
+    if (o.floor && y0 < o.floor(s) + 0.25) continue;
+    if (o.clear?.some((k) => k.s0 < w.s1 + 0.25 && k.s1 > w.s0 - 0.25 && k.y0 < y1 && k.y1 > y0)) continue;
+    out.push(w);
+  }
+  return out;
+}
+/** Flat stand-ins for windows, for the distant version. */
+export function painted(m: Model, f: Frame, list: Opening[], paint: Paint = ['glass', '#33404a'], d = 0.03) {
+  for (const k of list) m.face(paint, [f.at(k.s0, k.y0, d), f.at(k.s1, k.y0, d), f.at(k.s1, k.y1, d), f.at(k.s0, k.y1, d)]);
+}
+/** Runs `each` along every wall of an outline that faces open air. */
+export function openEdges(poly: P2[], all: P2[][], each: (f: Frame, i: number) => void) {
+  const p = wound(poly);
+  p.forEach((_, i) => { const f = Frame.edge(p, i); if (f.len > 0.05 && outside(all, f)) each(f, i); });
+}
+/** A free-standing wall along a line of points: drawn, solid and shadow-casting, with an even top. */
+export function lineWall(m: Model, paint: Paint, pts: P2[], low: number, top: number, thick: number, ledge?: string) {
+  for (let i = 1; i < pts.length; i++) {
+    const f = Frame.wall(pts[i - 1], pts[i]), t = thick / 2;
+    m.block(f, paint, i > 1 ? -t : 0, f.len + (i < pts.length - 1 ? t : 0), low, top, -t, t, { skip: 'u', cast: true, hit: 'concrete' });
+    if (ledge) for (const d of [t, -t]) m.ledge(f.at(0, top, d), f.at(f.len, top, d), ledge);
+  }
+}
