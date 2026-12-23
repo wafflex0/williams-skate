@@ -12,6 +12,9 @@ const wishes: Wish[] = [
   { name: 'Paresky and Chapin', near: 'Paresky Student Center', view: 'Chapin Hall' },
   { name: 'Science Quad', near: 'Hopper Science Center', view: 'Morley Science Labs, Schow Science Library and Thompson Labs' },
   { name: 'Spring Street', near: 'Lasell Gymnasium and Simon Squash Center', view: 'The Log', street: 'Spring Street' },
+  { name: 'Hopkins Hall', near: 'Hopkins Hall', view: 'Griffin Hall' },
+  { name: 'Mission Park hill', near: 'Mission Park', view: 'Mission Park' },
+  { name: 'Sawyer', near: 'Sawyer Library and Stetson Hall', view: 'Hollander Hall' },
 ];
 
 const AHEAD = 32;

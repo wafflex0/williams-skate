@@ -104,7 +104,7 @@ describe('campus ground', () => {
 
 describe('starting out', () => {
   it('starts on real pavement, facing a clear and gentle run', () => {
-    expect(level.spots!.map((s) => s.name)).toEqual(['Thompson Chapel', 'Berkshire Quad', 'Paresky and Chapin', 'Science Quad', 'Spring Street']);
+    expect(level.spots!.map((s) => s.name)).toEqual(['Thompson Chapel', 'Berkshire Quad', 'Paresky and Chapin', 'Science Quad', 'Spring Street', 'Hopkins Hall', 'Mission Park hill', 'Sawyer']);
     for (const s of level.spots!) {
       expect(['asphalt', 'concrete', 'brick'], s.name).toContain(level.ground.surfaceAt(s.pos.x, s.pos.z));
       const k = skater(s.pos.x, s.pos.y, s.pos.z, s.yaw, 3);

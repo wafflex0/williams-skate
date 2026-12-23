@@ -2,7 +2,7 @@ import { DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, LOD, Mesh, 
 import type { Level, Post, TriMesh } from '../level';
 import type { Rail } from '../park';
 import { addBuilding, BuildingMeshes, inside } from './buildings';
-import { loadWorld, type CampusData, type Reader, type World } from './data';
+import { loadWorld, type CampusData, type Reader, type TileData, type World } from './data';
 import { islands, markings } from './details';
 import { features } from './features';
 import { extraTrees, hedges, type ExtraTree, type PlantingData } from './planting';
@@ -22,6 +22,8 @@ export interface CampusLevel extends Level {
   /** Invented extras: more trees, and areas for grass, flowers, shrubs and hedges. Null when switched off. */
   planting: PlantingData | null;
   extraTrees: ExtraTree[];
+  /** Exact outlines of paths, streets, lawns and water, for drawing the map. */
+  surfaces: Pick<TileData, 'tx' | 'tz' | 'codes' | 'cuts'>[];
   /** True on the steps, porches and terraces of the landmark models, which stand on open ground. */
   underSteps(x: number, z: number): boolean;
 }
@@ -240,6 +242,7 @@ export async function loadCampus(read: Reader, onProgress?: (done: number) => vo
     id: 'campus', title: 'Williams College', hint: 'Skate the real campus: its hills, paths, stairs and walls, where they are in Williamstown.',
     spawn: starts[0], spots: starts,
     solids: [], rails: [...rails, ...built.rails, ...raised.rails], gaps: built.gaps, ground, meshes, posts, scenery, campus, trees, planting: world.planting, extraTrees: extra, underSteps,
+    surfaces: world.tiles.map(({ tx, tz, codes, cuts }) => ({ tx, tz, codes, cuts })),
     contains: (p) => [-3, 3].every((d) => ground.has(p.x + d, p.z) && ground.has(p.x, p.z + d)) && p.y > ground.heightAt(p.x, p.z) - 3,
     fog: [250, 3200],
     placeAt: namer(campus),

@@ -11,6 +11,8 @@ const look = new Vector3(), back = new Vector3(), side = new Vector3(), from = n
 export class ChaseCamera {
   readonly camera = new PerspectiveCamera(58, 1, 0.08, 5000);
   heading = 0;
+  /** The player's choice, 1 is normal. */
+  distance = 1;
   private headingV = 0;
   private target = new Vector3();
   private dist = 3.5;
@@ -60,7 +62,7 @@ export class ChaseCamera {
     look.copy(this.target).addScaledVector(UP, 0.95);
     back.set(Math.sin(this.heading), 0.115 - this.slope, Math.cos(this.heading)).normalize();
     side.set(Math.cos(this.heading), 0, -Math.sin(this.heading));
-    const full = 3.25 + Math.min(1.5, this.speed * 0.13);
+    const full = (3.25 + Math.min(1.5, this.speed * 0.13)) * this.distance;
     let allowed = full;
     // One ray for each edge of the view and one for the middle, so that no corner cuts in.
     for (let i = -1; i <= 1; i++) {

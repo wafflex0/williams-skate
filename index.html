@@ -18,28 +18,8 @@
 <div id="combo"><div id="comboPoints"></div><div id="comboNames"></div></div>
 <div id="message" role="status"></div>
 <div id="balance"><i></i></div>
-<div id="help">
-  <h1 id="levelTitle">Williams College</h1>
-  <p id="levelHint">Loading the map…</p>
-  <button id="start">Skate</button>
-  <div id="spots" role="group" aria-label="Start somewhere else"></div>
-  <dl>
-    <dt>W / S</dt><dd>Push / brake</dd>
-    <dt>A / D</dt><dd>Steer, spin in the air, balance a grind</dd>
-    <dt>Space</dt><dd>Hold to crouch, release to ollie</dd>
-    <dt>J / L / K</dt><dd>Kickflip / heelflip / shove-it, in the air</dd>
-    <dt>U / O</dt><dd>Grab (hold, let go before landing)</dd>
-    <dt>Shift</dt><dd>Hold in the air near a rail or ledge to grind</dd>
-    <dt>Q</dt><dd>Hold for a manual, balance with W / S</dd>
-    <dt>R / T</dt><dd>Reset here / back to start</dd>
-    <dt>1 to 5</dt><dd>Jump to another part of campus</dd>
-    <dt>H / Tab</dt><dd>Hide this help / tuning panel</dd>
-    <dt>P / C / B</dt><dd>Frame time readout / copy it / benchmark</dd>
-  </dl>
-  <label id="look">Picture quality <select id="quality"><option value="auto">Auto</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
-  <details id="picture"><summary>Picture settings</summary><div id="effects"></div></details>
-  <p id="pad">Gamepad: left stick steers, RT push, LT brake, A ollie, X / B / Y flips, LB grab, RB grind, right stick down for a manual.</p>
-</div>
+<!-- The test park has no home screen; its picture settings live here. src/home replaces this. -->
+<div id="help" class="hidden"><select id="quality"></select><div id="effects"></div></div>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>
