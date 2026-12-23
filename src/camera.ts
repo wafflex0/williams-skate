@@ -6,7 +6,7 @@ const UP = new Vector3(0, 1, 0);
 
 /** Follows travel direction rather than the board, so spins do not swing the view. */
 export class ChaseCamera {
-  readonly camera = new PerspectiveCamera(58, 1, 0.05, 3000);
+  readonly camera = new PerspectiveCamera(58, 1, 0.08, 5000);
   heading = 0;
   private target = new Vector3();
   private dist = 4;

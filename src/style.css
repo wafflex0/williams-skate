@@ -25,8 +25,16 @@ html, body { height: 100%; overflow: hidden; background: #a9c4d8; color: #fff; f
 #map { display: none; width: 160px; height: 160px; border-radius: 50%; border: 3px solid #fffc; margin-bottom: 6px; }
 #place { font-weight: 700; max-width: 260px; }
 #credit { position: fixed; left: 22px; bottom: 8px; font-size: 12px; text-shadow: 0 1px 3px #000c; pointer-events: none; }
-#levels { display: flex; gap: 8px; margin-top: 12px; }
-#levels a { flex: 1; min-height: 40px; display: grid; place-items: center; border-radius: 6px; border: 2px solid #ffcf3366; color: #fff; text-decoration: none; }
-#levels a[aria-current] { border-color: #ffcf33; color: #ffcf33; font-weight: 700; }
-#levels a:focus-visible { outline: 3px solid #fff; }
 @media (max-height: 520px) { #map { width: 96px; height: 96px; } }
+#loading { position: fixed; inset: 0; z-index: 5; display: grid; place-content: center; gap: 18px; background: #231c2f; text-align: center; font-size: 28px; font-weight: 700; }
+#loadbar { width: 260px; height: 4px; border-radius: 2px; background: #fff2; overflow: hidden; }
+#loadbar i { display: block; width: 0; height: 100%; background: #e9b44c; transition: width .15s; }
+#look { display: flex; justify-content: space-between; align-items: center; margin: 0 0 10px; font-size: 15px; }
+#look select { font: inherit; color: #fff; background: #0006; border: 1px solid #fff4; border-radius: 5px; padding: 4px 8px; }
+#look option { color: #222; }
+#picture { font-size: 14px; margin-bottom: 10px; }
+#picture summary { cursor: pointer; }
+#effects { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; margin-top: 8px; }
+#effects label { display: flex; gap: 6px; align-items: center; }
+#effects .unused { opacity: .5; }
+#meter { position: fixed; left: 22px; top: 96px; padding: 6px 10px; border-radius: 6px; background: #0008; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre; pointer-events: none; }

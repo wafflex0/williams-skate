@@ -43,5 +43,5 @@ export interface Level {
   placeAt?(x: number, z: number): string;
   credit?: string;
   /** Uploads everything to the graphics card before play, a slice at a time. `draw` renders the scene once. */
-  warm?(draw: () => void): Promise<void>;
+  warm?(draw: () => void, onProgress?: (done: number) => void): Promise<void>;
 }

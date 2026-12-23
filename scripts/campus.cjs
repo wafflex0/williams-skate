@@ -1,5 +1,7 @@
-// Takes screenshots of the built campus. Run `npm run build` first.
-// node scripts/campus.cjs OUTDIR name:kind:x,z,height,yaw,pitch ...   kind: cam (free camera) or skate (behind the skater)
+// Takes screenshots of the built campus and counts what is drawn. Run `npm run build` first.
+// node scripts/campus.cjs OUTDIR name:cam:x,z,height,yaw,pitch[,fov] name:skate:x,z,speed,yaw[,seconds] ...
+// cam is a free camera, skate is behind the skater. Yaw 0 looks north, positive turns left.
+// QUALITY=low|medium|high, SIZE=1600x900, SETTLE=frames.
 const { chromium } = require('playwright');
 const { createServer } = require('http');
 const { readFileSync, mkdirSync, existsSync } = require('fs');
@@ -16,46 +18,31 @@ const server = createServer((q, r) => {
 });
 (async () => {
   await new Promise((r) => server.listen(0, r));
-  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
-  page.on('pageerror', (e) => console.log('ERROR', e.message));
-  page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') console.log(m.type(), m.text().slice(0, 300)); });
+  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const [width, height] = (process.env.SIZE || '800x450').split('x').map(Number);
+  const page = await browser.newPage({ viewport: { width, height } });
+  page.on('pageerror', (e) => console.log('ERROR', e.message.slice(0, 1500)));
+  page.on('console', (m) => { if (/error|warn/.test(m.type())) console.log(m.type(), m.text().slice(0, 1500)); });
   const t0 = Date.now();
-  await page.goto(`http://localhost:${server.address().port}/${process.env.QUERY || ''}`);
-  await page.waitForFunction(() => window.game, null, { timeout: 90000 });
+  await page.goto(`http://localhost:${server.address().port}/?quality=${process.env.QUALITY || 'high'}`);
+  await page.waitForFunction(() => window.game || /could not start/.test(document.getElementById('message').textContent), null, { timeout: 500000 });
   console.log('loaded in', Date.now() - t0, 'ms');
   await page.evaluate(() => { window.game.pause(true); document.getElementById('help').classList.add('hidden'); });
   for (const v of views) {
-    const [name, kind, nums] = v.split(':');
-    const info = await page.evaluate(([kind, n]) => {
-      const g = window.game, [x, z, h, yaw, pitch] = n;
-      const y = g.level.ground ? g.level.ground.heightAt(x, z) : 0;
-      g.renderer.info.autoReset = true;
-      if (kind === 'skate') { g.place(x, y, z, h, yaw); g.advance(1.2); }
+    const [name, kind, nums] = v.split(':'), t1 = Date.now();
+    const info = await page.evaluate(([kind, n, settle]) => {
+      const g = window.game, [x, z, h, yaw, pitch] = n, y = g.level.ground.heightAt(x, z);
+      if (kind === 'skate') { g.place(x, y, z, h, yaw); g.advance(pitch || 1.2); }
       else {
-        g.place(x, y, z, 0, yaw); g.advance(0.05);
-        const c = g.camera;
-        c.position.set(x, y + h, z);
-        c.rotation.set(pitch || 0, yaw || 0, 0, 'YXZ');
-        c.updateMatrixWorld();
-        g.renderer.render(g.scene, c);
+        g.place(x, y, z, 0, yaw); g.skater.reset && 0;
+        const c = Math.cos(pitch || 0), at = [x, y + h, z];
+        g.shoot(at, [x - Math.sin(yaw) * c, at[1] + Math.sin(pitch || 0), z - Math.cos(yaw) * c], n[5] || 60, settle);
       }
-      const r = { ...g.renderer.info.render };
-      // The world alone, from the same camera: no trees, sky, skater or shadow pass.
-      const hidden = [], dark = [];
-      g.scene.traverse((o) => {
-        if (o.isLight && o.castShadow) { o.castShadow = false; dark.push(o); }
-        if (o.visible && (o.isInstancedMesh || (o.isMesh && o.name === ''))) { o.visible = false; hidden.push(o); }
-      });
-      g.renderer.render(g.scene, g.camera);
-      const w = { ...g.renderer.info.render };
-      for (const o of dark) o.castShadow = true;
-      for (const o of hidden) o.visible = true;
-      g.renderer.render(g.scene, g.camera);
-      return { calls: r.calls, triangles: r.triangles, worldCalls: w.calls, worldTriangles: w.triangles, ground: +y.toFixed(1), mode: g.skater.mode, pos: g.skater.pos.toArray().map((k) => +k.toFixed(1)) };
-    }, [kind, nums.split(',').map(Number)]);
-    await page.screenshot({ path: join(out, `${name}.png`) });
-    console.log(name, JSON.stringify(info));
+      return { ...g.count(), ground: +y.toFixed(1), mode: g.skater.mode, pos: g.skater.pos.toArray().map((k) => +k.toFixed(1)) };
+    }, [kind, nums.split(',').map(Number), +(process.env.SETTLE || 8)]);
+    await page.evaluate(() => { const gl = window.game.renderer.getContext(), b = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, b); });
+    await page.screenshot({ path: join(out, `${name}.png`), timeout: 200000 });
+    console.log(name, JSON.stringify(info), `${Date.now() - t1} ms`);
   }
   await browser.close();
   server.close();

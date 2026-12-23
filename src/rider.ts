@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import type { Physics } from './physics';
 import type { Skater } from './skater';
 import { tuning as T } from './tuning';
+import { BoardModel } from './art/boardModel';
+import { facing, SkaterModel } from './art/skaterModel';
 
 const V = THREE.Vector3;
 const damp = (a: number, b: number, rate: number, dt: number) => b + (a - b) * Math.exp(-rate * dt);
@@ -35,14 +37,9 @@ function ik(a: THREE.Vector3, end: THREE.Vector3, l1: number, l2: number, pole: 
  */
 export class Rider {
   readonly group = new THREE.Group();
-  private board = new THREE.Group();
-  private wheels: THREE.Mesh[] = [];
-  private limbs: { mesh: THREE.Mesh; a: Joint; b: Joint; len: number }[] = [];
-  private torso: THREE.Mesh;
-  private pelvis: THREE.Mesh;
-  private head = new THREE.Group();
-  private hands: Record<'haF' | 'haB', THREE.Mesh>;
-  private shoes: Record<'footF' | 'footB', THREE.Mesh>;
+  private boardModel = new BoardModel();
+  private board = this.boardModel.group;
+  private body = new SkaterModel();
   private hipH = 0.86;
   private twist = 0;
   private arms = 0.3;
@@ -52,115 +49,15 @@ export class Rider {
   private impact = 0;
   private wasAir = false;
   private wheelSpin = 0;
+  private stride = 0;
+  private lookYaw = 1.1;
+  private nod = 0;
   private pose: Pose;
   private rag: { p: Pose; prev: Pose; rest: number[]; board: THREE.Vector3; boardVel: THREE.Vector3; boardSpin: number } | null = null;
 
   constructor(private physics: Physics) {
-    const mat = (color: number, roughness = 0.85) => new THREE.MeshStandardMaterial({ color, roughness });
-    const skin = mat(0xb98263, 0.6), shirt = mat(0x5a2d82), jeans = mat(0x2f3d55), shoe = mat(0x1d1d20), cap = mat(0xf2c230), sole = mat(0xe9e4d8);
-    const limb = (a: Joint, b: Joint, r: number, len: number, m: THREE.Material) => {
-      const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 6, 14), m);
-      this.limbs.push({ mesh, a, b, len });
-      this.group.add(mesh);
-    };
-    for (const s of ['F', 'B'] as const) {
-      limb(`hip${s}`, `knee${s}`, 0.082, THIGH, jeans);
-      limb(`knee${s}`, `foot${s}`, 0.062, SHIN, jeans);
-      limb(`sh${s}`, `el${s}`, 0.056, UPPER, shirt);
-      limb(`el${s}`, `ha${s}`, 0.038, FORE, skin);
-    }
-    limb('neck', 'head', 0.05, 0.1, skin);
-
-    // Lathe torso, squashed front to back. Local y runs hip to chest, z along the shoulders.
-    const profile = [[0, 0], [0.14, 0.0], [0.155, 0.1], [0.15, 0.22], [0.175, 0.36], [0.185, 0.45], [0.15, 0.52], [0.06, 0.555], [0, 0.56]].map(([x, y]) => new THREE.Vector2(x, y));
-    this.torso = new THREE.Mesh(new THREE.LatheGeometry(profile, 24).scale(0.68, 1, 1.12), shirt);
-    this.pelvis = new THREE.Mesh(new THREE.SphereGeometry(0.15, 20, 14).scale(0.75, 0.8, 1.05), jeans);
-    this.group.add(this.torso, this.pelvis);
-
-    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.105, 24, 18).scale(0.98, 1.16, 0.86), skin);
-    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 8).translate(0.105, -0.01, 0), skin);
-    const hat = new THREE.Mesh(new THREE.SphereGeometry(0.115, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.48).translate(0, 0.022, 0), cap);
-    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.012, 20).scale(1.1, 1, 0.95).translate(0.095, 0.03, 0), cap);
-    this.head.add(skull, nose, hat, brim);
-    this.group.add(this.head);
-
-    const makeShoe = () => {
-      const s = new THREE.Mesh(new THREE.CapsuleGeometry(0.046, 0.17, 6, 12).rotateZ(Math.PI / 2).scale(1, 0.85, 1).translate(0.055, -0.035, 0), shoe);
-      s.add(new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.022, 0.086).translate(0.055, -0.069, 0), sole));
-      this.group.add(s);
-      return s;
-    };
-    this.shoes = { footF: makeShoe(), footB: makeShoe() };
-    const makeHand = () => {
-      const h = new THREE.Mesh(new THREE.SphereGeometry(0.05, 14, 10).scale(0.75, 1.15, 0.9), skin);
-      this.group.add(h);
-      return h;
-    };
-    this.hands = { haF: makeHand(), haB: makeHand() };
-    this.buildBoard();
-    this.group.add(this.board);
-    this.group.traverse((o) => { o.castShadow = o.receiveShadow = true; });
+    this.group.add(this.board, this.body.group);
     this.pose = Object.fromEntries(joints.map((j) => [j, new V()])) as Pose;
-  }
-
-  private buildBoard() {
-    const L = 0.8, W = 0.205, H = 0.012;
-    const deck = new THREE.Shape();
-    const r = W / 2, s = L / 2 - r;
-    deck.absarc(0, s, r, 0, Math.PI);
-    deck.absarc(0, -s, r, Math.PI, Math.PI * 2);
-    const geo = new THREE.ExtrudeGeometry(deck, { depth: H, bevelEnabled: false, curveSegments: 20 });
-    geo.rotateX(-Math.PI / 2);
-    const side = (color: number, y: number) => {
-      const g = new THREE.ShapeGeometry(deck, 20).rotateX(-Math.PI / 2);
-      if (y < 0) g.scale(1, -1, 1);
-      g.translate(0, y < 0 ? -0.001 : H + 0.001, 0);
-      const m = new THREE.Mesh(this.bend(this.dice(g)), new THREE.MeshStandardMaterial({ color, roughness: y > 0 ? 1 : 0.4, side: THREE.DoubleSide }));
-      this.board.add(m);
-    };
-    this.board.add(new THREE.Mesh(this.bend(this.dice(geo)), new THREE.MeshStandardMaterial({ color: 0xc99a63, roughness: 0.6 })));
-    side(0x18181a, 1);
-    side(0xf2c230, -1);
-    const metal = new THREE.MeshStandardMaterial({ color: 0xb9bdc2, metalness: 0.9, roughness: 0.35 });
-    const rubber = new THREE.MeshStandardMaterial({ color: 0xf1ecdd, roughness: 0.5 });
-    for (const z of [-0.215, 0.215]) {
-      this.board.add(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.035, 0.07).translate(0, -0.02, z), metal));
-      this.board.add(new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.19, 10).rotateZ(Math.PI / 2).translate(0, -0.045, z), metal));
-      for (const x of [-0.085, 0.085]) {
-        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.027, 0.027, 0.034, 18).rotateZ(Math.PI / 2), rubber);
-        w.position.set(x, -0.045, z);
-        this.wheels.push(w);
-        this.board.add(w);
-      }
-    }
-  }
-  /** Split long triangles so the kicked nose and tail can bend. */
-  private dice(g: THREE.BufferGeometry) {
-    let t = g.index ? g.toNonIndexed() : g;
-    for (let pass = 0; pass < 4; pass++) {
-      const p = t.getAttribute('position');
-      const out: number[] = [];
-      for (let i = 0; i < p.count; i += 3) {
-        const v = [0, 1, 2].map((k) => new V().fromBufferAttribute(p, i + k));
-        const e = [0, 1, 2].map((k) => Math.abs(v[k].z - v[(k + 1) % 3].z));
-        const k = e.indexOf(Math.max(...e));
-        if (e[k] < 0.05) { v.forEach((q) => out.push(q.x, q.y, q.z)); continue; }
-        const [a, b, c] = [v[k], v[(k + 1) % 3], v[(k + 2) % 3]];
-        const m = a.clone().lerp(b, 0.5);
-        for (const q of [a, m, c, m, b, c]) out.push(q.x, q.y, q.z);
-      }
-      t = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
-    }
-    return t;
-  }
-  private bend(g: THREE.BufferGeometry) {
-    const p = g.getAttribute('position');
-    for (let i = 0; i < p.count; i++) {
-      const over = Math.max(0, Math.abs(p.getZ(i)) - 0.27);
-      p.setY(i, p.getY(i) + over * 0.38 + Math.abs(p.getX(i)) * 0.05);
-    }
-    g.computeVertexNormals();
-    return g;
   }
 
   /** Point the camera should watch. */
@@ -207,7 +104,7 @@ export class Rider {
     this.board.position.set(0, boardY, 0);
     this.board.rotation.set(this.pitch, shove, roll - s.lean * (air ? 0 : 0.16), 'YXZ');
     this.wheelSpin -= (s.vel.dot(f) / 0.027) * dt * (air ? 0.3 : 1);
-    for (const w of this.wheels) w.rotation.x = this.wheelSpin;
+    for (const w of this.boardModel.wheels) w.rotation.x = this.wheelSpin;
 
     // ---- body targets
     const pushing = s.pushing ? s.pushPhase : 0;
@@ -225,12 +122,16 @@ export class Rider {
     this.arms = damp(this.arms, s.mode === 'grind' || s.manual ? 1 : air ? 0.8 : 0.28 + s.charge * 0.25, 9, dt);
     this.tilt = damp(this.tilt, s.mode === 'grind' ? -s.balance * 0.35 : s.lean * Math.min(0.42, 0.08 + s.speed * 0.05), 10, dt);
 
+    this.stride = damp(this.stride, pushing ? 1 : 0, 14, dt);
+    this.lookYaw = damp(this.lookYaw, s.dir * (1.12 + s.lean * -0.15), 7, dt);           // look where we are going
+    this.nod = damp(this.nod, air || s.grab ? 0.38 : s.mode === 'grind' ? 0.28 : 0.04, 7, dt); // and down at the board when it matters
+
     const P = this.pose;
     const deckY = boardY + 0.095;
     const crouch = THREE.MathUtils.clamp((0.9 - this.hipH) / 0.45, 0, 1);
     const tuck = this.hop;
     // Feet ride the deck; the back foot leaves it to push. "Back" swaps when rolling fakie.
-    const footOnDeck = (z: number) => new V(-0.03, deckY - Math.sin(this.pitch) * z + tuck, z);
+    const footOnDeck = (z: number) => new V(-0.055, deckY - Math.sin(this.pitch) * z + tuck, z);
     P.footF.copy(footOnDeck(-0.2));
     P.footB.copy(footOnDeck(0.27));
     if (pushing) {
@@ -257,8 +158,9 @@ export class Rider {
     if (face.x < 0) face.negate();
     P.shF.copy(P.chest).addScaledVector(across, 0.19);
     P.shB.copy(P.chest).addScaledVector(across, -0.19);
-    P.hipF.copy(P.hip).add(body(0, -0.03, -0.09));
-    P.hipB.copy(P.hip).add(body(0, -0.03, 0.09));
+    const hipTurn = this.twist * 0.7;
+    P.hipF.copy(P.hip).add(body(-Math.sin(hipTurn) * 0.09, -0.03, -Math.cos(hipTurn) * 0.09));
+    P.hipB.copy(P.hip).add(body(Math.sin(hipTurn) * 0.09, -0.03, Math.cos(hipTurn) * 0.09));
 
     const swingArm = pushing ? Math.sin(pushing * Math.PI * 2) * 0.22 : 0;
     const hand = (side: number) => {
@@ -266,7 +168,7 @@ export class Rider {
       return sh.clone()
         .addScaledVector(across, side * (0.14 + this.arms * 0.32))
         .addScaledVector(face, 0.16 - this.arms * 0.04 + swingArm * side)
-        .add(new V(0, -0.43 + this.arms * 0.38, 0));
+        .add(new V(0, -0.50 + this.arms * 0.44, 0));
     };
     P.haF.copy(hand(1));
     P.haB.copy(hand(-1));
@@ -351,36 +253,40 @@ export class Rider {
     for (const j of joints) this.pose[j].copy(r.p[j]);
   }
 
-  // ---- put the meshes on the joints
+  // ---- hand the joints to the skinned model
 
   private draw(s: Skater) {
     const P = this.pose;
-    const Y = new V(0, 1, 0);
-    for (const l of this.limbs) {
-      const d = P[l.b].clone().sub(P[l.a]);
-      const len = d.length();
-      l.mesh.position.copy(P[l.a]).addScaledVector(d, 0.5);
-      l.mesh.quaternion.setFromUnitVectors(Y, d.divideScalar(len || 1));
-      l.mesh.scale.set(1, len / l.len, 1);
+    const names = {
+      hip: P.hip, chest: P.chest, neck: P.neck, head: P.head, hipL: P.hipF, hipR: P.hipB, shL: P.shF, shR: P.shB,
+      elL: P.elF, elR: P.elB, haL: P.haF, haR: P.haB, kneeL: P.kneeF, kneeR: P.kneeB, footL: P.footF.clone(), footR: P.footB.clone(),
+    };
+    if (this.rag) {
+      this.body.apply(names, { feet: null, look: null, curl: 0.35 });
+      return;
     }
-    for (const h of ['haF', 'haB'] as const) this.hands[h].position.copy(P[h]);
-    const y = P.neck.clone().sub(P.hip).normalize();
-    const z = P.shB.clone().sub(P.shF);
-    z.addScaledVector(y, -z.dot(y)).normalize();
-    const x = y.clone().cross(z);
-    const basis = new THREE.Matrix4().makeBasis(x, y, z);
-    this.torso.position.copy(P.hip);
-    this.torso.quaternion.setFromRotationMatrix(basis);
-    this.pelvis.position.copy(P.hip);
-    this.pelvis.quaternion.copy(this.torso.quaternion);
-    this.head.position.copy(P.head);
-    if (this.rag) this.head.quaternion.copy(this.torso.quaternion);
-    else this.head.quaternion.setFromAxisAngle(Y, s.dir * 0.95); // look where we are going
-    const shoeQ = this.rag ? this.torso.quaternion : new THREE.Quaternion();
-    for (const f of ['footF', 'footB'] as const) {
-      this.shoes[f].position.copy(P[f]);
-      this.shoes[f].quaternion.copy(shoeQ);
-    }
-    if (!this.rag && s.pushing) this.shoes[s.dir === 1 ? 'footB' : 'footF'].quaternion.setFromAxisAngle(Y, s.dir * 1.2);
+    // Shoes: flat on the deck, turned out; the pushing foot points where we go and rolls off its toes.
+    const push = s.pushing ? smooth(this.stride) : 0;
+    const up = new V(0, Math.cos(this.pitch), Math.sin(this.pitch) * -1).normalize();
+    const shoe = (yaw: number, tiltUp: THREE.Vector3, heel: number) =>
+      facing(new V(-Math.sin(yaw), 0, -Math.cos(yaw)), tiltUp).multiply(new THREE.Quaternion().setFromAxisAngle(new V(1, 0, 0), heel));
+    const nose = s.dir === 1;
+    // yaw 0 = toes across the board, positive = toes toward the nose
+    const still = (front: boolean) => (front ? 0.24 : -0.06) * s.dir;
+    const kick = s.pushing ? s.pushPhase : 0;
+    const heel = push * Math.max(0, Math.sin(Math.min(1, Math.max(0, (kick - 0.35) / 0.4)) * Math.PI)) * 0.75;
+    const feet = {
+      L: nose ? shoe(still(true) + push * 0.75, up, 0) : shoe(push * -1.35, new V(0, 1, 0).lerp(up, 1 - push), heel),
+      R: nose ? shoe(still(false) + push * 1.35, new V(0, 1, 0).lerp(up, 1 - push), heel) : shoe(-0.24 - push * 0.75, up, 0),
+    };
+    names.footL.y += 0.026; names.footR.y += 0.026;
+    names[nose ? 'footR' : 'footL'].y += heel * 0.09;
+    const travel = this.lookYaw;
+    const look = facing(new V(-Math.sin(travel), 0, -Math.cos(travel)), new V(Math.sin(this.tilt) * -0.4, 1, 0).normalize());
+    look.multiply(new THREE.Quaternion().setFromAxisAngle(new V(1, 0, 0), 0.10 + this.nod));
+    this.body.apply(names, {
+      feet, look, toes: nose ? { L: 0, R: heel } : { L: heel, R: 0 },
+      curl: s.grab ? 0.75 : 0.22 + this.arms * -0.1, reach: { L: s.grab === 'Melon', R: s.grab === 'Indy' },
+    });
   }
 }

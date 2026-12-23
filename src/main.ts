@@ -5,6 +5,11 @@ import { Input } from './input';
 import type { Level } from './level';
 import { Minimap } from './minimap';
 import { park } from './park';
+import { loadArt } from './art';
+import { trackMotion } from './art/gbuffer';
+import { Pipeline } from './art/pipeline';
+import { quality } from './art/quality';
+import { pictureSettings } from './settings';
 import { Physics } from './physics';
 import { Rider } from './rider';
 import { buildScene } from './scene';
@@ -16,36 +21,41 @@ import { browserReader } from './world/data';
 
 const STEP = 1 / 120;
 const $ = (id: string) => document.getElementById(id)!;
+/** Reflection probes of the test park: camera, box min, box max. */
+const PROBES: [number, number, number][][] = [
+  [[-4, 1.4, 18], [-30, 0, -4], [22, 9, 40]],
+  [[0, 1.2, -18], [-30, 0, -40], [22, 9, 4]],
+];
 const BEST_KEY = 'williams-skate-best';
 
-/** ?level=park or #park opens the test park; the campus is the default. */
-function chosen(): string {
-  return new URLSearchParams(location.search).get('level') ?? (location.hash.slice(1) || 'campus');
-}
+/** The campus is the game. ?level=park opens the test park, for tests only. */
+const chosen = () => new URLSearchParams(location.search).get('level') ?? 'campus';
 
 async function start() {
-  const level: Level = chosen() === 'park' ? park : await loadCampus(browserReader, (done) => { $('levelHint').textContent = `Building the campus… ${Math.round(done * 100)}%`; });
+  const bar = $('loadbar').firstElementChild as HTMLElement;
+  const progress = (f: number) => { bar.style.width = `${Math.round(f * 100)}%`; };
+  const testPark = chosen() === 'park';
+  // Pictures first: the campus asks for finished materials while it is being built.
+  await loadArt((f) => progress(f * (testPark ? 1 : 0.5)));
+  const level: Level = testPark ? park : await loadCampus(browserReader, (f) => progress(0.5 + f * 0.35));
   document.title = `Williams Skate: ${level.title}`;
   $('levelTitle').textContent = level.title;
+  $('levelHint').textContent = level.hint;
   $('credit').textContent = level.credit ?? '';
-  document.querySelectorAll<HTMLAnchorElement>('#levels a').forEach((a) => {
-    const id = a.hash.slice(1);
-    if (id === level.id) a.setAttribute('aria-current', 'page');
-    // The hash works in a page opened from a file as well as from a server.
-    a.onclick = (e) => { e.preventDefault(); if (id === level.id) return; history.replaceState(null, '', `${location.pathname}#${id}`); location.reload(); };
-  });
   const physics = await Physics.create(level);
   const canvas = $('view') as HTMLCanvasElement;
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.62;
 
-  const { scene, follow } = buildScene(renderer, level);
+  const { scene, frame, sky, dressing } = buildScene(renderer, level);
+  const view = new Pipeline(renderer);
+  view.sun = sky.sun;
+  view.sky = sky.reflection;
   const skater = new Skater(physics);
   const rider = new Rider(physics);
   scene.add(rider.group);
+  trackMotion(rider.group);
   const chase = new ChaseCamera(physics);
   const scoring = new Scoring();
   try { scoring.best = Number(localStorage.getItem(BEST_KEY)) || 0; } catch { /* storage blocked */ }
@@ -54,19 +64,19 @@ async function start() {
   const map = 'campus' in level ? new Minimap($('map') as HTMLCanvasElement, level as CampusLevel) : null;
 
   const resize = () => {
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-    renderer.setSize(innerWidth, innerHeight, false);
+    view.resize(innerWidth, innerHeight);
     chase.camera.aspect = innerWidth / innerHeight;
     chase.camera.updateProjectionMatrix();
   };
   addEventListener('resize', resize);
   resize();
+  const meter = pictureSettings(view, () => canvas.focus());
 
   // ---- keys
   const help = $('help');
   const toggleHelp = () => { help.classList.toggle('hidden'); canvas.focus(); };
   $('start').onclick = toggleHelp;
-  const respawn = (toStart: boolean) => { skater.reset(toStart); chase.snap(skater); };
+  const respawn = (toStart: boolean) => { skater.reset(toStart); chase.snap(skater); view.cut(); };
   let gui: GUI | null = null;
   const togglePanel = () => {
     if (gui) { gui.destroy(); gui = null; return; }
@@ -82,7 +92,7 @@ async function start() {
     skater.step(STEP, i);
     for (const e of skater.events.splice(0)) {
       scoring.handle(e);
-      if (e.type === 'respawn') chase.snap(skater);
+      if (e.type === 'respawn') { chase.snap(skater); view.cut(); }
       if (e.type === 'bail') messageTime = 0;
     }
     scoring.step(STEP, skater.mode === 'ground' && !skater.manual);
@@ -122,20 +132,36 @@ async function start() {
     rider.update(skater, dt);
     const focus = rider.focus(skater);
     chase.update(skater, focus, dt);
-    follow(focus);
+    frame(focus, chase.camera);
     hud(dt);
-    renderer.render(scene, chase.camera);
+    view.render(scene, chase.camera, dt);
   };
   chase.snap(skater);
-  await level.warm?.(() => renderer.render(scene, chase.camera));
-  $('levelHint').textContent = level.hint;
+  draw(0);
+  if (testPark) {
+    // Reflections of the surroundings, photographed once without the skater.
+    rider.group.visible = false;
+    for (const [at, min, max] of PROBES) view.addProbe(scene, new THREE.Vector3(...at), new THREE.Vector3(...min), new THREE.Vector3(...max));
+    rider.group.visible = true;
+  }
+  if (level.warm) {
+    view.resize(96, 54); // every shader and mesh gets used once, on a tiny picture
+    for (const d of dressing) d.visible = false;
+    await level.warm(() => view.render(scene, chase.camera, 0), (f) => progress(0.85 + f * 0.15));
+    for (const d of dressing) d.visible = true;
+    resize();
+  }
+  draw(0);
+  $('loading').remove();
 
   let paused = false;
+  let clock = 100; // for the test hook
   let last = performance.now();
   let bank = 0;
   renderer.setAnimationLoop(() => {
     const now = performance.now();
     const dt = Math.min(0.1, (now - last) / 1000);
+    const was = last;
     last = now;
     if (paused) return;
     bank += dt;
@@ -147,12 +173,31 @@ async function start() {
       bank -= STEP;
     }
     draw(dt);
+    view.tune((now - was) / 1000);
+    meter(now - was);
   });
 
   // Test hook: drive the game step by step, independent of frame rate.
   Object.assign(window, {
     game: {
-      level, scene, skater, scoring, camera: chase.camera, renderer,
+      level,
+      skater, scoring, camera: chase.camera, renderer, view, scene, quality,
+      /** Draw from any point, for screenshots. */
+      shoot: (from: number[], to: number[], fov = 50, settle = 12) => {
+        const c = chase.camera;
+        c.position.fromArray(from); c.fov = fov; c.updateProjectionMatrix(); c.lookAt(to[0], to[1], to[2]);
+        view.cut();
+        // let temporal filtering settle, with the wind blowing
+        for (let i = 0; i < settle; i++) { frame(rider.focus(skater), c, 100 + i / 60); view.render(scene, c, 1 / 60); }
+      },
+      /** What the last picture took: draw calls and triangles without the shadow pass, and with it. */
+      count: () => {
+        const all = { ...view.stats }, lit = sky.sun;
+        lit.castShadow = false; view.render(scene, chase.camera, 0);
+        const plain = { ...view.stats };
+        lit.castShadow = true; view.render(scene, chase.camera, 0);
+        return { calls: plain.calls, triangles: plain.triangles, shadowCalls: all.calls - plain.calls, shadowTriangles: all.triangles - plain.triangles };
+      },
       pause: (p: boolean) => { paused = p; },
       place: (x: number, y: number, z: number, speed = 0, yaw = 0) => {
         skater.place(new THREE.Vector3(x, y, z), yaw);
@@ -160,13 +205,18 @@ async function start() {
         chase.snap(skater);
       },
       advance: (seconds: number, i: Partial<SkateInput> = {}) => {
-        for (let t = 0; t < Math.round(seconds / STEP); t++) {
+        const steps = Math.round(seconds / STEP);
+        if (steps > 24) view.cut();
+        for (let t = 0; t < steps; t++) {
           step({ ...idleInput(), ...i });
           i = { ...i, flip: null };
           rider.update(skater, STEP);
           chase.update(skater, rider.focus(skater), STEP);
+          if (t % 2 !== (steps - 1) % 2 || steps - t > 24) continue; // the last frames are drawn at 60 a second
+          frame(rider.focus(skater), chase.camera, (clock += 1 / 60));
+          hud(1 / 60);
+          view.render(scene, chase.camera, 1 / 60);
         }
-        draw(0);
       },
     },
   });
@@ -174,5 +224,6 @@ async function start() {
 
 start().catch((e) => {
   console.error(e);
+  document.getElementById('loading')?.remove();
   $('message').textContent = 'The game could not start. It needs a browser with WebGL 2.';
 });

@@ -6,12 +6,12 @@ import { islands, markings } from './details';
 import { MeshBuilder } from './geometry';
 import { CampusGround, groundMeshes } from './ground';
 import { farColor, worldMaterial, type WorldKind } from './materials';
-import { treeMeshes, treesOf, trunkRadius, type Tree } from './trees';
+import { treesOf, trunkRadius, type Tree } from './trees';
 
 export interface CampusLevel extends Level {
   campus: CampusData;
   ground: CampusGround;
-  /** Every tree, for whoever draws better ones. */
+  /** Every tree. The scene draws them; here they are only posts to run into. */
   trees: Tree[];
 }
 
@@ -159,7 +159,7 @@ function tileEvent(what: 'build' | 'upload', tile: string, started: number) {
 }
 
 /** Sends both versions of every tile to the graphics card, and compiles every shader, before play starts. */
-async function warmTiles(lods: LOD[], draw: () => void) {
+async function warmTiles(lods: LOD[], draw: () => void, onProgress?: (done: number) => void) {
   for (const l of lods) l.visible = false;
   for (const l of lods) {
     const started = performance.now(), culled: Mesh[] = [];
@@ -171,6 +171,7 @@ async function warmTiles(lods: LOD[], draw: () => void) {
     l.autoUpdate = true;
     l.visible = false;
     tileEvent('upload', l.name, started);
+    onProgress?.((lods.indexOf(l) + 1) / lods.length);
     await pause();
   }
   for (const l of lods) l.visible = true;
@@ -218,7 +219,6 @@ export async function loadCampus(read: Reader, onProgress?: (done: number) => vo
 
     const here = treesOf(world, i);
     trees.push(...here);
-    scenery.add(treeMeshes(here));
     for (const q of here) posts.push({ x: q.x, y: q.y - 0.5, z: q.z, radius: trunkRadius(q), height: Math.min(4, q.height * 0.5) + 0.5 });
     tileEvent('build', lod.name, started);
     if (performance.now() - rest > 30) {
@@ -247,7 +247,7 @@ export async function loadCampus(read: Reader, onProgress?: (done: number) => vo
     contains: (p) => [-3, 3].every((d) => ground.has(p.x + d, p.z) && ground.has(p.x, p.z + d)) && p.y > ground.heightAt(p.x, p.z) - 3,
     fog: [250, 3200],
     placeAt: namer(campus),
-    warm: (draw) => warmTiles(lods, draw),
+    warm: (draw, onProgress) => warmTiles(lods, draw, onProgress),
     credit: 'Map data © OpenStreetMap contributors',
   };
 }
