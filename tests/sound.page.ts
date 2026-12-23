@@ -81,16 +81,18 @@ export async function ride() {
   const stairs = Array.from({ length: 5 }, (_, i) => slab(118.6 + i * 0.36, 118.96 + i * 0.36, 'stairs', -0.17 * (i + 1)));
   const track: Level = {
     ...empty,
-    solids: [slab(-10, 24, 'asphalt'), slab(24, 52, 'concrete'), slab(52, 66, 'brick'), slab(66, 84, 'concrete'), slab(84, 96, 'wood'), slab(96, 118.6, 'asphalt'), ...stairs, slab(120.4, 150, 'grass', -0.85)],
+    solids: [slab(-10, 24, 'asphalt'), slab(24, 52, 'concrete'), slab(52, 66, 'brick'), slab(66, 84, 'concrete'), slab(84, 96, 'wood'), slab(96, 118.6, 'asphalt'), ...stairs, slab(120.4, 150, 'grass', -0.85), slab(122.4, 123, 'brick')],
     rails: [{ name: 'Rail', kind: 'rail', a: new Vector3(0, 0.38, -70), b: new Vector3(0, 0.38, -78.5) }, { name: 'Ledge', kind: 'ledge', a: new Vector3(0, 0.36, -101), b: new Vector3(0, 0.36, -107) }],
   };
   const physics = await Physics.create(track), k = new Skater(physics), score = new Scoring(), camera = new PerspectiveCamera();
   const car = { alive: true, x: -9, z: 60, v: 12 }, people = [0, 1, 2].map((i) => ({ alive: true, x: 9 + i, z: -58, clip: 'talk', leader: null }));
   // the course is laid beside the chapel for the ears only
   const X = 60, Z = 70, Y = (campus.ground as unknown as { heightAt(x: number, z: number): number }).heightAt(60, 40), log: string[] = [];
-  let bank = 0, rung = false;
-  const plan = (t: number): SkateInput => {
-    const i = idleInput(), at = -k.pos.z, v = k.speed;
+  let bank = 0, rung = false, fell = false;
+  const plan = (): SkateInput => {
+    const i = idleInput();
+    if (fell) return i;
+    const at = -k.pos.z, v = k.speed;
     if (k.mode === 'ground') i.push = v < (at < 50 ? 5 : 5.4) && at < 114;
     const pop = (from: number, to: number) => at > from && at < to && k.mode === 'ground';
     if (at > 8 && at < 14) i.steer = at < 9.5 || at > 12.5 ? 1 : -1; // a carve
@@ -104,20 +106,19 @@ export async function ride() {
     if (k.mode === 'grind') i.steer = Math.max(-1, Math.min(1, k.balance * 3));
     if (at > 56 && at < 63 && k.mode === 'ground') { i.manual = true; i.push = false; i.lean = Math.max(-1, Math.min(1, -k.balance * 2.2)); }
     if (at > 109.5 && at < 111.5) i.brake = true;
-    void t;
     return i;
   };
   let last = '';
-  const out = await record(32, campus, {}, (s, t, dt) => {
+  const out = await record(30, campus, {}, (s, t, dt) => {
     bank += dt;
     let braking = false;
     while (bank > 1e-6) {
-      const i = plan(t);
+      const i = plan();
       if (t < 1) i.push = i.pop = false;
       braking = i.brake;
       k.step(1 / 120, i);
       if (Math.abs(k.pos.x) > 0.02 && k.mode === 'ground' && -k.pos.z > 15) { k.pos.x *= 0.98; k.yaw *= 0.97; k.vel.x *= 0.97; }
-      for (const e of k.events.splice(0)) { score.handle(e); s.event(e.type, e); if (e.type !== 'hold') log.push(`${t.toFixed(2)} ${e.type} ${'name' in e ? e.name : 'reason' in e ? e.reason : ''} @${(-k.pos.z).toFixed(1)}`); }
+      for (const e of k.events.splice(0)) { score.handle(e); s.event(e.type, e); if (e.type === 'bail') fell = true; if (e.type !== 'hold') log.push(`${t.toFixed(2)} ${e.type} ${'name' in e ? e.name : 'reason' in e ? e.reason : ''} @${(-k.pos.z).toFixed(1)}`); }
       score.step(1 / 120, k.mode === 'ground' && !k.manual);
       bank -= 1 / 120;
     }

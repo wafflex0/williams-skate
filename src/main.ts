@@ -17,7 +17,7 @@ import { Rider } from './rider';
 import { buildScene } from './scene';
 import { Scoring } from './scoring';
 import { idleInput, Skater, type SkateInput } from './skater';
-import { createSound } from './sound';
+import { createSound, type WorldInfo } from './sound';
 import { tuning } from './tuning';
 import { loadCampus, type CampusLevel } from './world/campus';
 import { browserReader } from './world/data';
@@ -64,7 +64,7 @@ async function start() {
   try { scoring.best = Number(localStorage.getItem(BEST_KEY)) || 0; } catch { /* storage blocked */ }
   let savedBest = scoring.best;
   const input = new Input();
-  const sound = createSound({ level });
+  const sound = createSound({ level }), around: WorldInfo = { camera: chase.camera };
   const map = 'campus' in level ? new Minimap($('map') as HTMLCanvasElement, level as CampusLevel) : null;
   let paused = false, ready = false;
   let last = 0, work = 0; // when the last frame began, and our script time in it
@@ -214,7 +214,8 @@ async function start() {
     }
     perf.frame(ms, work);               // the time up to this frame belongs to what the last one did
     draw(dt);
-    sound.update(dt, skater, scoring, { camera: chase.camera, braking: i.brake });
+    around.braking = i.brake;
+    sound.update(dt, skater, scoring, around);
     work = performance.now() - now;
     perf.note(world.busy());
     perf.note(view.tune(ms / 1000));

@@ -41,7 +41,7 @@ for n, x in sounds.items():
     check(abs(x.mean()) < .002, f'{n}: offset')
     check(a.get('voices', 0) <= 24, f'{n}: too many voices')
 
-rolls = [s for s in ('asphalt', 'concrete', 'brick', 'wood', 'grass') if f'roll-{s}-4' in sounds]
+rolls = [s for s in ('asphalt', 'concrete', 'brick', 'wood', 'grass') if all(f'roll-{s}-{v}' in sounds for v in (2, 4, 7))]
 for s in rolls:
     c = [centroid(sounds[f'roll-{s}-{v}'][RATE // 2:]) for v in (2, 4, 7)]
     l = [db(np.sqrt((sounds[f'roll-{s}-{v}'][RATE // 2:] ** 2).mean())) for v in (2, 4, 7)]

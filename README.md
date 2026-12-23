@@ -25,6 +25,7 @@ Hills, streets, paths, steps, buildings and trees stand where they do in William
 | R / T | Back / none | Reset here / back to start |
 | 1 to 5 | | Jump to another part of campus |
 | H / Tab | Start / none | Help / tuning panel |
+| M | | Sound on or off |
 | P / C / B | | Frame time readout / copy it as text / 30 second benchmark |
 
 Approach a rail straight for a 50-50, or turn sideways before you touch it for a boardslide.
@@ -42,6 +43,7 @@ If it stutters: press P for the readout, or B for the benchmark, then paste the 
 ## For developers
 
 - `src/world/`: the mapped campus: ground, buildings, steps, trees. `materials.ts` is the one place it gets its surfaces
+- `src/sound/`: all sound, made in code with no files. The top of `index.ts` explains the calls and the volume settings. `node scripts/sound-check.cjs` renders it without speakers, measures it and draws spectrograms
 - `src/campus/`: dresses the map for the game. `scene.ts` puts everything together, `cover.ts` knows what grows at every point, `trees.ts` picks a model for each mapped tree, `furniture.ts` sets out lamps and benches
 - `src/art/farShadow.ts`: the shade of buildings and trees beyond the skater's own shadow map, drawn once while loading
 - `src/art/`: everything about the look. Start with the comments at the top of `materials.ts`, `trees.ts`, `scatter.ts`, `planting.ts`, `ground.ts`, `props.ts` and `pipeline.ts`

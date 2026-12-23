@@ -16,6 +16,8 @@ interface Recipe {
   n: number;
   /** Loops are this many seconds long. */
   loop?: number;
+  /** Pressed against a soft ceiling this hard, which gives a blow its weight. */
+  drive?: number;
   make(r: Rng, rate: number, version: number): Signal | [Signal, Signal];
 }
 const HI = 44100, LO = 22050, EDGE = 0.35;
@@ -154,7 +156,7 @@ export const recipes = {
     return d;
   }) },
   wood: { rate: HI, n: 1, loop: 8, make: loopOf(8, (s, r, rate) => {
-    const d = filter(noise(s, rate, r), rate, 'low', 420, 0.6);
+    const d = filter(filter(noise(s, rate, r), rate, 'low', 620, 0.6), rate, 'high', 95);
     mix(d, filter(noise(s, rate, r), rate, 'band', 1300, 0.7), 0.1);
     return mix(d, filter(grains(s, rate, 18, r, 2), rate, 'low', 600, 0.8), 1.2);
   }) },
@@ -213,7 +215,7 @@ export const recipes = {
   }) },
 
   // ---- single sounds of the board
-  pop: { rate: HI, n: 5, make: (r, rate) => {
+  pop: { rate: HI, n: 5, drive: 3, make: (r, rate) => {
     const d = silence(0.42, rate);
     burst(d, rate, 0.001, 2.4, 0.0035, 'high', 850, 0.7, r);
     burst(d, rate, 0.001, 1.1, 0.013, 'band', 1900, 0.8, r);
@@ -229,7 +231,7 @@ export const recipes = {
     strike(d, rate, 0.05, 0.1, DECK, r);
     return d;
   } },
-  catch: { rate: HI, n: 5, make: (r, rate) => {
+  catch: { rate: HI, n: 5, drive: 2, make: (r, rate) => {
     const d = silence(0.3, rate);
     for (const [at, k] of [[0.001, 1], [r.range(0.018, 0.05), 0.75]]) {
       burst(d, rate, at, 1.4 * k, 0.009, 'low', 1100, 0.7, r);
@@ -239,8 +241,8 @@ export const recipes = {
     }
     return d;
   } },
-  land: { rate: HI, n: 6, make: (r, rate) => { const d = silence(0.4, rate); wheelsDown(d, rate, r, DECK, 1); return d; } },
-  landWood: { rate: HI, n: 4, make: (r, rate) => {
+  land: { rate: HI, n: 6, drive: 2.6, make: (r, rate) => { const d = silence(0.4, rate); wheelsDown(d, rate, r, DECK, 1); return d; } },
+  landWood: { rate: HI, n: 4, drive: 2.2, make: (r, rate) => {
     const d = silence(0.55, rate);
     wheelsDown(d, rate, r, DECK, 0.55);
     strike(d, rate, 0.002, 0.75, HOLLOW, r);
@@ -255,7 +257,7 @@ export const recipes = {
     return d;
   } },
   /** One axle over a joint. */
-  joint: { rate: HI, n: 7, make: (r, rate) => {
+  joint: { rate: HI, n: 7, drive: 1.8, make: (r, rate) => {
     const d = silence(0.11, rate);
     burst(d, rate, 0.0005, 1.3, 0.0032, 'low', 3400, 0.7, r);
     strike(d, rate, 0.0005, 0.5, [[172, 0.018, 0.9], [335, 0.015, 0.8], [735, 0.011, 0.7], [1520, 0.008, 0.45], [2700, 0.005, 0.25]], r, 0.1);
@@ -263,7 +265,7 @@ export const recipes = {
     return d;
   } },
   /** The loose board knocking about. */
-  knock: { rate: HI, n: 7, make: (r, rate) => {
+  knock: { rate: HI, n: 7, drive: 2, make: (r, rate) => {
     const d = silence(0.35, rate);
     burst(d, rate, 0.001, 1.3, 0.004, 'band', r.range(900, 2400), 0.7, r);
     strike(d, rate, 0.001, 0.6, DECK, r, 0.12);
@@ -271,7 +273,7 @@ export const recipes = {
     if (r.next() < 0.6) burst(d, rate, r.range(0.04, 0.09), 0.7, 0.004, 'low', 1700, 0.7, r);
     return d;
   } },
-  metalHit: { rate: HI, n: 4, make: (r, rate) => {
+  metalHit: { rate: HI, n: 4, drive: 2.2, make: (r, rate) => {
     const d = silence(0.9, rate);
     for (const [at, k] of [[0.001, 1], [r.range(0.012, 0.03), 0.6]]) {
       burst(d, rate, at, 1.1 * k, 0.003, 'high', 1500, 0.7, r);
@@ -281,7 +283,7 @@ export const recipes = {
     }
     return d;
   } },
-  stoneHit: { rate: HI, n: 4, make: (r, rate) => {
+  stoneHit: { rate: HI, n: 4, drive: 2.4, make: (r, rate) => {
     const d = silence(0.35, rate);
     for (const [at, k] of [[0.001, 1], [r.range(0.01, 0.028), 0.7]]) {
       burst(d, rate, at, 1.6 * k, 0.006, 'low', 3200, 0.7, r);
@@ -304,7 +306,7 @@ export const recipes = {
     const body = filter(d.slice(), rate, 'band', r.range(1300, 1700), 3);
     return mix(body, filter(d, rate, 'band', r.range(2600, 3300), 4), 0.7);
   } },
-  push: { rate: HI, n: 6, make: (r, rate) => {
+  push: { rate: HI, n: 6, drive: 1.5, make: (r, rate) => {
     const d = silence(0.42, rate);
     burst(d, rate, 0.001, 0.8, 0.008, 'low', 1300, 0.7, r);
     strike(d, rate, 0.001, 0.18, [[125, 0.018, 1], [260, 0.01, 0.4]], r);
@@ -318,14 +320,14 @@ export const recipes = {
     return d;
   } },
   /** The pushing foot steps back on the grip tape. */
-  foot: { rate: HI, n: 5, make: (r, rate) => {
+  foot: { rate: HI, n: 5, drive: 1.5, make: (r, rate) => {
     const d = silence(0.22, rate);
     burst(d, rate, 0.001, 1.5, 0.008, 'low', 900, 0.7, r);
     strike(d, rate, 0.001, 0.34, DECK.slice(0, 4), r);
     mix(d, scuff(0.07, rate, r, 2400, 4800, 1), 0.14, Math.round(0.01 * rate));
     return d;
   } },
-  body: { rate: HI, n: 3, make: (r, rate) => {
+  body: { rate: HI, n: 3, drive: 1.6, make: (r, rate) => {
     const d = silence(0.6, rate);
     for (const [at, k] of [[0.001, 1], [r.range(0.09, 0.16), 0.6]]) {
       burst(d, rate, at, 2.2 * k, 0.026, 'low', 330, 0.8, r);
@@ -470,6 +472,8 @@ export function render(name: SoundName, version = 0): Take {
       const out = Math.round(0.012 * o.rate);
       for (let i = 0; i < out; i++) d[d.length - 1 - i] *= i / out;
       d[0] = 0;
+      scale(d, 1 / peak(d));
+      if (o.drive) for (let i = 0; i < d.length; i++) d[i] = Math.tanh(d[i] * o.drive);
       scale(d, 0.9 / peak(d));
     }
     channels[c] = d;

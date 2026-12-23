@@ -21,7 +21,7 @@ export class Music {
   /** Call several times a second. Notes are placed ahead of time, so it need not be exact. */
   update(dt: number, on: boolean) {
     const now = this.m.ctx.currentTime;
-    this.dust.set(dt, on ? 0.13 : 0, 1, 6000, 0, 0.3);
+    this.dust.set(dt, on ? 0.045 : 0, 1, 6000, 0, 0.3);
     if (!on) { this.on = false; return; }
     if (!this.on || this.next < now - 1) { this.on = true; this.step = 0; this.next = now + 0.15; }
     while (this.next < now + AHEAD) { this.play(this.step, this.next + (this.step % 2 ? SWING * STEP : 0)); this.step++; this.next += STEP; }
