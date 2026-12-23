@@ -45,6 +45,7 @@ import { sunDirection } from './sun';
  *   litter      0..1, how much of the ground is under fallen leaves (grass, dirt, asphalt...)
  *   blend       true reads a vec2 attribute `aBlend` per vertex on grass:
  *               x = bare dirt 0..1, y = fallen leaves 0..1. Use it for terrain.
+ *   metalness   0..1 share of bare metal shine for 'metal', default 1; painted cladding about 0.3
  *   side, offset  THREE.Side, and polygonOffset units for ground laid over ground
  *
  * Tiling is broken up two ways: the soft grounds (asphalt, concrete, grass, leaves,
@@ -67,6 +68,7 @@ export interface SurfaceOptions {
   side?: THREE.Side;
   offset?: number;
   damp?: number;
+  metalness?: number;
 }
 
 interface Spec { cracks?: boolean; size: number; bump: number; macro: number; soft?: boolean; roof?: boolean; metal?: number; rough?: number }
@@ -95,7 +97,7 @@ const specs: Record<MaterialKind, Spec> = {
 export const LAWN_GLSL = /* glsl */`
 vec3 lawnColour(vec2 p) {
   vec4 a = textureLod(tNoise, p / 37.0, 0.0), b = textureLod(tNoise, p / 6.3 + 0.4, 0.0);
-  vec3 g = mix(vec3(0.060, 0.158, 0.020), vec3(0.150, 0.285, 0.034), clamp(a.r * 0.75 + b.g * 0.5 - 0.12, 0.0, 1.0));
+  vec3 g = mix(vec3(0.058, 0.128, 0.026), vec3(0.142, 0.222, 0.046), clamp(a.r * 0.75 + b.g * 0.5 - 0.12, 0.0, 1.0));
   g *= 1.0 + 0.09 * smoothstep(-0.25, 0.25, sin(dot(p, vec2(0.34, 0.94)) * 2.6));
   return g;
 }`;
@@ -335,7 +337,7 @@ const FRAG_MAP = /* glsl */`
   diffuseColor.rgb *= aCol;
 `;
 const FRAG_ROUGH = /* glsl */`
-  float roughnessFactor = mix(clamp(aNra.b * uArt.w + aRoughAdd, 0.08, 1.0), 0.09, aWet * 0.95);
+  float roughnessFactor = mix(clamp(aNra.b * uArt.w + aRoughAdd, 0.08, 1.0), 0.13, aWet * 0.95);
 `;
 const FRAG_NORMAL = /* glsl */`
 {
@@ -351,7 +353,7 @@ const FRAG_AO = /* glsl */`
   reflectedLight.directDiffuse *= mix(1.0, aAo, 0.45);
   reflectedLight.directSpecular *= aAo;
   #ifdef ART_DAMP
-    reflectedLight.directSpecular *= 1.0 - 0.94 * aWet;     // the sun itself never glares out of a puddle
+    reflectedLight.directSpecular *= 1.0 - 0.97 * aWet; reflectedLight.indirectSpecular *= 1.0 - 0.6 * aWet;     // the sun itself never glares out of a puddle
   #endif
   #ifdef ART_CRACKS
     reflectedLight.directSpecular *= 0.6;
@@ -359,7 +361,7 @@ const FRAG_AO = /* glsl */`
   #ifdef ART_GRASS
   { // the same light through the leaves that the blades have
     float gAgainst = max(0.0, dot(-geometryViewDir, normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz)));
-    reflectedLight.directDiffuse *= 1.0 + vec3(1.55, 1.35, 0.55) * 0.55 * (0.30 + 1.2 * gAgainst * gAgainst);
+    reflectedLight.directDiffuse *= 1.0 + vec3(1.30, 1.15, 0.50) * 0.55 * (0.30 + 1.2 * gAgainst * gAgainst);
     reflectedLight.directSpecular *= 0.15; reflectedLight.indirectSpecular *= 0.2;
   }
   #endif
@@ -375,7 +377,7 @@ export function surface(kind: MaterialKind, o: SurfaceOptions = {}): THREE.MeshS
   if (!map) throw new Error(`Call loadMaterials() before surface('${kind}')`);
   const s = specs[kind];
   const m = new THREE.MeshStandardMaterial({
-    color: o.tint ?? 0xffffff, metalness: s.metal ?? 0, roughness: 1,
+    color: o.tint ?? 0xffffff, metalness: s.metal ? o.metalness ?? s.metal : 0, roughness: 1,
     vertexColors: o.vertexColors ?? false, side: o.side ?? THREE.FrontSide,
   });
   if (o.offset) { m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = o.offset; }
@@ -455,6 +457,9 @@ export type Finish = keyof typeof finishes;
 export const finishNames = Object.keys(finishes) as Finish[];
 export const finish = (name: Finish): THREE.MeshStandardMaterial => finishes[name]();
 
+/** Two sheets of glass with coatings throw back about three times what one bare surface does. */
+const PANES = '#include <lights_fragment_end>\nif (roughnessFactor < 0.3) reflectedLight.indirectSpecular *= 3.4;';
+
 /**
  * Panes of an ordinary window in one quad: sash bars, a room behind, and blinds let down to different heights.
  * UVs in metres from the middle of the window.
@@ -462,7 +467,7 @@ export const finish = (name: Finish): THREE.MeshStandardMaterial => finishes[nam
 export function sashWindow(): THREE.MeshStandardMaterial {
   const key = 'sash', old = cache.get(key);
   if (old) return old;
-  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.06, envMapIntensity: 3 });
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.06 });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.tNoise = { value: noiseTexture() };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${VERT_HEAD}`).replace('#include <project_vertex>', VERT);
@@ -483,7 +488,8 @@ export function sashWindow(): THREE.MeshStandardMaterial {
       .replace('#include <normal_fragment_maps>', `{
         vec4 w = texture2D(tNoise, vec2(vArtPos.x + vArtPos.z, vArtPos.y) / 9.0);
         normal = normalize(normal + (w.xyz - 0.5) * 0.05);
-      }`);
+      }`)
+      .replace('#include <lights_fragment_end>', PANES);
   };
   m.customProgramCacheKey = () => 'art:sash';
   cache.set(key, m);
@@ -491,11 +497,12 @@ export function sashWindow(): THREE.MeshStandardMaterial {
 }
 
 /** Window glass: dark room behind, sky reflection in front, each pane very slightly out of true. */
-export function glass(tint: THREE.ColorRepresentation = 0x1a2024): THREE.MeshStandardMaterial {
-  const key = `glass${new THREE.Color(tint).getHexString()}`;
+/** With `vertexColors` the panes take their tint from the geometry instead. */
+export function glass(tint: THREE.ColorRepresentation = 0x1a2024, vertexColors = false): THREE.MeshStandardMaterial {
+  const key = `glass${vertexColors}${new THREE.Color(tint).getHexString()}`;
   const old = cache.get(key);
   if (old) return old;
-  const m = new THREE.MeshStandardMaterial({ color: tint, roughness: 0.06, metalness: 0.0, envMapIntensity: 2.2 });
+  const m = new THREE.MeshStandardMaterial({ color: tint, roughness: 0.06, metalness: 0, vertexColors });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.tNoise = { value: noiseTexture() };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${VERT_HEAD}`).replace('#include <project_vertex>', VERT);
@@ -504,7 +511,8 @@ export function glass(tint: THREE.ColorRepresentation = 0x1a2024): THREE.MeshSta
       .replace('#include <normal_fragment_maps>', `{
         vec4 w = texture2D(tNoise, vec2(vArtPos.x + vArtPos.z, vArtPos.y) / 9.0);
         normal = normalize(normal + (w.xyz - 0.5) * 0.05);
-      }`);
+      }`)
+      .replace('#include <lights_fragment_end>', PANES);
   };
   m.customProgramCacheKey = () => 'art:glass';
   cache.set(key, m);

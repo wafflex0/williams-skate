@@ -222,12 +222,12 @@ const FLOWERS = /* glsl */`
   vec2 apart = sprig < 0.5 ? vec2(0.0) : vec2(cos(own * 6.283), sin(own * 6.283)) * (0.05 + 0.07 * own);
   float dist = distance(cameraPosition.xz, aA.xz), r1 = fract(aB.x * 57.31), r2 = fract(aB.x * 91.7);
   float tall = step(0.70, r1), size = (tall > 0.5 ? 0.13 : 0.050) * aA.w * (0.62 + 0.75 * own) * (1.0 + 0.5 * smoothstep(4.0, 16.0, dist));
-  float h = mix(0.18, 0.46, aB.y) * (0.62 + 0.3 * r2 + 0.36 * own) * aA.w * smoothstep(uRing.y, uRing.y * 0.75, dist);
+  float h = mix(0.09, 0.44, aB.y) * (0.62 + 0.3 * r2 + 0.36 * own) * aA.w * smoothstep(uRing.y, uRing.y * 0.75, dist);
   vec3 root = vec3(aA.x + apart.x, aA.y, aA.z + apart.y);
   vec2 toCam = normalize(cameraPosition.xz - aA.xz); vec3 side = vec3(toCam.y, 0.0, -toCam.x);
   vec3 up = tall > 0.5 ? vec3(0.0, 1.0, 0.0) : normalize(vec3(-toCam.x * 0.75, 0.66, -toCam.y * 0.75));
   float head = kind01, lift = head > 0.5 ? h : h * position.y;
-  vec3 local = head > 0.5 ? side * position.x * size + up * (position.y - (tall > 0.5 ? 0.35 : 0.5)) * size : side * position.x * (0.0028 + 0.0007 * dist) * (1.0 - 0.4 * position.y);
+  vec3 local = head > 0.5 ? side * position.x * size + up * (position.y - (tall > 0.5 ? 0.35 : 0.5)) * size : side * position.x * (0.0038 + 0.0010 * dist) * (1.0 - 0.4 * position.y);
   vec3 pushed = part(root, lift);
   #define BLOW(T) vec3(wind(aA.xz, T) * lift * 0.8, lift).xzy
   vec3 transformed = root + local + BLOW(uTime) + pushed;
@@ -257,7 +257,7 @@ function material(r: Ring, broad: number) {
         if (tx.a * (1.0 + ${r.kind === 'leaves' ? '0.35' : '(vSuv.x > 0.5 ? 0.12 : 0.35)'} * clamp(log2(max(fw.x, fw.y)), 0.0, 4.0)) < 0.42) discard;
         diffuseColor.rgb = tx.rgb * vTint;` : 'diffuseColor.rgb = vTint;')
       .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1.0 + vec3(1.55, 1.35, 0.55) * vThrough;');
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1.0 + vec3(1.30, 1.15, 0.50) * vThrough;');
   };
   m.customProgramCacheKey = () => `scatter:${r.kind}`;
   return m;
@@ -292,7 +292,7 @@ export class Scatter {
     const list: [Ring, number, THREE.BufferGeometry][] = [
       [{ kind: 'grass', inner: 0, outer: r0, spacing: s0 }, 1, fan(q.grassBlades, true)],
       [{ kind: 'grass', inner: r0, outer: r1, spacing: s1 }, (s1 / s0) * 0.95, fan(q.grassBlades, false)],
-      [{ kind: 'grass', inner: r1, outer: r2, spacing: s2 }, (s2 / s0) * 0.8, fan(Math.round(q.grassBlades * 0.75), false)],
+      [{ kind: 'grass', inner: r1, outer: r2, spacing: s2 }, (s2 / s0) * 1.0, fan(Math.round(q.grassBlades * 0.55), false)],
       [{ kind: 'leaves', inner: 0, outer: r1, spacing: s1 }, 1, leaf],
       [{ kind: 'flowers', inner: 0, outer: r1, spacing: s1 }, 1, flower],
     ];

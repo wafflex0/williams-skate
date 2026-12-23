@@ -19,6 +19,8 @@ export interface World {
   tour: [number, number, number][];
   /** Things the benchmark hides one by one to time them. */
   layers: [string, THREE.Object3D][];
+  /** Where one can sit. */
+  benches?: { x: number; y: number; z: number; yaw: number }[];
   /** What the last frame call did, for the hitch log. */
   busy(): string;
 }

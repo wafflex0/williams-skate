@@ -134,7 +134,8 @@ export function createSound(o: SoundOptions): Sound {
       void bank.then(async (b) => {
         if (gone) return;
         const made = new SoundStage(mine, b, o);
-        for (const n of [...b.keys()]) { made.mixer.buffers(n); await new Promise((f) => setTimeout(f)); }
+        let rest = performance.now();
+        for (const n of [...b.keys()]) { made.mixer.buffers(n); if (performance.now() - rest > 8) { await new Promise((f) => setTimeout(f)); rest = performance.now(); } }
         if (gone) return;
         made.mixer.still(true);
         made.mixer.volumes(soundSettings.all(), 0.15);

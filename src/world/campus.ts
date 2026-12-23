@@ -1,5 +1,6 @@
 import { DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, LOD, Mesh, MeshStandardMaterial, SRGBColorSpace } from 'three';
 import type { Level, Post, TriMesh } from '../level';
+import type { Rail } from '../park';
 import { addBuilding, BuildingMeshes, inside } from './buildings';
 import { loadWorld, type CampusData, type Reader, type World } from './data';
 import { islands, markings } from './details';
@@ -8,6 +9,7 @@ import { extraTrees, hedges, type ExtraTree, type PlantingData } from './plantin
 import { spots } from './spots';
 import { MeshBuilder } from './geometry';
 import { CampusGround, groundMeshes } from './ground';
+import { addLandmark, append, builtSteps, landmarkCover, sinkGround } from './landmarks';
 import { farColor, worldMaterial, type WorldKind } from './materials';
 import { treesOf, trunkRadius, type Tree } from './trees';
 
@@ -19,6 +21,8 @@ export interface CampusLevel extends Level {
   /** Invented extras: more trees, and areas for grass, flowers, shrubs and hedges. Null when switched off. */
   planting: PlantingData | null;
   extraTrees: ExtraTree[];
+  /** True on the steps, porches and terraces of the landmark models, which stand on open ground. */
+  underSteps(x: number, z: number): boolean;
 }
 
 const mesh = (b: MeshBuilder, kind: WorldKind, cast: boolean) => {
@@ -32,7 +36,7 @@ const mesh = (b: MeshBuilder, kind: WorldKind, cast: boolean) => {
 const tri = (b: MeshBuilder, surface: TriMesh['surface']): TriMesh => ({ positions: new Float32Array(b.positions), indices: new Uint32Array(b.indices), surface });
 
 /** Tiles whose centre is farther than this show their simple version. A tile's corner is 181 m from its centre. */
-const NEAR = 310;
+const NEAR = 270;
 
 /** A tile's ground from afar: a coarse sheet with the streets and paths painted on. */
 function farGround(world: World, index: number, ground: CampusGround): Mesh {
@@ -164,8 +168,10 @@ export async function loadCampus(read: Reader, onProgress?: (done: number) => vo
   const ground = new CampusGround(world);
   const scenery = new Group();
   scenery.name = 'campus';
-  const meshes: TriMesh[] = [], posts: Post[] = [], trees: Tree[] = [];
+  const meshes: TriMesh[] = [], rails: Rail[] = [], posts: Post[] = [], trees: Tree[] = [];
 
+  campus.steps = campus.steps.filter((s) => !builtSteps.has(s.id));
+  const underRoof = landmarkCover(campus.buildings, ground), underSteps = sinkGround(ground, world.breaks);
   const paint = markings(campus, ground);
   const lods: LOD[] = [];
   let rest = performance.now();
@@ -175,12 +181,14 @@ export async function loadCampus(read: Reader, onProgress?: (done: number) => vo
     const near = new Group(), far = new Group();
     for (const [k, b] of groundMeshes(world, i, ground)) near.add(mesh(b, campus.kinds[k] as WorldKind, false));
     const full = new BuildingMeshes(), plain = new BuildingMeshes(true);
-    for (const b of mine) { addBuilding(full, b, ground); addBuilding(plain, b, ground); }
+    const shade = new MeshBuilder();
+    for (const b of mine) if (!addLandmark(b, ground, full, plain, { shade, meshes, rails })) { addBuilding(full, b, ground); addBuilding(plain, b, ground); }
     for (const [kind, b] of full.parts) if (!b.empty) near.add(mesh(b, kind, false));
     const lines = paint.get(`${t.tx},${t.tz}`);
     if (lines) near.add(mesh(lines, 'paint', false));
+    if (!full.shell.empty) meshes.push(tri(full.shell, 'concrete'));
+    append(full.shell, shade);
     if (!full.shell.empty) {
-      meshes.push(tri(full.shell, 'concrete'));
       // One bare shell throws the shadows, so shadow passes skip windows, trim and materials.
       const caster = mesh(full.shell, 'caster', true);
       caster.receiveShadow = false;
@@ -198,7 +206,7 @@ export async function loadCampus(read: Reader, onProgress?: (done: number) => vo
     lods.push(lod);
     scenery.add(lod);
 
-    const here = treesOf(world, i);
+    const here = treesOf(world, i).filter((t) => !underRoof(t.x, t.z));
     trees.push(...here);
     for (const q of here) posts.push({ x: q.x, y: q.y - 0.5, z: q.z, radius: trunkRadius(q), height: Math.min(4, q.height * 0.5) + 0.5 });
     tileEvent('build', lod.name, started);
@@ -228,7 +236,7 @@ export async function loadCampus(read: Reader, onProgress?: (done: number) => vo
   return {
     id: 'campus', title: 'Williams College', hint: 'Skate the real campus: its hills, paths, stairs and walls, where they are in Williamstown.',
     spawn: starts[0], spots: starts,
-    solids: [], rails: [...built.rails, ...raised.rails], gaps: built.gaps, ground, meshes, posts, scenery, campus, trees, planting: world.planting, extraTrees: extra,
+    solids: [], rails: [...rails, ...built.rails, ...raised.rails], gaps: built.gaps, ground, meshes, posts, scenery, campus, trees, planting: world.planting, extraTrees: extra, underSteps,
     contains: (p) => [-3, 3].every((d) => ground.has(p.x + d, p.z) && ground.has(p.x, p.z + d)) && p.y > ground.heightAt(p.x, p.z) - 3,
     fog: [250, 3200],
     placeAt: namer(campus),
