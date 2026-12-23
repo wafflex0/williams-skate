@@ -12,7 +12,7 @@ export type WorldKind =
 
 /** Flat colours: distant ground is painted with them, and tests that load no pictures use them everywhere. */
 const plain: Record<WorldKind, { color: number; roughness?: number; metalness?: number }> = {
-  asphalt: { color: 0x6b6a68 },
+  asphalt: { color: 0x5f5e5d },
   concrete: { color: 0xaaa79f },
   brickPaving: { color: 0x82645a },
   grass: { color: 0x68883a },
@@ -54,7 +54,7 @@ const level = (r: number, g: number, b: number, dim: number) => new Color(dim / 
 const pull: Partial<Record<WorldKind, number>> = { trim: -1, paint: -1, glass: -2, tintGlass: -2, sash: -2 };
 
 const art: Partial<Record<WorldKind, [MaterialKind, SurfaceOptions]>> = {
-  asphalt: ['asphalt', { litter: 0.02 }],
+  asphalt: ['asphalt', { litter: 0.02, tint: 0xdadade }],
   concrete: ['concrete', { litter: 0.02, tint: 0xe6e0d4 }],
   brickPaving: ['paving', { litter: 0.04 }],
   grass: ['grass', { litter: 0.03, blend: true }],

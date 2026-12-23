@@ -68,3 +68,19 @@ export function tidyGround(world: World): number {
   }
   return changed;
 }
+
+/**
+ * Chapin Hall Drive by the lane to Schapiro Hall: the survey's top of the bank and a guessed flight of steps (s41)
+ * put a 0.35 m hump in the edge of the road. The road runs level there, so the bank starts at road height.
+ */
+export function levelChapinDrive(world: World) {
+  const t = world.tiles.find((q) => q.tx === -1 && q.tz === -1), { tile, cell, steps } = world.campus;
+  if (!t || cell !== 1) return;
+  const road = (z: number) => -1.55 - ((z + 113) / 9) * 0.17;
+  for (let z = -114; z <= -103; z++) for (let x = -52; x <= -46; x++) {
+    const i = (z + tile) * (tile + 1) + x + tile;
+    if (t.heights[i] > road(z) - 0.02) t.heights[i] = Math.min(t.heights[i], road(z) - Math.max(0, x + 48) * 0.06);
+  }
+  const s = steps.find((q) => q.id === 's41');
+  if (s) { s.hi = road(s.b[1]) - 0.05; s.n = 4; }
+}
