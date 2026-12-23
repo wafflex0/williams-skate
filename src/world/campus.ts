@@ -32,7 +32,7 @@ const mesh = (b: MeshBuilder, kind: WorldKind, cast: boolean) => {
 const tri = (b: MeshBuilder, surface: TriMesh['surface']): TriMesh => ({ positions: new Float32Array(b.positions), indices: new Uint32Array(b.indices), surface });
 
 /** Tiles whose centre is farther than this show their simple version. A tile's corner is 181 m from its centre. */
-const NEAR = 310;
+const NEAR = 270;
 
 /** A tile's ground from afar: a coarse sheet with the streets and paths painted on. */
 function farGround(world: World, index: number, ground: CampusGround): Mesh {
