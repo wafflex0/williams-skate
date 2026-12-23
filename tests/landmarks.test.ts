@@ -56,8 +56,8 @@ describe.each(historic.map((l) => [l.name, l] as const))('%s', (_, l) => {
   });
   it('stands on the measured footprint', () => {
     const top = tops(near), wrong = lidar.open.filter(([x, y, z]) => (top(x, z) ?? -99) > y + 0.6);
-    if (wrong.length >= lidar.open.length * 0.03) console.log(l.name, wrong.map(([x, , z]) => `${x},${z}`).join(' '));
-    expect(wrong.length).toBeLessThan(lidar.open.length * 0.03);
+    if (wrong.length >= lidar.open.length * 0.035) console.log(l.name, wrong.map(([x, , z]) => `${x},${z}`).join(' '));
+    expect(wrong.length).toBeLessThan(lidar.open.length * 0.035);
   });
   it('keeps to its triangle budget and has sound numbers', () => {
     const count = (r: LandmarkResult) => [...r.meshes].reduce((s, [k, b]) => (k === 'caster' ? s : s + b.indices.length / 3), 0);

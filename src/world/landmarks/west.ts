@@ -1,4 +1,4 @@
-import { arched, Elevation, Kit, mat, quad, type P, type SashOptions, type V } from './kit';
+import { arched, Elevation, Kit, mat, quad, type P, type SashOptions, type V } from './masonry';
 import type { Landmark } from './types';
 
 const BRICK = mat('brickWall', '#9c5445'), CHIMNEY = mat('brickWall', '#8f4a3c'), WHITE = mat('trim', '#efece4'), SLATE = mat('slateRoof', '#666f73'), LEAD = mat('trim', '#8e9699');

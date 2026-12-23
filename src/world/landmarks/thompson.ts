@@ -1,4 +1,4 @@
-import { arched, archCurve, between, Elevation, GLASS, Kit, mat, quad, type Mat, type P, type V } from './kit';
+import { arched, archCurve, between, Elevation, GLASS, Kit, mat, quad, type Mat, type P, type V } from './masonry';
 import type { Landmark } from './types';
 
 const RUBBLE = mat('stoneWall', '#817f79'), STONE = mat('trim', '#cfc3aa'), SLATE = mat('slateRoof', '#4c5257'), COPPER = mat('trim', '#86a593');

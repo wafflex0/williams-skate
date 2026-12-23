@@ -1,4 +1,4 @@
-import { Elevation, Kit, mat, quad, type Mat, type P, type V } from './kit';
+import { Elevation, Kit, mat, quad, type Mat, type P, type V } from './masonry';
 import type { Landmark } from './types';
 
 const BRICK = mat('brickWall', '#7d4a41'), STONE = mat('trim', '#d2c9b6'), SLATE = mat('slateRoof', '#5c5d5a'), LEAD = mat('flatRoof', '#93928c'), COPPER = mat('trim', '#789a8b');
