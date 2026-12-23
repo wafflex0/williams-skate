@@ -1,8 +1,8 @@
 import { arched, archCurve, between, Elevation, GLASS, Kit, mat, quad, type Mat, type P, type V } from './kit';
 import type { Landmark } from './types';
 
-const TAN = mat('brickWall', '#b5834f'), RED = mat('trim', '#74493b'), MARBLE = mat('stoneWall', '#d9d5c9'), PALE = mat('brickWall', '#c79c68');
-const NEW = mat('brickWall', '#9d604b'), BAND = mat('trim', '#c9c0ae'), SLATE = mat('slateRoof', '#50565c'), FLAT = mat('flatRoof', '#9a9a96');
+const TAN = mat('brickWall', '#b4794e'), RED = mat('trim', '#74493b'), MARBLE = mat('stoneWall', '#d9d5c9'), PALE = mat('brickWall', '#c68f62');
+const NEW = mat('brickWall', '#b07a67'), BAND = mat('trim', '#c9c0ae'), SLATE = mat('slateRoof', '#50565c'), FLAT = mat('flatRoof', '#9a9a96');
 const FRAME = mat('trim', '#33241d'), DOOR = mat('trim', '#8a5a34'), COPPER = mat('trim', '#7fa392'), GRANITE = mat('trim', '#b9b4aa'), IRON = mat('trim', '#1d1f20');
 
 const FOOT = -1.4;
