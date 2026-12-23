@@ -1,8 +1,9 @@
 """The parts of public/assets/ that are drawn by code: road cracks and wildflower heads.
+Also cuts three plants out of one of Fuji Drift's sheets (MIT, see THIRD_PARTY_NOTICES.md).
 
-Usage: python3 scripts/drawn-art.py
+Usage: python3 scripts/drawn-art.py [path to fuji-drift/assets/world]
 """
-import math, os
+import math, os, sys
 import numpy as np
 from PIL import Image, ImageDraw
 
@@ -45,12 +46,12 @@ def cracks():
 
 
 def flowers():
-    """Eight heads of late-season New England wildflowers: four asters, two goldenrods, two seed heads."""
+    """Eight heads of late-season New England wildflowers: two asters, daisy, black-eyed Susan, two goldenrods, two seed heads."""
     C = 512; out = Image.new('RGBA', (C * 8, C)); r = np.random.default_rng(4)
     for k in range(8):
         im = Image.new('RGBA', (C, C)); d = ImageDraw.Draw(im)
         if k < 4:
-            petal = [(140, 104, 196), (168, 120, 206), (236, 232, 240), (120, 92, 184)][k]
+            petal = [(140, 104, 196), (168, 120, 206), (240, 238, 236), (238, 172, 28)][k]
             for ring in (0, 1):
                 for i in range(17):
                     a = 2 * math.pi * (i + ring * .5) / 17 + r.normal(0, .05); L = C * (.45 - .05 * ring) * (1 + r.normal(0, .06)); w = C * .036
@@ -59,7 +60,7 @@ def flowers():
                     d.polygon([p(L * .1, -w * .5), p(L * .6, -w), p(L * .92, -w * .7), p(L, 0), p(L * .92, w * .7), p(L * .6, w), p(L * .1, w * .5)], fill=col)
             for i in range(170):
                 a, q, s = r.random() * 6.28, r.random() ** .5 * C * .1, C * .013
-                x, y, v = C / 2 + math.cos(a) * q, C / 2 + math.sin(a) * q, int(170 + 70 * r.random())
+                x, y, v = C / 2 + math.cos(a) * q, C / 2 + math.sin(a) * q, int(170 + 70 * r.random()) if k < 3 else int(50 + 40 * r.random())
                 d.ellipse([x - s, y - s, x + s, y + s], fill=(v, int(v * .68), 30, 255))
         else:
             gold = k < 6
@@ -76,5 +77,17 @@ def flowers():
     out.resize((1024, 128), Image.LANCZOS).save(f'{OUT}/flowers.webp', quality=88, method=6)
 
 
+def understory(folder):
+    """Fern, hydrangea and flowering cushion, side by side."""
+    a = Image.open(f'{folder}/understory.webp').convert('RGBA')
+    out = Image.new('RGBA', (1536, 512))
+    for i, k in enumerate((2, 1, 3)):
+        c = a.crop((k % 2 * a.width // 2, k // 2 * a.height // 2, (k % 2 + 1) * a.width // 2, (k // 2 + 1) * a.height // 2))
+        c = c.crop(c.getchannel('A').point(lambda v: 255 * (v > 40)).getbbox()); c.thumbnail((500, 500), Image.LANCZOS)
+        out.paste(c, (i * 512 + (512 - c.width) // 2, 512 - c.height))
+    out.save(f'{OUT}/understory.webp', quality=82, method=6)
+
+
 if __name__ == '__main__':
     cracks(); flowers()
+    if len(sys.argv) > 1: understory(sys.argv[1])

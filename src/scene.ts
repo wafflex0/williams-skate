@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { surface } from './art/materials';
-import { buildPark } from './art/parkMesh';
+import { bevelBox, buildPark } from './art/parkMesh';
+import { Planting, type Zone } from './art/planting';
 import { Scatter, type Ground } from './art/scatter';
 import { buildSky, type SkyRig } from './art/sky';
 import { Props } from './art/props';
@@ -13,6 +14,7 @@ export interface World {
   frame(focus: THREE.Vector3, camera: THREE.PerspectiveCamera, time?: number): void;
 }
 
+const PATH: [number, number] = [26.2, 29.0]; // the walk through the lawn
 const FIELD_Y = -0.15; // lawn around the walled park
 
 /** The test park in its surroundings. The look itself lives in src/art/. */
@@ -32,15 +34,33 @@ export function buildScene(renderer: THREE.WebGLRenderer): World {
   for (const z of [-34, -20, -6, 8, 22, 36]) props.place('lamp', { x: 23.2, y: 0, z });
   for (const z of [-27, -13, 15, 29]) props.place('bench', { x: 23.4, y: 0, z, yaw: -Math.PI / 2 });
   props.place('bin', { x: 23.3, y: 0, z: -11 }); props.place('bin', { x: 23.3, y: 0, z: 17 });
-  props.place('bikeRack', { x: 25.2, y: 0, z: 1, yaw: Math.PI / 2 }); props.place('bikeRack', { x: 25.2, y: 0, z: 4.2, yaw: Math.PI / 2 });
+  props.place('bikeRack', { x: 24.4, y: 0, z: 1, yaw: Math.PI / 2 }); props.place('bikeRack', { x: 24.4, y: 0, z: 4.2, yaw: Math.PI / 2 });
   props.wall([{ x: 33.2, y: 0, z: -38 }, { x: 32.2, y: 0, z: -22 }, { x: 33.1, y: 0, z: -8 }, { x: 32.4, y: 0, z: 12 }, { x: 33.2, y: 0, z: 38 }], 0.75);
   scene.add(props.build());
 
-  const trees = parkTrees();
+  // A planted walk down the lawn, as on the campus: arching maples, long grass, beds and a hedge.
+  const walk = new THREE.Mesh(new THREE.PlaneGeometry(PATH[1] - PATH[0], 78).rotateX(-Math.PI / 2).translate((PATH[0] + PATH[1]) / 2, 0.012, 0), surface('asphalt', { litter: 0.14 }));
+  walk.receiveShadow = true;
+  scene.add(walk);
+  const curb = surface('concrete', { joints: [9, 1.2], tint: 0xf0ebdf });
+  for (const x of PATH) { const c = new THREE.Mesh(bevelBox(x - 0.07, x + 0.07, -0.05, 0.02, -39, 39, 0.005), curb); c.receiveShadow = true; scene.add(c); }
+  const strip = (x0: number, x1: number, z0: number, z1: number): [number, number][] => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+  const zones: Zone[] = [
+    { kind: 'verge', outline: strip(PATH[1] + 0.25, 30.4, -39, 39) },
+    { kind: 'foundation', outline: strip(30.4, 32.3, -39, 39), shade: 0.5 },
+    { kind: 'verge', outline: strip(25.0, PATH[0] - 0.25, -39, -4) }, { kind: 'verge', outline: strip(25.0, PATH[0] - 0.25, 9, 39) },
+    { kind: 'bed', outline: strip(24.3, 25.0, -30, -14) }, { kind: 'bed', outline: strip(24.3, 25.0, 18, 32) },
+    { kind: 'hedge', outline: strip(23.7, 24.3, -12, -5), height: 0.8 },
+    { kind: 'foundation', outline: strip(-33.6, -31, -40, 40) }, { kind: 'foundation', outline: strip(-30, 34, -43.4, -41) },
+  ];
+  const planting = new Planting(zones, (x, z) => (x > -30.5 && x < 34.5 && Math.abs(z) < 40.5 ? 0 : FIELD_Y));
+  scene.add(planting.group);
+
+  const trees = [...parkTrees(), ...planting.shrubs];
   const forest = new Forest(renderer, trees);
   scene.add(forest.group);
 
-  const near = trees.filter((t) => Math.hypot(t.x, t.z) < 90);
+  const near = trees.filter((t) => t.height > 4 && Math.hypot(t.x, t.z) < 90);
   const under = (x: number, z: number) => {
     let k = 0;
     for (const t of near) k = Math.max(k, 1 - Math.hypot(t.x - x, t.z - z) / (crownRadius(t.kind ?? 'maple', t.height) * 1.8));
@@ -48,9 +68,9 @@ export function buildScene(renderer: THREE.WebGLRenderer): World {
   };
   const t0 = (k: number) => Math.max(0, k);
   const ground = (x: number, z: number): Ground | null => {
+    if (x > PATH[0] - 0.1 && x < PATH[1] + 0.1 && Math.abs(z) < 39) return { y: 0.012, grass: 0, leaves: 0.05 + 0.3 * Math.exp(-Math.min(x - PATH[0], PATH[1] - x) * 3) };
     if (x > 22.2 && x < 33.9 && Math.abs(z) < 39.9) {
-      const edge = Math.min(33.9 - x, 39.9 - Math.abs(z)); // wild along the field wall, mown elsewhere
-      return { y: 0, grass: 1, leaves: 0.04 + under(x, z) * 0.5, verge: Math.max(0, Math.min(1, (3.4 - edge) * 0.9)) };
+      return { y: 0, grass: 1, leaves: 0.04 + under(x, z) * 0.4, verge: x > 32 ? 0.5 : 0 };
     }
     if (x > -30.5 && x < 34.5 && Math.abs(z) < 40.5) {
       if (Math.abs(x) < 14 && z > 4 || (Math.abs(x) < 10 && z < -26)) return null;
@@ -63,7 +83,7 @@ export function buildScene(renderer: THREE.WebGLRenderer): World {
       return { y: FIELD_Y, grass: 1, leaves: 0.05 + under(x, z) * 0.5, verge: Math.max(0, 1 - edge * 0.3) };
     }
   };
-  const scatter = new Scatter(ground);
+  const scatter = new Scatter(planting.over(ground));
   scene.add(scatter.group);
 
   return {
@@ -71,6 +91,7 @@ export function buildScene(renderer: THREE.WebGLRenderer): World {
     sky,
     frame(focus, camera, time) {
       sky.follow(focus, camera);
+      planting.update(camera, time);
       forest.update(camera, time);
       scatter.update(camera, time, focus);
     },
@@ -82,16 +103,15 @@ function parkTrees(): TreeSpec[] {
   let seed = 41;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const out: TreeSpec[] = [
-    { x: 38.5, y: FIELD_Y, z: 14, height: 15, kind: 'maple' }, { x: 39.5, y: FIELD_Y, z: -7, height: 17, kind: 'maple' }, { x: 38, y: FIELD_Y, z: -26, height: 13, kind: 'elm' },
+    
     { x: -35.5, y: FIELD_Y, z: 22, height: 16, kind: 'oak' }, { x: -36, y: FIELD_Y, z: -2, height: 14, kind: 'maple' }, { x: -35, y: FIELD_Y, z: -24, height: 17, kind: 'elm' },
     { x: -17, y: FIELD_Y, z: -46, height: 16, kind: 'maple' }, { x: 3, y: FIELD_Y, z: -48, height: 18, kind: 'maple' }, { x: 20, y: FIELD_Y, z: -46.5, height: 12, kind: 'birch' }, { x: 24, y: FIELD_Y, z: -48, height: 13.5, kind: 'birch' },
     { x: -8, y: FIELD_Y, z: 47, height: 16, kind: 'oak' }, { x: 14, y: FIELD_Y, z: 48, height: 14, kind: 'maple' },
   ];
-  // shrubs: against the park walls and in front of the field wall
-  for (let i = 0; i < 46; i++) out.push({ x: 31.4 + rnd() * 1.2, y: 0, z: -38 + i * 1.65 + rnd(), kind: 'shrub', height: 0.8 + rnd() * 1.0 });
-  for (let i = 0; i < 30; i++) {
-    out.push({ x: -31.6 - rnd() * 1.5, y: FIELD_Y, z: -39 + i * 2.7 + rnd(), kind: 'shrub', height: 1.4 + rnd() * 1.2 });
-    out.push({ x: -29 + i * 2.1 + rnd(), y: FIELD_Y, z: -41.8 - rnd() * 1.5, kind: 'shrub', height: 1.5 + rnd() * 1.2 });
+  // the walk: two staggered rows that meet overhead
+  for (let i = 0; i < 7; i++) {
+    out.push({ x: 30.6 + rnd() * 0.5, y: 0, z: 36 - i * 11.5 + rnd(), kind: 'street', height: 10.5 + rnd() * 2 });
+    out.push({ x: 24.5 - rnd() * 0.4, y: 0, z: 30.5 - i * 11.5 + rnd(), kind: 'street', height: 9.5 + rnd() * 2 });
   }
   const kinds: TreeKind[] = ['maple', 'maple', 'maple', 'oak', 'oak', 'elm', 'birch', 'conifer', 'conifer'];
   const tooClose = (x: number, z: number, r: number) => out.some((t) => (t.x - x) ** 2 + (t.z - z) ** 2 < r * r);

@@ -20,7 +20,9 @@ import { sunColor, sunDirection } from './sky';
  *   x, y, z   foot of the trunk (y = ground height; the root flare is buried a little)
  *   height    metres, real tree height; everything scales with it. Sensible: 5..28
  *   kind      'maple' | 'oak' | 'elm' | 'birch' | 'conifer' (default 'maple'), or 'shrub'
- *             (heights 0.6..2.5: burning bush, evergreen and golden hedging)
+ *             (heights 0.6..2.5: burning bush, evergreen and golden), 'street' (high arching crown
+ *             for lining paths; two rows meet overhead) or 'hedge' (one clipped block, as long as
+ *             tall and 0.7 as deep, running along `yaw`)
  *   color     optional leaf colour; otherwise a fall colour is picked from the position,
  *             so the same list always gives the same trees
  *
@@ -30,8 +32,8 @@ import { sunColor, sunDirection } from './sky';
  * A few thousand trees are fine. `forest.trunks` gives {x, z, radius} for collision.
  * crownRadius(kind, height) tells how much ground a tree shades.
  */
-export type TreeKind = 'maple' | 'oak' | 'elm' | 'birch' | 'conifer' | 'shrub';
-export interface TreeSpec { x: number; y: number; z: number; height: number; kind?: TreeKind; color?: THREE.ColorRepresentation }
+export type TreeKind = 'maple' | 'oak' | 'elm' | 'birch' | 'conifer' | 'shrub' | 'hedge' | 'street';
+export interface TreeSpec { x: number; y: number; z: number; height: number; kind?: TreeKind; color?: THREE.ColorRepresentation; yaw?: number }
 
 const H0 = 12; // models are built 12 m tall
 
@@ -40,6 +42,8 @@ interface Species {
   cards: number; cardSize: number; cells: number[]; colors: number[]; bark: number;
 }
 const broad: Record<Exclude<TreeKind, 'conifer'>, Species> = {
+  street: { crownBase: 0.34, crownW: 0.56, trunk: 0.24, limbs: 13, rise: 0.9, cards: 1050, cardSize: 1.2, cells: [0, 1], bark: 0xb5aca2, colors: [0xcf5a1a, 0xd98a22, 0xc4481c, 0xd9a02a, 0xb43a1e] },
+  hedge: { crownBase: 0, crownW: 0.42, trunk: 0.1, limbs: 0, rise: 0, cards: 520, cardSize: 1.7, cells: [3], bark: 0x9a9086, colors: [0x3f7028, 0x47782c] },
   maple: { crownBase: 0.22, crownW: 0.36, trunk: 0.21, limbs: 11, rise: 0.75, cards: 820, cardSize: 1.25, cells: [0, 1], bark: 0xb5aca2, colors: [0xc4501c, 0xd2691e, 0xb8391a, 0xd98a22, 0xcf5f1a, 0xa83a1c] },
   oak: { crownBase: 0.24, crownW: 0.44, trunk: 0.26, limbs: 12, rise: 0.5, cards: 860, cardSize: 1.25, cells: [2], bark: 0x9a9086, colors: [0x9a5a26, 0x8c6a2c, 0x7d7430, 0xa0622a] },
   elm: { crownBase: 0.28, crownW: 0.38, trunk: 0.2, limbs: 10, rise: 1.15, cards: 760, cardSize: 1.2, cells: [3], bark: 0xa39a8e, colors: [0xd0a02c, 0xb99a30, 0x7f8a34, 0x6d7f30] },
@@ -48,7 +52,7 @@ const broad: Record<Exclude<TreeKind, 'conifer'>, Species> = {
 };
 export function crownRadius(kind: TreeKind, height: number) { return height * (kind === 'conifer' ? 0.19 : broad[kind].crownW); }
 
-const VARIANTS: [TreeKind, number][] = [['maple', 11], ['maple', 25], ['maple', 38], ['oak', 5], ['oak', 19], ['elm', 7], ['elm', 31], ['birch', 3], ['shrub', 9], ['shrub', 22], ['conifer', 13], ['conifer', 29]];
+const VARIANTS: [TreeKind, number][] = [['maple', 11], ['maple', 25], ['maple', 38], ['oak', 5], ['oak', 19], ['elm', 7], ['elm', 31], ['birch', 3], ['shrub', 9], ['shrub', 22], ['hedge', 2], ['street', 4], ['street', 17], ['conifer', 13], ['conifer', 29]];
 
 // ---------------------------------------------------------------- model building
 
@@ -206,6 +210,23 @@ function broadleaf(sp: Species, seed: number, detail: 0 | 1): THREE.BufferGeomet
     const top = d.y * 0.5 + 0.5;
     const shade = THREE.MathUtils.clamp((0.40 + 0.62 * top) * (0.60 + 0.42 * depth * depth), 0.32, 1);
     b.card(at.addScaledVector(dir, -size * 0.4), dir, side, size, size, sp.cells[Math.floor(r() * sp.cells.length)], 2, d.clone().multiplyScalar(0.8).addScaledVector(outward, 0.45).add(v.set(0, 0.22, 0)), shade);
+  }
+  return b.geometry();
+}
+
+/** Clipped block of small leaves round a dark core, H0 long (z) and tall. */
+function hedge(sp: Species, seed: number, detail: 0 | 1): THREE.BufferGeometry {
+  const r = random(seed), b = new Builder(), lod = detail === 0, hx = H0 * 0.35, hz = H0 * 0.5;
+  for (let k = 0; k < 3; k++) b.tube([new THREE.Vector3(0, 0, (k - 1) * 4), new THREE.Vector3(0, H0 * 0.55, (k - 1) * 4)], [0.35, 0.2], 5, 0.1);
+  const n = lod ? sp.cards : sp.cards * 0.4, size = sp.cardSize * (lod ? 1 : 1.5);
+  for (let i = 0; i < n; i++) {
+    const face = r(), y = Math.pow(r(), 0.85) * H0, z = (r() - 0.5) * 2 * hz;
+    const out = face < 0.36 ? new THREE.Vector3(1, 0.1, 0) : face < 0.72 ? new THREE.Vector3(-1, 0.1, 0) : new THREE.Vector3(0, 1, 0);
+    const at = out.y > 0.5 ? new THREE.Vector3((r() - 0.5) * 2 * hx, H0 * 0.985, z) : new THREE.Vector3(out.x * hx, y, z);
+    at.addScaledVector(out, -r() * 0.5);
+    const dir = new THREE.Vector3(r() - 0.5, r() - 0.2, r() - 0.5).addScaledVector(out, 0.25).normalize();
+    const side = out.clone().cross(dir).normalize();
+    b.card(at.addScaledVector(dir, -size * 0.5), dir, side, size, size, 3, 2, out.clone().add(new THREE.Vector3((r() - 0.5) * 0.5, 0.25, (r() - 0.5) * 0.5)), 0.45 + 0.5 * THREE.MathUtils.clamp(at.y / H0, 0, 1) ** 0.7, 0.1);
   }
   return b.geometry();
 }
@@ -478,8 +499,8 @@ let shared: { models: Model[]; mats: { m: THREE.Material; depth: THREE.Material 
 function prepare(renderer: THREE.WebGLRenderer) {
   if (shared) return shared;
   const models: Model[] = VARIANTS.map(([kind, seed]) => {
-    const near = kind === 'conifer' ? conifer(seed, 0) : broadleaf(broad[kind], seed, 0);
-    const mid = kind === 'conifer' ? conifer(seed, 1) : broadleaf(broad[kind], seed, 1);
+    const make = (d: 0 | 1) => (kind === 'conifer' ? conifer(seed, d) : kind === 'hedge' ? hedge(broad.hedge, seed, d) : broadleaf(broad[kind], seed, d));
+    const near = make(0), mid = make(1);
     near.computeBoundingBox();
     const b = near.boundingBox!;
     return { kind, near, mid, size: Math.max(b.max.y, 2 * Math.max(b.max.x, -b.min.x, b.max.z, -b.min.z)) * 1.02, needles: kind === 'conifer', bark: kind === 'conifer' ? 0x9c8878 : broad[kind].bark };
@@ -523,7 +544,7 @@ export class Forest {
       if (t.color !== undefined) color.set(t.color);
       else if (kind === 'conifer') color.setRGB(0.85 + h2 * 0.35, 1.0 + h3 * 0.25, 0.85 + h2 * 0.2);
       else { const c = broad[kind].colors; color.set(c[Math.floor(h2 * c.length)]).offsetHSL((h3 - 0.5) * 0.02, (h - 0.5) * 0.08, (h3 - 0.5) * 0.05); }
-      const s = t.height / H0, yaw = h3 * Math.PI * 2;
+      const s = t.height / H0, yaw = t.yaw ?? h3 * Math.PI * 2;
       counts[variant]++;
       this.trunks.push({ x: t.x, z: t.z, radius: (kind === 'conifer' ? 0.2 : broad[kind].trunk) * s });
       this.trees.push({ x: t.x, y: t.y, z: t.z, s, yaw, variant, color, h: t.height, m: new THREE.Matrix4().compose(new THREE.Vector3(t.x, t.y, t.z), q.setFromAxisAngle(up, yaw), new THREE.Vector3(s, s, s)) });

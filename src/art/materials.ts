@@ -68,7 +68,7 @@ export interface SurfaceOptions {
 
 interface Spec { cracks?: boolean; size: number; bump: number; macro: number; soft?: boolean; roof?: boolean; metal?: number; rough?: number }
 const specs: Record<MaterialKind, Spec> = {
-  asphalt: { size: 1.9, bump: 1.6, macro: 0.12, soft: true, rough: 0.80, cracks: true },
+  asphalt: { size: 1.9, bump: 1.6, macro: 0.12, soft: true, rough: 0.96, cracks: true },
   concrete: { size: 2.0, bump: 0.7, macro: 0.26, soft: true },
   paving: { size: 1.9, bump: 1.0, macro: 0.26 },
   brick: { size: 1.15, bump: 1.0, macro: 0.24 },
@@ -258,13 +258,13 @@ const FRAG_MAP = /* glsl */`
   #ifdef ART_GRASS
     // The photo gives the detail, the shared lawn colour gives the hue.
     float aL = dot(aCol, vec3(0.25, 0.65, 0.10)) / 0.155;
-    aCol = lawnColour(vArtPos.xz) * mix(1.0, aL, exp(-length(vViewPosition) / 60.0) * 0.8) * 0.98;
+    aCol = lawnColour(vArtPos.xz) * mix(1.0, 0.80 + 0.35 * nA.a, smoothstep(40.0, 120.0, length(vViewPosition))) * mix(1.0, aL, exp(-length(vViewPosition) / 60.0) * 0.8) * 0.98;
   #endif
   aCol *= 1.0 + aDrift * uArt.z * vec3(1.0, 1.0, 0.94);
   #ifdef ART_CRACKS
   {
     vec3 k = texture2D(tCrack, aM / 8.0).rgb;
-    float repair = k.b * step(0.42, nA.b);
+    float repair = k.b * step(0.58, nA.b);
     float gap = max(k.r * smoothstep(0.25, 0.5, nA.r + 0.1), k.g * 0.7 * smoothstep(0.45, 0.65, nB.g * 0.4 + nA.b * 0.6));
     aCol *= mix(vec3(1.0), vec3(0.62, 0.62, 0.65), smoothstep(0.1, 0.4, repair)) * (1.0 + 0.10 * step(0.7, repair));
     // sun-bleached and stained areas, tyre-polished lanes
@@ -341,6 +341,9 @@ const FRAG_AO = /* glsl */`
   reflectedLight.directSpecular *= aAo;
   #ifdef ART_DAMP
     reflectedLight.directSpecular *= 1.0 - 0.94 * aWet;     // the sun itself never glares out of a puddle
+  #endif
+  #ifdef ART_CRACKS
+    reflectedLight.directSpecular *= 0.6;
   #endif
   #ifdef ART_GRASS
   { // the same light through the leaves that the blades have

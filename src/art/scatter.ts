@@ -23,12 +23,13 @@ import { sunDirection } from './sky';
  *           simpler ones farther out, then surface('grass'), which shares the same colours.
  *   verge   0..1 how tall and wild: 0 mown lawn (about 9 cm), 1 long grass with wildflowers.
  *           Keep it 0 next to rails, ledges and curbs that must stay visible.
+ *   flowers 0..1 wildflowers among it (default: some where verge is above 0.25)
  *   leaves  0..1 how many fallen leaves lie loose
  *   sx, sz  slope of the ground, dy/dx and dy/dz (optional, default level)
  * It is called once for each planting cell that comes into range (up to a few hundred a
  * frame while moving), so keep it quick. Any size of world costs the same.
  */
-export interface Ground { y: number; grass: number; leaves: number; verge?: number; sx?: number; sz?: number }
+export interface Ground { y: number; grass: number; leaves: number; verge?: number; flowers?: number; sx?: number; sz?: number }
 export type GroundAt = (x: number, z: number) => Ground | null;
 
 let leafMap: THREE.Texture, flowerMap: THREE.Texture;
@@ -80,7 +81,7 @@ class Field {
     L[o + 3] = 0;
     if (!g) return;
     const wild = g.verge ?? 0;
-    const density = kind === 'grass' ? g.grass : kind === 'leaves' ? g.leaves : g.grass * Math.max(0, wild - 0.25) * 0.9;
+    const density = kind === 'grass' ? g.grass : kind === 'leaves' ? g.leaves : g.flowers ?? g.grass * Math.max(0, wild - 0.25) * 0.9;
     if (hash(wi, wj, 3) >= density) return;
     L[o] = x; L[o + 1] = g.y; L[o + 2] = z; L[o + 3] = 0.75 + hash(wi, wj, 4) * 0.5;
     L[o + 4] = hash(wi, wj, 5); L[o + 5] = kind === 'leaves' ? hash(wi, wj, 6) : wild; L[o + 6] = g.sx ?? 0; L[o + 7] = g.sz ?? 0;
@@ -203,7 +204,7 @@ const LEAVES = /* glsl */`
   vTint = mix(fall, vec3(0.45, 0.24, 0.10), step(0.72, r2)) * 1.6; vThrough = 0.35;`;
 const FLOWERS = /* glsl */`
   float dist = distance(cameraPosition.xz, aA.xz), r1 = fract(aB.x * 57.31), r2 = fract(aB.x * 91.7);
-  float tall = step(0.62, r1), size = (tall > 0.5 ? 0.17 : 0.052) * aA.w;
+  float tall = step(0.58, r1), size = (tall > 0.5 ? 0.19 : 0.068) * aA.w;
   float h = mix(0.18, 0.46, aB.y) * (0.8 + 0.5 * r2) * aA.w * smoothstep(uRing.y, uRing.y * 0.75, dist);
   vec3 root = vec3(aA.x, aA.y, aA.z);
   vec2 toCam = normalize(cameraPosition.xz - aA.xz); vec3 side = vec3(toCam.y, 0.0, -toCam.x);

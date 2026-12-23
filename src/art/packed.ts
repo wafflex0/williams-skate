@@ -22,13 +22,13 @@ export function packed(map: THREE.Texture, nra: THREE.Texture, o: THREE.MeshStan
         }` : ''}
         ${extra.skin ? `{ // light bleeding through skin: red creeps past the edge of the shadow
           float n0 = dot(normal, uSunV), soft = smoothstep(-0.45, 0.45, n0) - clamp(n0, 0.0, 1.0);
-          reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 0.30, 0.16) * max(0.0, soft) * 2.2;
+          reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 0.30, 0.16) * max(0.0, soft) * 1.3;
           reflectedLight.indirectDiffuse *= vec3(1.12, 0.98, 0.93);
         }` : ''}
         { // keep the skater readable: open shade, and a thin edge of sun when lit from behind
-          reflectedLight.indirectDiffuse *= 1.35;
+          reflectedLight.indirectDiffuse *= ${extra.skin ? '1.0' : '1.35'};
           float edge = pow(1.0 - clamp(dot(normal, geometryViewDir), 0.0, 1.0), 4.0) * max(0.0, dot(normal, uSunV) + 0.35);
-          reflectedLight.directDiffuse += (diffuseColor.rgb * 0.7 + 0.05) * vec3(1.0, 0.84, 0.62) * edge * 3.0;
+          reflectedLight.directDiffuse += (diffuseColor.rgb * 0.7 + 0.05) * vec3(1.0, 0.84, 0.62) * edge * ${extra.skin ? '1.2' : '3.0'};
         }`);
   };
   m.customProgramCacheKey = () => `packed:${extra.fuzz ?? 0}:${extra.skin ?? false}`;

@@ -85,8 +85,8 @@ export function buildSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, o: S
         dx.x -= floor(dx.x + 0.5); dy.x -= floor(dy.x + 0.5);
         vec3 c = textureGrad(tSky, vec2(u, v), dx, dy).rgb;
         float l = dot(c, vec3(0.3, 0.6, 0.1));
-        c = max(vec3(0.0), mix(vec3(l), c, 1.3)) * vec3(0.88, 1.03, 1.12);
-        c *= 1.9 + 1.5 * l;                                 // clouds were clipped by the photo's own tone curve
+        c = max(vec3(0.0), mix(vec3(l), c, 1.08)) * vec3(0.96, 1.08, 1.12);
+        c *= 2.25 + 1.2 * l;                                 // clouds were clipped by the photo's own tone curve
         float s = max(0.0, dot(d, uSun));
         c += vec3(1.0, 0.84, 0.58) * (pow(s, 8.0) * 0.07 + pow(s, 120.0) * 0.8);
         c += vec3(1.0, 0.93, 0.80) * 46.0 * smoothstep(0.99986, 0.99993, s);
