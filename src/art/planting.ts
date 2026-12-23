@@ -28,9 +28,7 @@ import type { TreeSpec } from './trees';
  * outside an outline, but leaves reach a little over the edge.
  */
 export type ZoneKind = 'verge' | 'foundation' | 'bed' | 'hedge' | 'grove';
-export interface Zone { kind: ZoneKind; outline: [number, number][]; shade?: number; density?: number; height?: number;
-  /** Each plant must also pass this, for outlines that overlap paving. */
-  where?: (x: number, z: number) => boolean }
+export interface Zone { kind: ZoneKind; outline: [number, number][]; shade?: number; density?: number; height?: number }
 type Placed = Zone & { box: [number, number, number, number] };
 
 let sheet: THREE.Texture;
@@ -156,7 +154,7 @@ export class Planting {
     const step = { verge: 1.5, foundation: 0.72, bed: 0.55, grove: 1.0 }[zone.kind] / Math.sqrt(dense);
     for (let z = z0; z < z1; z += step) for (let x = x0; x < x1; x += step) {
       const px = x + r() * step, pz = z + r() * step;
-      if (!this.inside(zone, px, pz) || (zone.where && !zone.where(px, pz))) continue;
+      if (!this.inside(zone, px, pz)) continue;
       const y = this.height(px, pz), c = this.clump(px, pz, 1), d = this.clump(px, pz, 5), shade = zone.shade ?? 0.3;
       const put = (cell: number, size: number) => this.plants.push({ x: px, y: y - 0.04, z: pz, size: size * (0.75 + r() * 0.5), cell, yaw: r(), tint: r(), lean: r() - 0.5 });
       const bush = (h: number) => this.shrubs.push({ x: px, y: y - 0.05, z: pz, kind: 'shrub', height: h * (0.8 + r() * 0.45) });

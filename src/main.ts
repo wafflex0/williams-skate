@@ -39,8 +39,8 @@ async function start() {
   const testPark = chosen() === 'park';
   // Pictures first: the campus asks for finished materials while it is being built.
   await loadArt((f) => progress(f * (testPark ? 1 : 0.5)));
-  const level: Level = testPark ? park : await loadCampus(browserReader, (f) => progress(0.5 + f * 0.35));
-  document.title = `Williams Skate: ${level.title}`;
+  const level: Level = testPark ? park : await loadCampus(browserReader, (f) => progress(0.5 + f * 0.35), new URLSearchParams(location.search).get('planting') !== 'off');
+  document.title = testPark ? level.title : 'Skate Williams College';
   $('levelTitle').textContent = level.title;
   $('levelHint').textContent = level.hint;
   $('credit').textContent = level.credit ?? '';
@@ -100,7 +100,18 @@ async function start() {
     for (const key of Object.keys(tuning) as (keyof typeof tuning)[]) gui.add(tuning, key, 0, Math.max(1, tuning[key] * 3));
     gui.add({ copy: () => navigator.clipboard?.writeText(JSON.stringify(tuning, null, 2)).catch(() => {}) }, 'copy').name('Copy values');
   };
-  input.onKey = { KeyR: () => respawn(false), KeyT: () => respawn(true), KeyH: toggleHelp, Tab: togglePanel, KeyP: () => readout.toggle(), KeyC: copy, KeyB: () => benchmark() };
+  const goTo = (s: { pos: THREE.Vector3; yaw: number }) => { skater.place(s.pos.clone(), s.yaw); chase.snap(skater); view.cut(); };
+  const spotList = $('spots');
+  (level.spots ?? []).forEach((s, i) => {
+    const b = document.createElement('button');
+    b.textContent = `${i + 1} ${s.name}`;
+    b.onclick = () => { goTo(s); help.classList.add('hidden'); canvas.focus(); };
+    spotList.append(b);
+  });
+  input.onKey = {
+    ...Object.fromEntries((level.spots ?? []).map((s, i) => [`Digit${i + 1}`, () => goTo(s)])),
+    KeyR: () => respawn(false), KeyT: () => respawn(true), KeyH: toggleHelp, Tab: togglePanel, KeyP: () => readout.toggle(), KeyC: copy, KeyB: () => benchmark(),
+  };
 
   // ---- one physics step
   let messageTime = 0;

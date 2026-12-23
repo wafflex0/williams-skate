@@ -1,4 +1,5 @@
 /** Loads the map data made by tools/build.py. */
+import type { PlantingData } from './planting';
 
 export interface RoofPart {
   /** Centre of the part; the planes are measured from it. */
@@ -49,10 +50,40 @@ export interface BuildingData {
   look: Look | null;
 }
 export interface WayData { id: string; c: string; n: string | null; k: number; w: number; m: number; p: [number, number][] }
+/** How well a feature is known. `uncertain` ones are listed but never built. */
+export type Confidence = 'measured' | 'partly' | 'uncertain';
+export interface StepData {
+  id: string;
+  /** Bottom and top, middle of the flight. */
+  p: [number, number][];
+  a: [number, number];
+  b: [number, number];
+  w: number;
+  /** Heights of the bottom and top. */
+  lo: number;
+  hi: number;
+  /** Number of risers. */
+  n: number;
+  near: string;
+  confidence: Confidence;
+  source: string;
+  why: string;
+}
+/** A retaining wall. The high side is on the left when north is up. */
+export interface WallData { id: string; p: [number, number][]; top: number[]; foot: number[]; near: string; confidence: Confidence; why: string }
+/** Exact high ground beside walls and steps, where a height grid cannot stand upright. */
+export interface Breaks {
+  cover: Record<string, { kinds: Record<string, { v: number[]; i: number[] }>; faces: number[][] }>;
+  walls: WallData[];
+  uncertain: StepData[];
+}
 export interface CampusData {
   origin: { crs: string; E: number; N: number; height: number; lonlat: [number, number] };
   tile: number;
+  /** Spacing of the height grid, metres. */
   cell: number;
+  /** Ground is drawn in squares this size, split into cells only where the ground needs it. */
+  square: number;
   kinds: string[];
   greens: Green[];
   tiles: [number, number][];
@@ -60,11 +91,13 @@ export interface CampusData {
   boundary: [number, number][][];
   buildings: BuildingData[];
   ways: WayData[];
-  steps: { id: string; p: [number, number][]; w: number }[];
+  steps: StepData[];
   /** Painted lines. `crossing` is a zebra as wide as `width`; the others are plain stripes. */
   marks: { kind: 'centre' | 'crossing' | 'field'; width: number; line: [number, number][] }[];
   /** Outlines of raised parking and traffic islands. */
   islands: [number, number][][];
+  /** Metres between the game ground and the lidar ground, for all of it and by kind. */
+  terrain: Record<'all' | 'pavement' | 'lawn' | 'steep' | 'atWallsAndSteps', { n: number; median: number; p95: number; max: number; mean: number }>;
   barriers: { id: string; kind: string; height: string | null; line: [number, number][] }[];
 }
 export type Green = 'lawn' | 'rough' | 'sportsField' | 'gardenBed' | 'woodland';
@@ -74,7 +107,7 @@ export interface TileData {
   tz: number;
   /** (cells + 1)^2 heights in metres, rows along +z. */
   heights: Float32Array;
-  /** Surface kind per cell, 255 where a surface edge crosses it. */
+  /** Surface kind per square, plus 128 if it is drawn as single cells; 255 where a surface edge crosses it, 254 for both. */
   codes: Uint8Array;
   /** Half-metre surface kinds. */
   fine: Uint8Array;
@@ -85,7 +118,7 @@ export interface TileData {
   /** x, z, ground height, tree height, crown radius (cm), conifer flag. */
   trees: Int16Array;
 }
-export interface World { campus: CampusData; tiles: TileData[]; far: Float32Array }
+export interface World { campus: CampusData; tiles: TileData[]; far: Float32Array; breaks: Breaks; planting: PlantingData | null }
 
 /** Reads one data file. The browser and the tests each supply their own. */
 export type Reader = (name: string) => Promise<ArrayBuffer>;
@@ -118,8 +151,11 @@ function heights(d: Int16Array, cols: number, unit: number): Float32Array {
   return out;
 }
 
-export async function loadWorld(read: Reader): Promise<World> {
+export async function loadWorld(read: Reader, plants = true): Promise<World> {
   const campus = JSON.parse(new TextDecoder().decode(await gunzip(await read('campus.json.gz')))) as CampusData;
+  const breaks = JSON.parse(new TextDecoder().decode(await gunzip(await read('breaks.json.gz')))) as Breaks;
+  // The invented planting may be missing or switched off; everything else must be there.
+  const planting = plants ? await read('planting.json.gz').then(gunzip).then((b) => JSON.parse(new TextDecoder().decode(b)) as PlantingData, () => null) : null;
   const n = campus.tile / campus.cell;
   const far = heights(unpack(await gunzip(await read('far.bin.gz'))).h as Int16Array, campus.far.cols, 1 / 16);
   const tiles = await Promise.all(campus.tiles.map(async ([tx, tz]): Promise<TileData> => {
@@ -136,7 +172,7 @@ export async function loadWorld(read: Reader): Promise<World> {
     }
     return { tx, tz, heights: heights(s.h as Int16Array, n + 1, 1 / 256), codes: s.c as Uint8Array, fine: s.s as Uint8Array, green: s.g as Uint8Array, cuts, trees: s.t as Int16Array };
   }));
-  return { campus, tiles, far };
+  return { campus, tiles, far, breaks, planting };
 }
 
 const urls = import.meta.glob('./data/*.gz', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;

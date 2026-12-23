@@ -1,15 +1,15 @@
 import * as THREE from 'three';
 import { bakeFarShadows } from '../art/farShadow';
-import { Planting } from '../art/planting';
+import { Planting, type Zone } from '../art/planting';
 import { Scatter } from '../art/scatter';
 import { buildSky } from '../art/sky';
 import { Forest } from '../art/trees';
+import { HEDGE } from '../world/planting';
 import type { World } from '../scene';
 import type { CampusLevel } from '../world/campus';
 import { Cover } from './cover';
 import { Furniture } from './furniture';
 import { campusTrees } from './trees';
-import { plantingZones } from './zones';
 
 /** Ground that gets far shadows: the campus and Spring Street, opposite corners. */
 const CORE: [number, number, number][] = [[-720, 0, -860], [520, 0, 680]];
@@ -34,7 +34,9 @@ export function buildCampus(renderer: THREE.WebGLRenderer, level: CampusLevel): 
     for (let i = 0; i < p.count; i++) leaves[i * 2 + 1] = 255 * cover.leavesAt(p.getX(i), p.getZ(i));
     g.setAttribute('aBlend', new THREE.BufferAttribute(leaves, 2, true));
   });
-  const planting = new Planting(plantingZones(level, cover), (x, z) => level.ground.heightAt(x, z));
+  // Bushes, beds, ferns and hedges in the areas set aside for them; the long grass comes with `cover`
+  const zones = Object.values(level.planting?.tiles ?? {}).flatMap((t) => t.areas.map((a): Zone => ({ kind: a.class, outline: a.p, height: HEDGE, shade: 0.35 })));
+  const planting = new Planting(zones, (x, z) => level.ground.heightAt(x, z));
   const forest = new Forest(renderer, [...campusTrees(level), ...planting.shrubs]);
   const scatter = new Scatter(cover.at);
   const furniture = new Furniture(level, cover);

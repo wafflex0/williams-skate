@@ -34,7 +34,8 @@ def load():
     return {**lay, 'curbs': [LineString(un(l)) for l in j['curbs']], 'fieldLines': [LineString(un(l)) for l in j['fieldLines']]}
 
 
-def main():
+def aligned():
+    """All drawn lines and building outlines, fitted to the lidar-aligned buildings. Also the buildings and line styles."""
     src = json.load(open(os.environ['BASEMAP_LINES']))
     lon0, lat0 = src['origin_lonlat']
     kx, ky = 111320 * np.cos(np.radians(lat0)) * 1.00224, 111078.
@@ -66,8 +67,11 @@ def main():
     print('moved', (M[2] - c).round(2), 'scale', np.sqrt(abs(np.linalg.det(M[:2]))).round(5), 'median distance to buildings', np.median(first[first < 5]).round(2), '->', np.median(d[d < 5]).round(2))
     lines = [LineString(one(a) @ M) for a in lines]
     houses = [LineString(one(a) @ M) for a in houses if len(a) > 1]
-    # Join line ends that nearly meet, so curbs close.
-    every = lines + houses
+    return lines, houses, kinds, B
+
+
+def closing(every):
+    """Short links that join line ends which nearly meet, so drawn shapes close."""
     ends = np.array([p for l in every for p in (l.coords[0], l.coords[-1])])
     t = STRtree(every)
     joins = []
@@ -80,6 +84,13 @@ def main():
                 q = shapely.ops.nearest_points(every[j], p)[0]
                 v = np.array(q.coords[0]) - ends[k]
                 joins.append(LineString([ends[k], ends[k] + v * 1.02]))
+    return joins
+
+
+def main():
+    lines, houses, kinds, B = aligned()
+    every = lines + houses
+    joins = closing(every)
     net = unary_union([shapely.set_precision(g, .01) for g in every + joins])
     cells = [p for p in polygonize(net) if p.area > .6]
     print('lines', len(lines), 'joined ends', len(joins), 'cells', len(cells), round(sum(p.area for p in cells)))
