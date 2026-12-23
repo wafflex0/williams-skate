@@ -1,5 +1,6 @@
 // Takes screenshots of the built campus. Run `npm run build` first.
-// node scripts/campus.cjs OUTDIR name:kind:x,z,height,yaw,pitch ...   kind: cam (free camera) or skate (behind the skater)
+// node scripts/campus.cjs OUTDIR name:kind:x,z,height,yaw,pitch ...   kind: cam (free camera) or skate (behind the skater),
+// or name:spot:N for the Nth start place
 const { chromium } = require('playwright');
 const { createServer } = require('http');
 const { readFileSync, mkdirSync, existsSync } = require('fs');
@@ -28,10 +29,11 @@ const server = createServer((q, r) => {
   for (const v of views) {
     const [name, kind, nums] = v.split(':');
     const info = await page.evaluate(([kind, n]) => {
-      const g = window.game, [x, z, h, yaw, pitch] = n;
+      const g = window.game, spot = kind === 'spot' ? g.level.spots[n[0]] : null;
+      const [x, z, h, yaw, pitch] = spot ? [spot.pos.x, spot.pos.z, 3, spot.yaw] : n;
       const y = g.level.ground ? g.level.ground.heightAt(x, z) : 0;
       g.renderer.info.autoReset = true;
-      if (kind === 'skate') { g.place(x, y, z, h, yaw); g.advance(1.2); }
+      if (kind !== 'cam') { g.place(x, y, z, h, yaw); g.advance(1.2); }
       else {
         g.place(x, y, z, 0, yaw); g.advance(0.05);
         const c = g.camera;

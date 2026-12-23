@@ -160,7 +160,7 @@ class Ground:
         self.flights = flights
         self.lowered = lowered
 
-    def flatten(self, r0, c0, n, paved_tol=.015, tol=.035):
+    def flatten(self, r0, c0, n, wild, paved_tol=.018, tol=.05, wild_tol=.12):
         """For the n by n block of cells at (r0, c0): which 2 m squares are flat enough to draw as two triangles.
         Their edge and middle corners are moved onto those triangles, so what is drawn is exactly what is rolled on."""
         a = self.low[r0:r0 + n + 1, c0:c0 + n + 1]
@@ -174,7 +174,9 @@ class Ground:
                 busy |= t[i:n + 1 - 2 + i:2, j:n + 1 - 2 + j:2][:busy.shape[0], :busy.shape[1]]
         m = self.mask[r0:r0 + n, c0:c0 + n]
         paved = (m[::2, ::2] | m[1::2, ::2] | m[::2, 1::2] | m[1::2, 1::2])
-        return (off < np.where(paved, paved_tol, tol)) & ~busy
+        w = wild[r0:r0 + n, c0:c0 + n]
+        w = w[::2, ::2] & w[1::2, ::2] & w[::2, 1::2] & w[1::2, 1::2]
+        return (off < np.where(paved, paved_tol, np.where(w, wild_tol, tol))) & ~busy
 
     def settle(self, flat, r0, c0):
         a = self.low[r0:r0 + flat.shape[0] * 2 + 1, c0:c0 + flat.shape[1] * 2 + 1]

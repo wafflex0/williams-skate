@@ -170,8 +170,11 @@ def main():
     flights = [s for s in breaks['steps'] if inside([s['a'], s['b']])]
     walls = [w for w in breaks['walls'] if inside(w['p'])]
     G = Ground(dem, pave, [(LineString(w['line']), w['half']) for w in ways if len(w['line']) > 1], flights, walls)
+    green = greens.classify(osm, np.kron(dem, np.ones((2, 2), 'f4')), foot, [p for v in polys.values() for p in v])
+    print('greens', dict(zip(greens.GREENS, np.bincount(green.ravel(), minlength=5))))
+    wild = np.isin(green, [greens.GREENS.index('woodland'), greens.GREENS.index('rough')])
     at = lambda t: (int(N1 - N0 + t[1] * TILE), int(E0 + t[0] * TILE - W0))
-    flat = {t: G.flatten(*at(t), TILE) for t in tiles}
+    flat = {t: G.flatten(*at(t), TILE, wild) for t in tiles}
     for t in tiles:
         G.settle(flat[t], *at(t))
     G.finish()
@@ -182,8 +185,6 @@ def main():
     ty = G.interp(G.low, tr[:, 0], tr[:, 1])
     print('trees', len(tr), 'conifer', int(tr[:, 4].sum()))
 
-    green = greens.classify(osm, np.kron(dem, np.ones((2, 2), 'f4')), foot, [p for v in polys.values() for p in v])
-    print('greens', dict(zip(greens.GREENS, np.bincount(green.ravel(), minlength=5))))
     size = {}
     manifest, cover = [], {}
     for tx, tz in tiles:
