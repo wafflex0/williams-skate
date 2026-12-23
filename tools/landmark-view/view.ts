@@ -7,6 +7,7 @@ import { browserReader, loadWorld } from '../../src/world/data';
 import { MeshBuilder } from '../../src/world/geometry';
 import { CampusGround, groundMeshes } from '../../src/world/ground';
 import { modern } from '../../src/world/landmarks/modern';
+import type { LandmarkResult } from '../../src/world/landmarks/types';
 import { worldMaterial, type WorldKind } from '../../src/world/materials';
 
 const world = await loadWorld(browserReader), ground = new CampusGround(world), { campus } = world;
@@ -26,12 +27,12 @@ function load(name: string) {
   const l = modern.find((q) => q.name === name)!;
   const data = campus.buildings.find((b) => b.id === l.osmId)!;
   const near = new THREE.Group(), far = new THREE.Group(), hit = new THREE.Group(), around = new THREE.Group(), generic = new THREE.Group();
-  const t0 = performance.now(), r = l.build({ data, ground }), ms = performance.now() - t0;
-  for (const [k, b] of r.meshes) near.add(mesh(b, k));
-  near.add(mesh(r.caster, 'caster', true));
-  far.add(mesh(r.far, 'farBuilding'));
+  const t0 = performance.now(), r = l.build({ data, ground, far: false }), ms = performance.now() - t0;
+  for (const [k, b] of r.meshes) near.add(mesh(b, k, k === 'caster'));
+  const simple = l.build({ data, ground, far: true });
+  for (const [k, b] of simple.meshes) far.add(mesh(b, k));
   const colors: Record<string, number> = { concrete: 0x66cc88, stairs: 0xff8844, brick: 0xaa66ff, asphalt: 0x4488ff };
-  for (const s of r.solids) {
+  for (const s of r.collision) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(s.positions, 3)); g.setIndex(new THREE.BufferAttribute(s.indices, 1));
     const flat = g.toNonIndexed(); flat.computeVertexNormals();
@@ -44,8 +45,8 @@ function load(name: string) {
   });
   const mine = new Set(modern.map((m) => m.osmId)), full = new BuildingMeshes(), old = new BuildingMeshes();
   for (const b of campus.buildings) if (b.id !== data.id && Math.hypot(b.x - data.x, b.z - data.z) < 170) {
-    const m = mine.has(b.id) ? modern.find((q) => q.osmId === b.id)!.build({ data: b, ground }) : null;
-    if (m) for (const [k, q] of m.meshes) around.add(mesh(q, k)); else addBuilding(full, b, ground);
+    const m = mine.has(b.id) ? modern.find((q) => q.osmId === b.id)!.build({ data: b, ground, far: false }) : null;
+    if (m) for (const [k, q] of m.meshes) around.add(mesh(q, k, k === 'caster')); else addBuilding(full, b, ground);
   }
   for (const [k, b] of full.parts) if (!b.empty) around.add(mesh(b, k));
   addBuilding(old, data, ground);
@@ -63,8 +64,8 @@ function load(name: string) {
   sun.target.position.set(data.x, data.ground, data.z);
   sun.position.copy(sun.target.position).addScaledVector(dir, 130);
   const tris = (b: MeshBuilder) => b.indices.length / 3;
-  let poke = 0;
-  return { ms: Math.round(ms), near: [...r.meshes.values()].reduce((s, b) => s + tris(b), 0), kinds: Object.fromEntries([...r.meshes].map(([k, b]) => [k, tris(b)])), far: tris(r.far), caster: tris(r.caster), hit: r.solids.reduce((s, q) => s + q.indices.length / 3, 0), rails: r.rails.length, poke };
+  const count = (q: LandmarkResult) => [...q.meshes].reduce((s, [k, b]) => s + (k === 'caster' ? 0 : tris(b)), 0);
+  return { ms: Math.round(ms), near: count(r), far: count(simple), kinds: Object.fromEntries([...r.meshes].map(([k, b]) => [k, tris(b)])), hit: r.collision.reduce((s, q) => s + q.indices.length / 3, 0), rails: r.rails.length };
 }
 /** eye x, z, height above ground; target x, z, height above the building's ground level */
 function shot(name: string, mode: string, n: number[], fov = 50) {

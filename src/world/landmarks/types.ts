@@ -5,18 +5,19 @@ import type { MeshBuilder } from '../geometry';
 import type { CampusGround } from '../ground';
 import type { WorldKind } from '../materials';
 
-export interface LandmarkContext { data: BuildingData; ground: CampusGround }
+export interface LandmarkContext {
+  data: BuildingData;
+  ground: CampusGround;
+  /** True for the simple version shown from a distance (under 1,500 triangles). */
+  far: boolean;
+}
 export interface LandmarkResult {
-  /** Full detail, by material. */
+  /** Geometry in world metres, by material. The `caster` kind only throws shadows. */
   meshes: Map<WorldKind, MeshBuilder>;
-  /** Simple version for distant tiles, painted. */
-  far: MeshBuilder;
-  /** Closed volumes that throw the shadows. */
-  caster: MeshBuilder;
-  /** What the skater hits. */
-  solids: TriMesh[];
-  /** Handrails and grindable edges. */
+  /** What the skater touches. Empty in the distant version. */
+  collision: TriMesh[];
+  /** Handrails and ledges to grind. */
   rails: Rail[];
 }
-/** A hand-made model that stands in for the generic building with the same id. */
+/** A hand-made model that replaces the generic building with this OSM id. */
 export interface Landmark { osmId: string; name: string; build(ctx: LandmarkContext): LandmarkResult }

@@ -1,21 +1,15 @@
-import { MeshBuilder } from '../geometry';
 import { Frame, Model, roofOf, wound, type Opening, type P2, type Paint, type V3 } from './kit';
 import type { Landmark, LandmarkContext } from './types';
 
-const BRICK: Paint = ['brickWall', '#8f4c39'], STONE: Paint = ['cutStone', '#d6c8ac'], PAVE: Paint = ['cutStone', '#d8cfb9'];
+const BRICK: Paint = ['brickWall', '#8f4c39'], STONE: Paint = ['cutStone', '#bdb8ab'], PAVE: Paint = ['cutStone', '#b3b0a8'];
 const PALE: Paint = ['trim', '#d9d6c6'], DARK: Paint = ['trim', '#45484a'], SOFFIT: Paint = ['timber', '#c9a878'], ROOF: Paint = ['flatRoof', '#a9a9a6'];
 const GLASS: Paint = ['glass', '#2c3a44'];
-/** Canopy, drum and glazed hall are placed from photographs; everything else from the outline and lidar. */
-const FLOOR = -0.05, DRUM = { s: 8.7, d: -7.3, r: 5.1 };
+/** The canopy edge, the drum with its slanting rim and the tall stone fin are measured in the lidar; the glazed hall is placed from photographs. */
+const FLOOR = -0.05, DRUM = { s: 9.5, d: -10.05, r: 6.6 };
 
 export const paresky: Landmark = {
   osmId: '214110965', name: 'Paresky Center',
-  build(ctx) {
-    const near = new Model(), far = new MeshBuilder();
-    shape(near, ctx, true);
-    shape(new Model(far), ctx, false);
-    return near.result(far);
-  },
+  build(ctx) { const m = new Model(ctx.far); shape(m, ctx, !ctx.far); return m.result(); },
 };
 
 function shape(m: Model, { data, ground }: LandmarkContext, fine: boolean) {
@@ -115,7 +109,7 @@ function shape(m: Model, { data, ground }: LandmarkContext, fine: boolean) {
   m.parapet(BRICK, PALE, P6.p, eave, rim, 0.3, (i) => { const f = Frame.edge(p6, i), c = f.flat(f.len / 2, 0); return outside(data.parts.map((q) => q.p), f, c); });
 
   // ---- floor of the porch, and the broad steps around it
-  const steps = 4, rise = 0.155, tread = 0.38, end = 44.6;
+  const steps = 5, rise = 0.13, tread = 0.42, end = 44.6;
   const ring = (k: number) => box(-0.3 - k * tread, end, -deep, 0.3 + k * tread);
   for (let k = steps - 1; k >= 0; k--) m.prism(PAVE, PAVE, ring(k), FLOOR - k * rise - 0.9, FLOOR - k * rise, { cast: fine, hit: k ? 'stairs' : 'concrete', skip: 'u', walls: () => true });
   m.ledge(E.at(-0.3, FLOOR, 0.3), E.at(end, FLOOR, 0.3), 'Paresky steps');
@@ -174,37 +168,40 @@ function shape(m: Model, { data, ground }: LandmarkContext, fine: boolean) {
   m.block(E, PALE, E.len, E.len + 0.08, top - slab - 0.1, top + 0.06, -deep, 0.08, { cast: fine });
 
   // ---- glazed hall below the canopy
-  const w0 = 12.4, w1 = 40.6, wall = -6.6, front = -5.1, under = top - slab, bandLo = 3.35, bandHi = 5.15, leg0 = 33.6, leg1 = 35.4;
+  const w0 = 14.7, w1 = 40.6, wall = -6.6, front = -5.1, under = top - slab, bandLo = 3.35, bandHi = 5.15, leg0 = 33.6, leg1 = 35.4;
   m.mass(box(w0, w1, -deep, wall), low, under);
   m.mass(box(leg0, w1, wall - 0.1, front), low, bandHi);
   if (fine) {
     m.glazing(E, w0, w1, bandHi, under, wall, { module: 1.55, bars: [under - 1.05], frame: DARK, out: 0.12 });
     m.glazing(E, w0, leg0, FLOOR, bandLo, wall, { module: 1.55, bars: [0.75, 2.45], frame: DARK, out: 0.12 });
-    for (const s of [14.4, 28.6]) { m.block(E, PALE, s - 1.25, s + 1.25, FLOOR, 2.7, wall + 0.02, wall + 0.5, { skip: 'b' }); m.doors(E, s, FLOOR, wall + 0.5, 2, PALE, 1, 2.35); }
-    m.tube(PALE, E.at(23.4, FLOOR, wall + 0.55), E.at(23.4, bandLo, wall + 0.55), 0.18, 12, { cast: true, hit: 'concrete' });
+    for (const s of [16.4, 28.9]) { m.block(E, PALE, s - 1.25, s + 1.25, FLOOR, 2.7, wall + 0.02, wall + 0.5, { skip: 'b' }); m.doors(E, s, FLOOR, wall + 0.5, 2, PALE, 1, 2.35); }
+    m.tube(PALE, E.at(23, FLOOR, wall + 0.55), E.at(23, bandLo, wall + 0.55), 0.18, 12, { cast: true, hit: 'concrete' });
   } else {
     m.glazing(E, w0, w1, bandHi, under, wall, { cols: 1, frame: DARK });
     m.glazing(E, w0, leg0, FLOOR, bandLo, wall, { cols: 1, frame: DARK });
   }
   // Pale stone band that turns down to the ground beside the last window.
-  m.block(E, STONE, w0, leg0, bandLo, bandHi, wall, front, { skip: 'br', cast: true });
-  m.wall(E, STONE, leg0, w1, FLOOR - 0.1, bandHi, [{ s0: leg1 + 0.2, s1: w1 - 0.35, y0: 0.75, y1: 3.2, cols: 4, bars: [2.5], deep: 0.25 }], { d: front, frame: DARK });
+  m.block(E, STONE, w0, leg0, bandLo, bandHi, wall, front, { skip: 'brf', cast: true });
+  m.coursed(E, STONE, w0, leg0, bandLo, bandHi, front);
+  m.coursed(E, STONE, leg0, w1, bandLo, bandHi, front);
+  m.wall(E, STONE, leg0, w1, FLOOR - 0.1, bandLo, [{ s0: leg1 + 0.2, s1: w1 - 0.35, y0: 0.75, y1: 3.2, cols: 4, bars: [2.5], deep: 0.25 }], { d: front, frame: DARK });
   m.face(STONE, [E.at(leg0, FLOOR - 0.1, wall), E.at(leg0, FLOOR - 0.1, front), E.at(leg0, bandHi, front), E.at(leg0, bandHi, wall)]);
   m.face(STONE, [E.at(leg0, bandHi, front), E.at(w1, bandHi, front), E.at(w1, bandHi, wall), E.at(leg0, bandHi, wall)]);
   m.block(E, STONE, w1 - 0.3, w1, FLOOR - 0.1, bandHi, -deep, front, { skip: 'fbul' });
   // North end of the hall.
   const NE = E.move(w1, 0).turn(1);
   m.glazing(NE, -wall, deep, bandHi, under, 0, { module: fine ? 1.4 : 20, bars: [under - 1.05], frame: DARK, out: 0.12 });
-  if (fine) sign(m, E, 36, 4.05, front);
+  if (fine) sign(m, E, 35.2, 4.15, front);
 
   // ---- drum
-  const n = fine ? 48 : 16, step = (Math.PI * 2) / n, drumTop = top + 1.5;
+  const n = fine ? 48 : 16, step = (Math.PI * 2) / n, drumMid = E.flat(DRUM.s, DRUM.d);
+  const rim2 = (p: P2) => 12.6 - 0.107 * (p[0] - drumMid[0] + p[1] - drumMid[1]);
   const at = (t: number, r: number): P2 => E.flat(DRUM.s + Math.cos(t) * r, DRUM.d + Math.sin(t) * r);
   const seg = (i: number, r = DRUM.r) => Frame.wall(at((i + 1) * step, r), at(i * step, r));
   // Angles run from north (0) through east to south (half way). The bay of windows faces east round to south-west.
-  const mid0 = E.flat(DRUM.s, DRUM.d), round = (p: V3): V3 => { const x = p[0] - mid0[0], z = p[2] - mid0[1], l = Math.hypot(x, z); return [x / l, 0, z / l]; };
+  const round = (p: V3): V3 => { const x = p[0] - drumMid[0], z = p[2] - drumMid[1], l = Math.hypot(x, z); return [x / l, 0, z / l]; };
   const g0 = Math.round((100 / 360) * n), g1 = Math.round((235 / 360) * n), side = [Math.round((52 / 360) * n), Math.round((67 / 360) * n)];
-  m.prism(null, null, Array.from({ length: 24 }, (_, i) => at((i / 24) * Math.PI * 2, DRUM.r - 0.02)), low, drumTop, { cast: true, hit: 'brick' });
+  m.prism(null, null, Array.from({ length: 24 }, (_, i) => at((i / 24) * Math.PI * 2, DRUM.r - 0.02)), low, (x, z) => rim2([x, z]), { cast: true, hit: 'brick' });
   for (let i = 0; i < n; i++) {
     const f = seg(i), glazed = i >= g0 && i < g1;
     const o: Opening[] = glazed && fine ? [{ s0: 0, s1: f.len, y0: 0.62, y1: 3.95, cols: 1, bars: [2.55], deep: 0.12 }, { s0: 0, s1: f.len, y0: 6.05, y1: 8.45, cols: 1, deep: 0.12 }]
@@ -219,19 +216,32 @@ function shape(m: Model, { data, ground }: LandmarkContext, fine: boolean) {
         m.block(f, PALE, -0.025, 0.025, 0.55, 6.1, 0.05, 0.36, { skip: 'b', cast: true });
       } else m.glazing(f, 0, f.len, 0.62, 8.5, 0, { cols: 1, frame: PALE });
     } else m.wall(f, BRICK, 0, f.len, low, under, o, { frame: PALE, round });
-    m.wall(f, BRICK, 0, f.len, under, drumTop, [], { round });
+    const ya = rim2(f.flat(0, 0)), yb = rim2(f.flat(f.len, 0));
+    m.wall(f, BRICK, 0, f.len, under, (s) => ya + ((yb - ya) * s) / f.len, [], { round });
     if (fine) {
-      m.block(f, PALE, 0, f.len, drumTop, drumTop + 0.1, -0.35, 0.04, { skip: 'ulr' });
-      m.wall(seg(i, DRUM.r - 0.32).turn(2).move(-f.len, 0), BRICK, 0, f.len, top, drumTop);
+      const q = seg(i, DRUM.r - 0.32).turn(2).move(-f.len, 0), g = seg(i, DRUM.r - 0.32);
+      m.face(PALE, [f.at(0, ya, 0), f.at(f.len, yb, 0), g.at(g.len, yb, 0), g.at(0, ya, 0)]);
+      m.wall(q, BRICK, f.len - g.len, f.len, top, (s) => yb + ((ya - yb) * s) / f.len);
     }
   }
-  m.cap(ROOF, Array.from({ length: n }, (_, i) => at(i * step, DRUM.r)), fine ? top + 0.35 : drumTop, true);
+  m.cap(ROOF, Array.from({ length: n }, (_, i) => at(i * step, DRUM.r)), fine ? top + 0.05 : (x, z) => rim2([x, z]), true);
 
-  // ---- tall stone fin: a doorway at the south end, then a blade running up the roof
-  const fin0 = -deep - 0.3, fin1 = -deep + 0.35, finTop = top + 0.55, s1 = E.len - 0.2, from = E.local(south.flat(finAt, 0))[0];
-  m.block(E, STONE, 0.05, 2.5, low, finTop, fin0, fin1, { cast: true, hit: 'concrete' });
-  m.block(E, STONE, 2.5, from + 0.2, finTop - 2.1, finTop, fin0, fin1, { skip: 'l', cast: true });
-  m.block(E, STONE, from + 0.2, s1, eave, finTop, fin0, fin1, { skip: 'l', cast: true });
+  // ---- tall stone fin: a doorway at the south end, then a blade running over the roof and out past the north wall
+  const fin0 = -deep - 1.1, fin1 = -deep - 0.25, finTop = 11.85, head = 9.05;
+  m.block(E, null, -4.6, -1.7, low, finTop, fin0, fin1, { cast: true, hit: 'concrete' });
+  m.block(E, null, -1.7, 52, head, finTop, fin0, fin1, { cast: true });
+  m.block(E, null, E.len - 0.6, 52, low, head, fin0, fin1, { cast: true, hit: 'concrete' });
+  const F2 = E.turn(2);
+  const slabs = (s0: number, s1: number, y0: number) => { m.coursed(E, STONE, s0, s1, y0, finTop, fin1); m.coursed(F2, STONE, -s1, -s0, y0, finTop, -fin0); };
+  slabs(-4.6, -1.7, low); slabs(-1.7, E.len, head); slabs(E.len, 52, low);
+  m.block(E, STONE, -4.6, 52, finTop - 0.01, finTop, fin0, fin1, { skip: 'ufblr' });
+  m.block(E, STONE, -1.7, 4, head, finTop, fin0, fin1, { skip: 'tfblr' });
+  for (const [s, f] of [[-4.6, E.turn(-1)], [-1.7, E.turn(1)], [52, E.turn(1)]] as [number, Frame][]) {
+    const o = E.local(f.flat(0, 0))[0], at0 = f === E ? 0 : s === -4.6 ? -(s - o) : s - o;
+    m.coursed(f, STONE, s === -4.6 ? fin0 : -fin1, s === -4.6 ? fin1 : -fin0, low, s === -1.7 ? head : finTop, at0);
+  }
+  // Steel struts lean from the fin onto the canopy.
+  if (fine) for (let s = 19; s < E.len; s += 5.2) m.tube(PALE, E.at(s, 11.2, fin1), E.at(s, top + 0.12, -4.4), 0.1, 6, { cast: true });
   // Under the canopy the hall's back wall and the main block meet behind this line.
   m.wall(E, BRICK, w1, E.local(P7.p[3])[0], low, under, fine ? [{ s0: 42, s1: 43.1, y0: FLOOR, y1: 2.2, empty: true, deep: 0.2 }] : [], { d: -deep });
   if (fine) m.block(E, DARK, 42, 43.1, FLOOR, 2.2, -deep - 0.2, -deep - 0.14);
@@ -251,17 +261,28 @@ function outside(polys: P2[][], f: Frame, c: P2): boolean {
   return !polys.some((p) => { let hit = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > z !== p[j][1] > z && x < ((p[j][0] - p[i][0]) * (z - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) hit = !hit; return hit; });
 }
 
-/** Raised letters, in plain strokes on a 3 by 5 grid. */
-const LETTERS: Record<string, [number, number, number, number][]> = {
-  P: [[0, 0, 0, 4], [0, 4, 2, 4], [2, 4, 2, 2], [0, 2, 2, 2]], A: [[0, 0, 0, 4], [0, 4, 2, 4], [2, 0, 2, 4], [0, 2, 2, 2]], R: [[0, 0, 0, 4], [0, 4, 2, 4], [2, 4, 2, 2], [0, 2, 2, 2], [2, 0, 2, 2]],
-  E: [[0, 0, 0, 4], [0, 4, 2, 4], [0, 2, 2, 2], [0, 0, 2, 0]], S: [[0, 0, 2, 0], [2, 0, 2, 2], [0, 2, 2, 2], [0, 2, 0, 4], [0, 4, 2, 4]], K: [[0, 0, 0, 4], [0, 2, 1, 2], [2, 3, 2, 4], [2, 0, 2, 1], [1, 1, 1, 3]],
-  Y: [[1, 0, 1, 2], [0, 2, 2, 2], [0, 2, 0, 4], [2, 2, 2, 4]], C: [[0, 0, 0, 4], [0, 4, 2, 4], [0, 0, 2, 0]], N: [[0, 0, 0, 4], [0, 4, 2, 4], [2, 0, 2, 4]], T: [[1, 0, 1, 4], [0, 4, 2, 4]],
+/** Thin roman capitals: strokes in units of a tenth of the letter height, `t` marks the thick ones. */
+type Glyph = { w: number; l: [number, number, number, number, 't'?][] };
+const foot = (x: number, y: number): [number, number, number, number] => [x - 0.9, y, x + 0.9, y];
+const bowl = (x: number, y0: number, y1: number, r: number): Glyph['l'] => [[x, y1, x + r * 0.6, y1], [x + r * 0.6, y1, x + r, (y0 + 3 * y1) / 4], [x + r, (y0 + 3 * y1) / 4, x + r, (3 * y0 + y1) / 4, 't'], [x + r, (3 * y0 + y1) / 4, x + r * 0.6, y0], [x + r * 0.6, y0, x, y0]];
+const LETTERS: Record<string, Glyph> = {
+  P: { w: 5.6, l: [[1, 0, 1, 10, 't'], foot(1, 0.15), [0, 9.85, 1, 9.85], ...bowl(1, 4.7, 9.85, 3.9)] },
+  A: { w: 8, l: [[0.8, 0, 3.8, 10], [3.8, 10, 7, 0, 't'], [2, 3.6, 5.8, 3.6], foot(0.8, 0.15), foot(7, 0.15)] },
+  R: { w: 7, l: [[1, 0, 1, 10, 't'], foot(1, 0.15), [0, 9.85, 1, 9.85], ...bowl(1, 5, 9.85, 3.7), [3, 5, 6.2, 0, 't'], [5.8, 0.15, 7, 0.15]] },
+  E: { w: 5.8, l: [[1, 0, 1, 10, 't'], [0, 9.85, 5, 9.85], [1, 5.2, 4, 5.2], [0, 0.15, 5.2, 0.15], [5, 9.9, 5, 8.6], [5.2, 0, 5.2, 1.5]] },
+  S: { w: 5.4, l: [[4.6, 8.2, 3.6, 9.7], [3.6, 9.7, 1.6, 9.7], [1.6, 9.7, 0.7, 8.2], [0.7, 8.2, 1.3, 6.4], [1.3, 6.4, 4.2, 4, 't'], [4.2, 4, 4.8, 2], [4.8, 2, 3.8, 0.3], [3.8, 0.3, 1.5, 0.3], [1.5, 0.3, 0.5, 1.9]] },
+  K: { w: 7.2, l: [[1, 0, 1, 10, 't'], foot(1, 0.15), foot(1, 9.85), [1.2, 4.2, 5.6, 9.9], [2.8, 6.2, 6.4, 0, 't'], foot(5.8, 9.85), foot(6.4, 0.15)] },
+  Y: { w: 7.2, l: [[0.8, 10, 3.6, 4.8, 't'], [6.2, 10, 3.6, 4.8], [3.6, 0, 3.6, 5, 't'], foot(0.8, 9.85), foot(6.2, 9.85), foot(3.6, 0.15)] },
+  C: { w: 7.4, l: [[6.4, 7.6, 5, 9.6], [5, 9.6, 2.8, 9.6], [2.8, 9.6, 1, 7.4], [1, 7.6, 1, 2.6, 't'], [1, 2.6, 2.8, 0.4], [2.8, 0.4, 5, 0.4], [5, 0.4, 6.5, 2.2], [6.4, 9.6, 6.4, 7.5]] },
+  N: { w: 8, l: [[1, 0, 1, 10], [1, 10, 6.6, 0, 't'], [6.6, 0, 6.6, 10], foot(1, 0.15), [0, 9.85, 1.2, 9.85], foot(6.6, 9.85)] },
+  T: { w: 6.8, l: [[3.2, 0, 3.2, 10, 't'], [0.2, 9.85, 6.2, 9.85], [0.2, 9.9, 0.2, 8.4], [6.2, 9.9, 6.2, 8.4], foot(3.2, 0.15)] },
 };
-function sign(m: Model, f: Frame, s: number, y: number, d: number) {
-  const k = 0.075, t = 0.022;
+function sign(m: Model, f: Frame, s: number, y: number, d: number, tall = 0.42) {
+  const k = tall / 10;
   let x = s;
   for (const c of 'PARESKY CENTER') {
-    for (const [a, b, e, g] of LETTERS[c] ?? []) m.block(f, ['trim', '#2f3133'], x + a * k - t, x + e * k + t, y + b * k - t, y + g * k + t, d + 0.01, d + 0.05, { skip: 'b' });
-    x += c === ' ' ? 0.2 : 0.27;
+    const g = LETTERS[c];
+    for (const [a, b, e, h, t] of g?.l ?? []) m.stroke(f, ['trim', '#2b2c2d'], [x + a * k, y + b * k], [x + e * k, y + h * k], t ? 0.05 : 0.018, d + 0.02);
+    x += g ? g.w * k + 0.06 : 0.26;
   }
 }

@@ -20,7 +20,7 @@ const looks: Record<WorldKind, { color: number; roughness?: number; metalness?: 
   brickWall: { color: 0xffffff },
   stoneWall: { color: 0xffffff },
   clapboard: { color: 0xffffff },
-  glass: { color: 0x35434e, roughness: 0.15, metalness: 0.3 },
+  glass: { color: 0x1d2427, roughness: 0.12, metalness: 0.3 },
   slateRoof: { color: 0xffffff },
   flatRoof: { color: 0xffffff },
   trim: { color: 0xffffff },

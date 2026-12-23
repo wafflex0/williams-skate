@@ -81,14 +81,15 @@ export interface Opening {
 
 export class Model {
   readonly meshes = new Map<WorldKind, MeshBuilder>();
-  readonly caster = new MeshBuilder();
+  private readonly caster = new MeshBuilder();
+  private readonly one: MeshBuilder | null;
   readonly rails: Rail[] = [];
   private readonly hits = new Map<Surface, MeshBuilder>();
   /** In far mode everything is painted into one mesh. */
-  constructor(private readonly one?: MeshBuilder) {}
+  constructor(far = false) { this.one = far ? new MeshBuilder() : null; }
 
   private into([kind, hex]: Paint): MeshBuilder {
-    let b = this.one;
+    let b: MeshBuilder | null | undefined = this.one;
     if (!b) { b = this.meshes.get(kind); if (!b) this.meshes.set(kind, (b = new MeshBuilder())); }
     if (this.one || !PLAIN.has(kind)) b.tint = rgb(hex);
     return b;
@@ -218,6 +219,25 @@ export class Model {
     for (const [a, b] of [[y0, y0 + 2 * w], [y1 - 2 * w, y1], ...bars.map((v) => [v - w, v + w])]) this.block(f, frame, s0, s1, a, b, d, d + out * 0.85, { skip: 'blr' });
   }
 
+  /** Stone facing in courses, with a real groove at every joint. */
+  coursed(f: Frame, [kind, hex]: Paint, s0: number, s1: number, y0: number, y1: number, d: number, course = 0.45) {
+    if (this.one) { this.face([kind, hex], [f.at(s0, y0, d), f.at(s1, y0, d), f.at(s1, y1, d), f.at(s0, y1, d)]); return; }
+    const gap = 0.018, back = d - 0.02;
+    this.face([kind, '#7d7a72'], [f.at(s0, y0, back), f.at(s1, y0, back), f.at(s1, y1, back), f.at(s0, y1, back)]);
+    for (let y = y1; y > y0 + 0.02; y -= course) {
+      const a = Math.max(y0, y - course + gap);
+      this.face([kind, hex], [f.at(s0, a, d), f.at(s1, a, d), f.at(s1, y, d), f.at(s0, y, d)]);
+      if (a > y0) this.face([kind, hex], [f.at(s0, a, back), f.at(s1, a, back), f.at(s1, a, d), f.at(s0, a, d)]);
+    }
+  }
+  /** Straight stroke of a raised letter, `w` wide. */
+  stroke(f: Frame, paint: Paint, a: P2, b: P2, w: number, d: number, thick = 0.03) {
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (-(b[1] - a[1]) / l) * (w / 2), ny = ((b[0] - a[0]) / l) * (w / 2);
+    const c: P2[] = [[a[0] - nx, a[1] - ny], [b[0] - nx, b[1] - ny], [b[0] + nx, b[1] + ny], [a[0] + nx, a[1] + ny]];
+    this.face(paint, c.map(([s, y]) => f.at(s, y, d + thick)));
+    c.forEach((p, i) => { const q = c[(i + 1) % 4]; this.face(paint, [f.at(p[0], p[1], d), f.at(q[0], q[1], d), f.at(q[0], q[1], d + thick), f.at(p[0], p[1], d + thick)]); });
+  }
+
   /** Two glazed door leaves with a rail and pulls. */
   doors(f: Frame, s: number, y: number, d: number, leaves: number, frame: Paint, w = 0.95, h = 2.2) {
     const left = s - (leaves * w) / 2;
@@ -303,9 +323,10 @@ export class Model {
     }
   }
 
-  result(far: MeshBuilder): LandmarkResult {
-    const solids: TriMesh[] = [...this.hits].map(([surface, b]) => ({ positions: new Float32Array(b.positions), indices: new Uint32Array(b.indices), surface }));
-    return { meshes: this.meshes, far, caster: this.caster, solids, rails: this.rails };
+  result(): LandmarkResult {
+    if (this.one) return { meshes: new Map([['farBuilding', this.one]]), collision: [], rails: [] };
+    const collision: TriMesh[] = [...this.hits].map(([surface, b]) => ({ positions: new Float32Array(b.positions), indices: new Uint32Array(b.indices), surface }));
+    return { meshes: new Map([...this.meshes, ['caster', this.caster]]), collision, rails: this.rails };
   }
 }
 
