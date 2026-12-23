@@ -6,14 +6,14 @@ export interface Orbit { at: Vector3; radius: number; height: number; from: numb
 
 /** Flights of the home screen: building, compass bearing the camera starts from, degrees flown, closeness. */
 const shots: [string, number, number, number][] = [
-  ['Thompson Memorial Chapel', 205, 34, 0.95], ['Chapin Hall', 150, -30, 1], ['Griffin Hall', 250, 32, 1.05], ['Hopkins Hall', 140, 30, 1],
-  ['Hopper Science Center', 60, -28, 1], ['Mission Park', 200, 30, 1],
+  ['Thompson Memorial Chapel', 205, 34, 0.95], ['Chapin Hall', 118, -30, 1.05], ['Griffin Hall', 150, 34, 1.15], ['Hopkins Hall', 140, 30, 1],
+  ['Hopper Science Center', 60, -28, 1],
 ];
 export const SHOT_SECONDS = 11;
 
 export function orbitOf(places: Places, x: number, z: number, size = 12, tall = 4): Orbit {
   const y = places.level.ground.heightAt(x, z);
-  return { at: new Vector3(x, y + tall * 0.45, z), radius: 22 + size * 1.25, height: Math.max(13, tall * 0.9 + 9 + size * 0.22), from: 200, turn: 360, fov: 46, aside: 0 };
+  return { at: new Vector3(x, y + tall * 0.45, z), radius: 22 + size * 1.25, height: 17 + tall * 0.6 + size * 0.2, from: 200, turn: 360, fov: 46, aside: 0 };
 }
 export function flights(places: Places): Orbit[] {
   return shots.flatMap(([name, from, turn, k]) => {

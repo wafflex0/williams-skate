@@ -1,7 +1,8 @@
 // @ts-expect-error the game itself has no need of Node's types
 import { readFile } from 'node:fs/promises';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { Vector3 } from 'three';
+import { PerspectiveCamera, Vector3 } from 'three';
+import { flights, fly } from '../src/home/flight';
 import { Places } from '../src/home/places';
 import { SafeStart } from '../src/home/safe';
 import { Physics } from '../src/physics';
@@ -38,6 +39,21 @@ describe('map picking', () => {
     if (level) for (const f of places.features.filter((q) => ['spot', 'hill', 'ledge'].includes(q.kind))) console.log(f.kind, f.name, '|', f.fact, Math.round(f.x), Math.round(f.z));
     expect(count('spot')).toBe(8);
     for (const k of ['stairs', 'rail', 'ledge', 'hill']) expect(count(k), k).toBeGreaterThan(5);
+  });
+});
+
+describe('camera flights', () => {
+  it('see their building all the way', () => {
+    const camera = new PerspectiveCamera(), shots = flights(places), blocked: string[] = [];
+    expect(shots.length).toBe(5);
+    shots.forEach((o, i) => {
+      for (let t = 0; t <= 1; t += 0.1) {
+        fly(camera, places, o, t, 1.6);
+        const to = o.at.clone().sub(camera.position), far = to.length(), hit = physics.ray(camera.position, to.normalize(), far);
+        if (hit && Math.hypot(hit.point.x - o.at.x, hit.point.z - o.at.z) > o.radius * 0.62) blocked.push(`${i} at ${t.toFixed(1)}: ${hit.dist.toFixed(0)} of ${far.toFixed(0)} m`);
+      }
+    });
+    expect(blocked).toEqual([]);
   });
 });
 
