@@ -1,7 +1,7 @@
 import { addBuilding, BuildingMeshes } from '../buildings';
 import type { BuildingData } from '../data';
 import { append, Frame, Model, pulledIn, roofOf, type Opening, type P2, type Paint, type V3 } from './kit';
-import type { Landmark, LandmarkContext } from './types';
+import type { Landmark, LandmarkContext, LandmarkResult } from './types';
 
 const SLATE: Paint = ['blockStone', '#837b6f'], CLEAR: Paint = ['tintGlass', '#8da69b'], LOBBY: Paint = ['tintGlass', '#5d625c'], WARM: Paint = ['tintGlass', '#8a6a42'], LAMP: Paint = ['trim', '#ffe2ae'], BAND: Paint = ['metalPanel', '#8b8587'], DARK: Paint = ['trim', '#3f4346'], STONE: Paint = ['cutStone', '#a9a69e'];
 const BRICK: Paint = ['brickWall', '#7e3a2d'], ROOF: Paint = ['flatRoof', '#a7a6a3'], EDGE: Paint = ['metalPanel', '#cfd0cd'], PANEL: Paint = ['metalPanel', '#6f7477'];
@@ -13,12 +13,14 @@ export function stetsonPart(d: BuildingData): BuildingData {
   return { ...d, area: 900, parts: [P0, P1, P2, P7, P8, P9, P10, { ...P4, p: P4.p.slice(0, 11) }], spikes: d.spikes.filter((s) => s[0] < 85) };
 }
 
+/** The library on its own, without Stetson Hall. */
+export function buildSawyer(ctx: LandmarkContext): LandmarkResult { const m = new Model(ctx.far); shape(m, ctx, !ctx.far); return m.result(); }
+
+/** The whole outline: the library in detail, the old hall as the plain building. */
 export const sawyer: Landmark = {
   osmId: '214110547', name: 'Sawyer Library',
   build(ctx) {
-    const m = new Model(ctx.far);
-    shape(m, ctx, !ctx.far);
-    const r = m.result(), old = new BuildingMeshes(ctx.far);
+    const r = buildSawyer(ctx), old = new BuildingMeshes(ctx.far);
     addBuilding(old, stetsonPart(ctx.data), ctx.ground);
     if (ctx.far) append(r.meshes.get('farBuilding')!, old.one);
     else {

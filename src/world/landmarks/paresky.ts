@@ -136,15 +136,27 @@ function shape(m: Model, { data, ground }: LandmarkContext, fine: boolean) {
   }
 
   // ---- canopy: a thin plate, knife-edged at the front and the south end, deeper towards the building
-  const thin = 0.14, taper = 3.6, slab = 0.5, rows = [0, -1.3, -3, -taper, -deep], hall = -6.6;
+  const thin = 0.14, taper = 3.6, slab = 0.5, round0 = 1.3, rows = [0, -round0, -3, -taper, -deep], hall = -6.6;
   const soffit = (s: number, d: number) => top - thin - (slab - thin) * Math.max(0, Math.min(1, -d / taper, s / taper));
   const lights: [number, number][] = [], pitch = 2.95;
   for (let s = 1.5; s + 2.2 < E.len; s += pitch) lights.push([s, s + 2.2]);
-  const cuts = [...new Set([0, taper, E.len, ...(fine ? lights.flat() : [])])].sort((a, b) => a - b);
+  const cuts = [...new Set([0, round0, taper, E.len, ...(fine ? lights.flat() : [])])].sort((a, b) => a - b);
   const under = top - slab;
   if (!fine) { m.block(E, PALE, 0, E.len, top - 0.2, top, -deep, 0); }
   else for (let i = 1; i < cuts.length; i++) for (let j = 1; j < rows.length; j++) {
     const [a, b, c, e] = [cuts[i - 1], cuts[i], rows[j], rows[j - 1]], open = j === 2 && lights.some(([l, r]) => a > l - 0.01 && b < r + 0.01);
+    if (i === 1 && j === 1) {
+      // The corner by the drum turns in a curve.
+      const bend = Array.from({ length: 9 }, (_, k): P2 => { const t = (k / 8) * (Math.PI / 2); return [round0 - round0 * Math.cos(t), -round0 + round0 * Math.sin(t)]; });
+      for (let k = 1; k < bend.length; k++) {
+        const [p, q] = [bend[k - 1], bend[k]], mid = [round0, -round0] as const;
+        const lid: V3[] = [E.at(mid[0], top, mid[1]), E.at(p[0], top, p[1]), E.at(q[0], top, q[1])], lining: V3[] = [E.at(mid[0], soffit(...mid), mid[1]), E.at(q[0], top - thin, q[1]), E.at(p[0], top - thin, p[1])];
+        const rim: V3[] = [E.at(p[0], top - thin - 0.03, p[1]), E.at(q[0], top - thin - 0.03, q[1]), E.at(q[0], top + 0.05, q[1]), E.at(p[0], top + 0.05, p[1])];
+        m.face(ROOF, lid); m.face(SOFFIT, lining); m.face(EDGE, rim);
+        for (const t of [lid, lining, rim]) m.shade(t);
+      }
+      continue;
+    }
     if (open) {
       m.sheet(GLASS, [E.at(a, top - 0.05, e), E.at(b, top - 0.05, e), E.at(b, top - 0.05, c), E.at(a, top - 0.05, c)]);
       for (const d of [c, e]) {
@@ -174,11 +186,11 @@ function shape(m: Model, { data, ground }: LandmarkContext, fine: boolean) {
     const half = (k: number) => Math.sqrt(Math.max(0, DRUM.r ** 2 - k ** 2));
     for (let i = 1; i < lights.length; i++) { const s = lights[i][0] - (pitch - 2.2) / 2; if (s > 5) rib([s, Math.abs(s - DRUM.s) < DRUM.r ? Math.max(hall, DRUM.d + half(s - DRUM.s)) : hall], [s, -0.3]); }
     for (const d of [-5.2, -7.6, -10, -12]) rib([DRUM.s - half(d - DRUM.d), d], [0.3, d]);
-    rib([DRUM.s - DRUM.r * 0.72, DRUM.d + DRUM.r * 0.69], [0.35, -0.35]);
+    rib([DRUM.s - DRUM.r * 0.72, DRUM.d + DRUM.r * 0.69], [0.6, -0.6]);
   }
   // Bright metal edge.
-  m.block(E, EDGE, -0.05, E.len + 0.05, top - thin - 0.03, top + 0.05, -0.02, 0.05, { cast: fine });
-  m.block(E, EDGE, -0.05, 0, top - thin - 0.03, top + 0.05, -deep, 0.05, { cast: fine });
+  m.block(E, EDGE, fine ? round0 : -0.05, E.len + 0.05, top - thin - 0.03, top + 0.05, -0.02, 0.05, { cast: fine });
+  m.block(E, EDGE, -0.05, 0, top - thin - 0.03, top + 0.05, -deep, fine ? -round0 : 0.05, { cast: fine });
   m.block(E, EDGE, E.len, E.len + 0.05, top - slab, top + 0.05, -deep, 0.05, { cast: fine });
 
   // ---- glazed hall below the canopy
