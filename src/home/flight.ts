@@ -6,7 +6,7 @@ export interface Orbit { at: Vector3; radius: number; height: number; from: numb
 
 /** Flights of the home screen: building, compass bearing the camera starts from, degrees flown, closeness. */
 const shots: [string, number, number, number][] = [
-  ['Thompson Memorial Chapel', 205, 34, 0.95], ['Chapin Hall', 118, -30, 1.05], ['Griffin Hall', 150, 34, 1.15], ['Hopkins Hall', 140, 30, 1],
+  ['Thompson Memorial Chapel', 205, 34, 1.2], ['Chapin Hall', 118, -30, 1.05], ['Griffin Hall', 150, 34, 1.15], ['Hopkins Hall', 140, 30, 1],
   ['Hopper Science Center', 60, -28, 1],
 ];
 export const SHOT_SECONDS = 11;

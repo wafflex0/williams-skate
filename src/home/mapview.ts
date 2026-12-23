@@ -104,12 +104,24 @@ export class MapView {
     this.go(wx - (ax - m[0]) / s, wz - (ay - m[1]) / s, s, !smooth);
   }
 
+  /** Marks that have room, with how many more hide behind each. Zooming in brings those out. */
+  private room(): [Feature, number][] {
+    const gap = this.s >= 1.7 ? 21 : this.s < 0.8 ? 11 : 13, out: { f: Feature; x: number; y: number; more: number }[] = [], order = ['spot', 'hill', 'stairs', 'rail', 'ledge'];
+    const all = this.places.features.filter((f) => this.shows(f)).map((f) => { const [x, y] = this.toScreen(f.x, f.z); return { f, x, y, more: 0 }; }).filter((q) => q.x > -40 && q.y > -40 && q.x < this.w + 40 && q.y < this.h + 40);
+    const first = (f: Feature) => (this.selected?.kind === 'feature' && this.selected.f === f ? -1 : order.indexOf(f.kind));
+    for (const q of all.sort((a, b) => first(a.f) - first(b.f))) {
+      const near = out.find((o) => Math.hypot(o.x - q.x, o.y - q.y) < (o.f.kind === 'spot' ? gap + 4 : gap));
+      if (near && q.f.kind !== 'spot') near.more++; else out.push(q);
+    }
+    return out.map((o) => [o.f, o.more]);
+  }
+
   // ---- what is under a point
   private shows(f: Feature) { return f.kinds.some((k) => this.filters.has(k)); }
   private face(f: Feature): FeatureKind { return f.kinds.find((k) => this.filters.has(k)) ?? f.kind; }
   pick(px: number, py: number, reach = 13): Target {
     let best = this.s < 1 ? Math.min(reach, 9) : reach, found: Feature | null = null;
-    for (const f of this.places.features) if (this.shows(f)) {
+    for (const [f] of this.room()) {
       const [x, y] = this.toScreen(f.x, f.z), d = Math.hypot(x - px, y - py) - (f.kind === 'spot' ? 5 : 0);
       if (d < best) { best = d; found = f; }
     }
@@ -264,7 +276,7 @@ export class MapView {
 
   private outline(b: BuildingData) {
     let p = this.rings.get(b);
-    if (!p) { p = new Path2D(); for (const { p: r } of b.parts) { r.forEach((q, i) => (i ? p!.lineTo(...q) : p!.moveTo(...q))); p.closePath(); } this.rings.set(b, p); }
+    if (!p) { p = new Path2D(); for (const { p: ring } of b.parts) { const area = ring.reduce((s, q, i) => { const n = ring[(i + 1) % ring.length]; return s + q[0] * n[1] - n[0] * q[1]; }, 0), r = area < 0 ? [...ring].reverse() : ring; r.forEach((q, i) => (i ? p!.lineTo(...q) : p!.moveTo(...q))); p.closePath(); } this.rings.set(b, p); }
     return p;
   }
   private inWorld(f: () => void) { const { g, s, dpr } = this, m = this.mid(); g.save(); g.setTransform(s * dpr, 0, 0, s * dpr, (m[0] - this.x * s) * dpr, (m[1] - this.z * s) * dpr); f(); g.restore(); }
@@ -290,13 +302,12 @@ export class MapView {
 
     // Skate features: dots from afar, badges close up
     const big = s >= 1.7, spots: Feature[] = [];
-    for (const f of this.places.features) {
-      if (!this.shows(f)) continue;
+    for (const [f, more] of this.room()) {
       const [x, y] = this.toScreen(f.x, f.z);
-      if (!seen(x, y)) continue;
       const kind = this.face(f), on = same(this.hover, { kind: 'feature', f }) || same(this.selected, { kind: 'feature', f });
       if (f.kind === 'spot') { spots.push(f); continue; }
       const r = on ? 12 : big ? 9.5 : s < 0.8 ? 3 : 4;
+      if (more && big) slab(g, x + 3.5, y + 3.5, r, '#8d7a63', HALO, 1.6); // more of them here
       slab(g, x, y, r, badge[kind], on || big ? HALO : '#fff8e6cc', big || on ? 1.6 : 1);
       if (big || on) { drawGlyph(g, kind, x, y, r * 1.25, '#fff'); free(x, y, r * 2, r * 2); }
     }
@@ -345,7 +356,7 @@ export class MapView {
         const [px, py] = this.toScreen(t.x, t.z);
         if (Math.hypot(px - x, py - y) > 14) { g.strokeStyle = INK; g.lineWidth = 2; g.setLineDash([3, 5]); g.beginPath(); g.moveTo(px, py); g.lineTo(x, y); g.stroke(); g.setLineDash([]); g.beginPath(); g.arc(px, py, 3.5, 0, 7); g.fillStyle = INK; g.fill(); }
       }
-      arrow(g, x, y, this.start.yaw, 13, '#ffbe0a', INK);
+      arrow(g, x, y, this.start.yaw, 15, '#fff', INK);
     }
     if (this.player) {
       const [x, y] = this.toScreen(this.player.x, this.player.z), k = this.calm ? 0.4 : (now / 1600) % 1;

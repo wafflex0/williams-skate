@@ -200,6 +200,7 @@ export class Home {
       if (was === 'closed') this.map.select(null);
     }
     this.syncs.forEach((f) => f());
+    if (view === 'front' && was === 'front') return; // nothing to take the focus from yet
     const first = view === 'map' ? null : this.root.querySelector<HTMLElement>(`[data-sheet="${view}"] .go`);
     if (view === 'closed') this.game?.canvas.focus({ preventScroll: true });
     else if (view === 'map') this.map.focus();

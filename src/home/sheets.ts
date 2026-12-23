@@ -55,7 +55,7 @@ export function settingSheet(rows: SettingRow[], more: HTMLElement, reset: () =>
     more, button('Reset settings', reset, 'plain'));
 }
 export function slider(label: string, min: number, max: number, get: () => number, set: (v: number) => void, text: (v: number) => string) {
-  const out = el('output'), input = el('input', { type: 'range', min: String(min), max: String(max), step: String((max - min) / 100), 'aria-label': label });
+  const out = el('output'), input = el('input', { type: 'range', min: String(min), max: String(max), step: '0.01', 'aria-label': label });
   const sync = () => { input.value = String(get()); out.textContent = text(get()); };
   input.oninput = () => { set(Number(input.value)); out.textContent = text(Number(input.value)); };
   sync();

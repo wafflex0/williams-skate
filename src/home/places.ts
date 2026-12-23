@@ -49,6 +49,11 @@ export class Grid<T> {
 
 export interface Segment { a: P; b: P; w: number; name: string | null; kind: string }
 const MARGIN = 3;
+/**
+ * The building heights in the map data stop at the roof where a tower is slender. The chapel's is from the closer look at the
+ * lidar in src/world/landmarks/thompson.ts, ground to pinnacle; the others are not measured to the tip, so nothing is said.
+ */
+const TOWERS: Record<string, number | null> = { 'Thompson Memorial Chapel': 46.4, 'Griffin Hall': null, 'Hopkins Hall': null, 'West College': null };
 
 /** Answers questions about the campus for the map: what is here, what is it like, what can be skated. */
 export class Places {
@@ -106,8 +111,9 @@ export class Places {
     const walls = { brickWall: 'brick', stoneWall: 'stone', clapboard: 'clapboard', concrete: 'concrete', glass: 'glass' }[b.wall];
     const size = [look?.storeys ? plural(look.storeys, 'storey', 'storeys').replace(/^(\d*)\.5/, (_, n: string) => `${n === '0' ? '' : n}½`) : '', b.wallEvidence ? walls : ''].filter(Boolean).join(', ');
     if (size) out.push(size[0].toUpperCase() + size.slice(1));
-    out.push(`${metres(b.height)} tall`);
-    if (look?.features.length) out.push(look.features.slice(0, 2).map((f) => f[0].toUpperCase() + f.slice(1)).join(', '));
+    const tall = b.name && b.name in TOWERS ? TOWERS[b.name] : Math.max(b.height, b.top);
+    if (tall) out.push(`${metres(Math.round(tall))} tall`);
+    if (look?.features.length) out.push(((f) => f[0].toUpperCase() + f.slice(1))(look.features.slice(0, 2).join(', ')));
     return out;
   }
   /** Skate features close by, in words. */
