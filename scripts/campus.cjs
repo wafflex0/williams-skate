@@ -25,12 +25,15 @@ const server = createServer((q, r) => {
   page.on('pageerror', (e) => console.log('ERROR', e.message.slice(0, 1500)));
   page.on('console', (m) => { if (/error|warn/.test(m.type()) && !/GPU stall/.test(m.text())) console.log(m.type(), m.text().slice(0, 1500)); });
   const t0 = Date.now();
-  await page.goto(`http://localhost:${server.address().port}/?quality=${process.env.QUALITY || 'high'}`);
+  await page.goto(`http://localhost:${server.address().port}/?warm=off&quality=${process.env.QUALITY || 'high'}`);
   await page.waitForFunction(() => window.game || /could not start/.test(document.getElementById('message').textContent), null, { timeout: 500000 });
   console.log('loaded in', Date.now() - t0, 'ms');
   await page.evaluate(() => { window.game.pause(true); document.getElementById('help').classList.add('hidden'); });
-  for (const v of views) {
-    const [name, kind, nums] = v.split(':'), t1 = Date.now();
+  // SKIP=bloom,haze also takes each picture again without that pass (occlusion haze reflections taa motionBlur bloom)
+  const skips = (process.env.SKIP || '').split(',').filter(Boolean);
+  for (const v of views.flatMap((v) => [[v, ''], ...skips.map((s) => [v, s])])) {
+    const [base, kind, nums] = v[0].split(':'), t1 = Date.now(), name = base + (v[1] && `-no-${v[1]}`);
+    await page.evaluate((s) => { window.game.view.skip.clear(); if (s) window.game.view.skip.add(s); }, v[1]);
     const info = await page.evaluate(([kind, n, settle]) => {
       const g = window.game, spot = kind === 'spot' ? g.level.spots[n[0]] : null;
       const [x, z, h, yaw, pitch] = spot ? [spot.pos.x, spot.pos.z, 3, spot.yaw, 0.8] : n, y = g.level.ground.heightAt(x, z);

@@ -173,7 +173,8 @@ async function start() {
   }
   // The campus goes to the graphics card a tile at a time, on a tiny picture and without its trees and grass.
   const dressing = world.layers.map((l) => l[1]);
-  if (level.warm) {
+  const ask = new URLSearchParams(location.search), warm = ask.get('warm') !== 'off'; // tools that take single pictures skip the warm-up
+  if (level.warm && warm) {
     view.resize(96, 54);
     for (const d of dressing) d.visible = false;
     await level.warm(() => view.render(scene, chase.camera, 0), (f) => progress(0.85 + f * 0.1));
@@ -182,7 +183,7 @@ async function start() {
   }
   draw(0);
   // Compile, upload and draw everything once in several directions, so play never waits for it.
-  await view.warm(scene, chase.camera, level.scenery);
+  if (warm) await view.warm(scene, chase.camera, level.scenery);
   for (let a = 0; a < 4; a++) { chase.camera.rotation.set(0, a * Math.PI / 2, 0); chase.camera.updateMatrixWorld(); frame(skater.pos, chase.camera); view.render(scene, chase.camera, 0); }
   view.finish();
   chase.snap(skater);
