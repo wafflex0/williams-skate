@@ -457,6 +457,9 @@ export type Finish = keyof typeof finishes;
 export const finishNames = Object.keys(finishes) as Finish[];
 export const finish = (name: Finish): THREE.MeshStandardMaterial => finishes[name]();
 
+/** Two sheets of glass with coatings throw back about three times what one bare surface does. */
+const PANES = '#include <lights_fragment_end>\nif (roughnessFactor < 0.3) reflectedLight.indirectSpecular *= 3.4;';
+
 /**
  * Panes of an ordinary window in one quad: sash bars, a room behind, and blinds let down to different heights.
  * UVs in metres from the middle of the window.
@@ -464,7 +467,7 @@ export const finish = (name: Finish): THREE.MeshStandardMaterial => finishes[nam
 export function sashWindow(): THREE.MeshStandardMaterial {
   const key = 'sash', old = cache.get(key);
   if (old) return old;
-  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.06, envMapIntensity: 3 });
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.06 });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.tNoise = { value: noiseTexture() };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${VERT_HEAD}`).replace('#include <project_vertex>', VERT);
@@ -485,7 +488,8 @@ export function sashWindow(): THREE.MeshStandardMaterial {
       .replace('#include <normal_fragment_maps>', `{
         vec4 w = texture2D(tNoise, vec2(vArtPos.x + vArtPos.z, vArtPos.y) / 9.0);
         normal = normalize(normal + (w.xyz - 0.5) * 0.05);
-      }`);
+      }`)
+      .replace('#include <lights_fragment_end>', PANES);
   };
   m.customProgramCacheKey = () => 'art:sash';
   cache.set(key, m);
@@ -498,7 +502,7 @@ export function glass(tint: THREE.ColorRepresentation = 0x1a2024, vertexColors =
   const key = `glass${vertexColors}${new THREE.Color(tint).getHexString()}`;
   const old = cache.get(key);
   if (old) return old;
-  const m = new THREE.MeshStandardMaterial({ color: tint, roughness: 0.06, metalness: 0.0, envMapIntensity: 3.2, vertexColors });
+  const m = new THREE.MeshStandardMaterial({ color: tint, roughness: 0.06, metalness: 0, vertexColors });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.tNoise = { value: noiseTexture() };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${VERT_HEAD}`).replace('#include <project_vertex>', VERT);
@@ -507,7 +511,8 @@ export function glass(tint: THREE.ColorRepresentation = 0x1a2024, vertexColors =
       .replace('#include <normal_fragment_maps>', `{
         vec4 w = texture2D(tNoise, vec2(vArtPos.x + vArtPos.z, vArtPos.y) / 9.0);
         normal = normalize(normal + (w.xyz - 0.5) * 0.05);
-      }`);
+      }`)
+      .replace('#include <lights_fragment_end>', PANES);
   };
   m.customProgramCacheKey = () => 'art:glass';
   cache.set(key, m);
