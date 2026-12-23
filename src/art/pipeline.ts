@@ -105,7 +105,7 @@ export class Pipeline {
       blur: mat(BLUR, { tNow: u(), uShutter: u(0), uN: u(1) }),
       down: mat(DOWN, { tNow: u(), uPx: u(new THREE.Vector2()), uFirst: u(0) }),
       up: mat(UP, { tNow: u(), uPx: u(new THREE.Vector2()) }),
-      final: mat(FINAL, { tNow: u(), tBloom: u(), tLut: u(gradeTexture()), uBloom: u(0), uExposure: u(0.97), uSunAt: u(this.sunView) }),
+      final: mat(FINAL, { tNow: u(), tBloom: u(), tLut: u(gradeTexture()), uBloom: u(0), uExposure: u(0.9), uSunAt: u(this.sunView) }),
       copy: mat('uniform sampler2D tNow; void main() { gl_FragColor = texture2D(tNow, vUv); }', { tNow: u() }),
     };
     this.m.final.vertexShader = GLARE_VERT;

@@ -53,7 +53,7 @@ export function buildSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, o: S
   const toHalf = THREE.DataUtils.toHalfFloat;
   for (let y = H / 2; y < H; y++) for (let x = 0; x < W; x++) {
     const i = (y * W + x) * 4, k = Math.min(1, (y - H / 2) / 6);
-    px[i] = toHalf(0.62 - 0.12 * k); px[i + 1] = toHalf(0.64 - 0.14 * k); px[i + 2] = toHalf(0.60 - 0.28 * k); px[i + 3] = toHalf(1);
+    px[i] = toHalf(0.62 - 0.08 * k); px[i + 1] = toHalf(0.62 - 0.10 * k); px[i + 2] = toHalf(0.60 - 0.18 * k); px[i + 3] = toHalf(1);
   }
   // Rows arrive top first; data textures run bottom up.
   const flipped = new Uint16Array(px.length);
@@ -64,7 +64,7 @@ export function buildSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, o: S
   equi.needsUpdate = true;
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromEquirectangular(equi).texture;
-  scene.environmentIntensity = 1.75;
+  scene.environmentIntensity = 2.7;
   const cube = new THREE.WebGLCubeRenderTarget(128);
   equi.minFilter = THREE.LinearMipmapLinearFilter;
   equi.generateMipmaps = true;
