@@ -28,7 +28,7 @@ const server = createServer((q, r) => {
   await page.goto(`http://localhost:${server.address().port}/?warm=off&quality=${process.env.QUALITY || 'high'}`);
   await page.waitForFunction(() => window.game || /could not start/.test(document.getElementById('message').textContent), null, { timeout: 500000 });
   console.log('loaded in', Date.now() - t0, 'ms');
-  await page.evaluate(() => { window.game.pause(true); document.getElementById('help').classList.add('hidden'); });
+  await page.evaluate(() => { window.game.pause(true); document.getElementById('help')?.classList.add('hidden'); });
   // SKIP=bloom,haze also takes each picture again without that pass (occlusion haze reflections taa motionBlur bloom)
   const skips = (process.env.SKIP || '').split(',').filter(Boolean);
   for (const v of views.flatMap((v) => [[v, ''], ...skips.map((s) => [v, s])])) {

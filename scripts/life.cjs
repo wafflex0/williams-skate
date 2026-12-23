@@ -1,5 +1,5 @@
 // Pictures of students and cars in the built game, and what they cost to draw. Run `npm run build` first.
-// node scripts/life.cjs OUTDIR shot ...   shot: students | cars | bump | bumped | count | name:x,z,height,yaw,pitch
+// node scripts/life.cjs OUTDIR shot ...   shot: students | cars | fleet | fleetBack | wheel | face | bump | bumped | count | name:x,z,height,yaw,pitch
 const { chromium } = require('playwright');
 const { createServer } = require('http');
 const { readFileSync, mkdirSync, existsSync } = require('fs');
@@ -23,7 +23,7 @@ const server = createServer((q, r) => {
   await page.goto(`http://localhost:${server.address().port}/?quality=${process.env.QUALITY || 'high'}`);
   await page.waitForFunction(() => window.game || /could not start/.test(document.getElementById('message').textContent), null, { timeout: 600000 });
   console.log('loaded in', Date.now() - t0, 'ms');
-  await page.evaluate(() => { window.game.pause(true); document.getElementById('help').classList.add('hidden'); });
+  await page.evaluate(() => { window.game.pause(true); document.getElementById('help')?.classList.add('hidden'); });
   for (const v of shots) {
     const t1 = Date.now();
     const info = await page.evaluate(([v, settle]) => {
@@ -53,6 +53,18 @@ const server = createServer((q, r) => {
         run(300, () => (car = life.traffic.cars.find((c) => c.alive && c.yielding && c.v < 0.2 && c.wait > 0.5 && live().some((p) => p.onRoad && Math.hypot(p.x - c.x, p.z - c.z) < 7.5 && Math.cos(Math.atan2(p.x - c.x, p.z - c.z) - c.yaw) > 0.8))));
         car ??= life.traffic.cars.find((c) => c.alive);
         look(car.x + Math.sin(car.yaw) * 1.5, car.y, car.z + Math.cos(car.yaw) * 1.5, car.yaw - 0.75, 8.5, 2.1, 52);
+      } else if (/^(fleet|fleetBack|wheel)$/.test(name)) { // every shape side by side on Main Street, front and back
+        const L = life.traffic.roads.lanes.find((l) => !l.turn && l.limit > 11 && l.line.length > 60), xz = L.line.xz, x = xz[20], z = xz[21];
+        at(x + 30, z + 30); run(0.2);
+        life.traffic.cars.forEach((c, i) => { c.alive = i < 4; if (i > 3) return; const px = x + (i - 1.5) * 3.1; Object.assign(c, { shape: i, paint: [0x7c1b1f, 0xc9ccd0, 0x1f3a63, 0x3a3e44][i], x: px, z, px, pz: z, y: gy(px, z), py: gy(px, z), yaw: name === 'fleetBack' ? Math.PI + 0.55 : 0.55, pyaw: name === 'fleetBack' ? Math.PI + 0.55 : 0.55, v: 0, hold: 1e9, steer: 0.2, brake: 1, pitch: 0, roll: 0 }); });
+        const keep = life.traffic.update, stay = life.students.update; life.traffic.update = life.students.update = () => {};
+        const c = life.traffic.cars[0];
+        if (name === 'wheel') g.shoot([c.x + 6.2 + 2.5, c.y + 0.9, c.z + 3.6], [c.x + 7.2, c.y + 0.5, c.z + 0.6], 45, settle); else g.shoot([x + 0.5, gy(x, z) + 2, z + 9.5], [x, gy(x, z) + 0.6, z], 50, settle);
+        life.traffic.update = keep; life.students.update = stay; life.traffic.cars.forEach((q) => { q.hold = 0; q.alive = false; });
+      } else if (name === 'face') { // somebody walking, close, seen from the front
+        at(-70, -150); run(3);
+        const p = live().filter((q) => q.doing === 'walk' && q.v > 1).sort((a, b) => a.body - b.body)[0];
+        for (let i = 0; i < settle * 3; i++) { const a = p.yaw + 0.5; g.shoot([p.x + Math.sin(a) * 1.7, p.y + 1.6, p.z + Math.cos(a) * 1.7], [p.x, p.y + 1.45, p.z], 45, 1); g.view.fresh = false; }
       } else if (name === 'bump') {
         at(-70, -150); run(2);
         const p = live().find((q) => q.doing === 'walk' && !q.leader && !live().some((o) => o.leader === q) && Math.hypot(q.x - k.pos.x, q.z - k.pos.z) < 90);
