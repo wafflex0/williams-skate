@@ -525,6 +525,15 @@ export class Skater {
     return false;
   }
 
+  /** Something that moves (a person, a car) is in the way: step back along (nx, nz) and lose the speed into it. */
+  blocked(nx: number, nz: number, depth: number) {
+    if (this.mode === 'bail') return;
+    const into = -(this.vel.x * nx + this.vel.z * nz);
+    this.pos.x += nx * depth;
+    this.pos.z += nz * depth;
+    if (into > 0) { this.vel.x += nx * into; this.vel.z += nz * into; }
+  }
+
   bail(reason: string) {
     if (this.mode === 'bail') return;
     this.mode = 'bail';

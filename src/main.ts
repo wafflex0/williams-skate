@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import GUI from 'lil-gui';
 import { ChaseCamera } from './camera';
 import { Input } from './input';
+import { createLife } from './life';
 import type { Level } from './level';
 import { Minimap } from './minimap';
 import { park } from './park';
@@ -66,6 +67,8 @@ async function start() {
   const map = 'campus' in level ? new Minimap($('map') as HTMLCanvasElement, level as CampusLevel) : null;
   let paused = false, ready = false;
   let last = 0, work = 0; // when the last frame began, and our script time in it
+
+  const life = await createLife(level, scene, { camera: chase.camera, physics, moved: () => { chase.snap(skater); view.cut(); } });
 
   const resize = () => {
     view.resize(innerWidth, innerHeight);
@@ -160,6 +163,7 @@ async function start() {
     const focus = rider.focus(skater);
     chase.update(skater, focus, dt);
     frame(focus, chase.camera);
+    life?.update(dt, skater);
     hud(dt);
     view.render(scene, chase.camera, dt);
   };
@@ -221,7 +225,7 @@ async function start() {
   // Test hook: drive the game step by step, independent of frame rate.
   Object.assign(window, {
     game: {
-      level,
+      level, life,
       skater, scoring, camera: chase.camera, renderer, view, scene, quality, perf, benchmark, finish, finishNames,
       /** Draw from any point, for screenshots. */
       shoot: (from: number[], to: number[], fov = 50, settle = 12) => {
@@ -229,7 +233,7 @@ async function start() {
         c.position.fromArray(from); c.fov = fov; c.updateProjectionMatrix(); c.lookAt(to[0], to[1], to[2]);
         view.cut();
         // let temporal filtering settle, with the wind blowing
-        for (let i = 0; i < settle; i++) { frame(rider.focus(skater), c, 100 + i / 60); view.render(scene, c, 1 / 60); }
+        for (let i = 0; i < settle; i++) { frame(rider.focus(skater), c, 100 + i / 60); life?.update(1 / 60, skater); view.render(scene, c, 1 / 60); }
       },
       /** What the last picture took: draw calls and triangles without the shadow pass, and with it. */
       count: () => {
@@ -253,6 +257,7 @@ async function start() {
           i = { ...i, flip: null };
           rider.update(skater, STEP);
           chase.update(skater, rider.focus(skater), STEP);
+          if (t % 2 === (steps - 1) % 2) life?.update(STEP * 2, skater);
           if (t % 2 !== (steps - 1) % 2 || steps - t > 24) continue; // the last frames are drawn at 60 a second
           frame(rider.focus(skater), chase.camera, (clock += 1 / 60));
           hud(1 / 60);
