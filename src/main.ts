@@ -68,7 +68,7 @@ async function start() {
   let paused = false, ready = false;
   let last = 0, work = 0; // when the last frame began, and our script time in it
 
-  const life = await createLife(level, scene, { camera: chase.camera, physics, moved: () => { chase.snap(skater); view.cut(); } });
+  const life = await createLife(level, scene, { camera: chase.camera, physics, benches: world.benches, moved: () => { chase.snap(skater); view.cut(); } });
 
   const resize = () => {
     view.resize(innerWidth, innerHeight);

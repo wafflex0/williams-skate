@@ -1,23 +1,23 @@
-import { Vector3, type InstancedMesh, type MeshStandardMaterial, type PerspectiveCamera, type Scene } from 'three';
+import { Vector3, type PerspectiveCamera, type Scene } from 'three';
 import type { Level } from '../level';
 import type { Physics } from '../physics';
 import type { Skater } from '../skater';
 import type { CampusLevel } from '../world/campus';
-import { benchMesh } from './benchModel';
 import { CarView } from './carModel';
 import { stalls } from './parking';
 import { Blocks, walkGraph } from './paths';
 import { PeopleView } from './people';
 import { probes } from './probe';
 import { roadGraph } from './roads';
-import { benchesFor, Students } from './students';
+import { Students, type Bench } from './students';
 import { SHAPES, Traffic } from './traffic';
-import map from './traffic.json';
 import { View } from './view';
 
 export interface LifeOptions {
   camera: PerspectiveCamera;
   physics: Physics;
+  /** Benches to sit on; whoever dresses the scene draws them. */
+  benches?: Bench[];
   /** Called after the skater had to be moved out of a car: put the camera behind them. */
   moved?(): void;
 }
@@ -42,13 +42,12 @@ export async function createLife(level: Level, scene: Scene, o: LifeOptions): Pr
   const { campus, ground } = level, { camera, physics } = o;
   const blocks = new Blocks(campus, ground), at = new Vector3(), { heightAt, walled } = probes(ground, physics);
   const walks = walkGraph(campus, ground, level.posts ?? [], blocks, heightAt, walled);
-  const benches = benchesFor(walks, ground, blocks, level.posts ?? [], map.benches as [number, number][], (x, z) => Math.hypot(x + 80, z - 20) < 420);
-  const students = new Students(walks, ground, blocks, benches);
+  const students = new Students(walks, ground, blocks, o.benches ?? []);
   const traffic = new Traffic(roadGraph(campus, ground, walks), ground, stalls(campus, ground, blocks, walks));
   students.mayCross = (c) => traffic.clear(c);
   students.carAt = (x, y, z) => traffic.covering(x, y, z, true) !== null;
-  const people = await PeopleView.load(), cars = new CarView(), seats: InstancedMesh = benchMesh(benches);
-  scene.add(people.group, cars.group, seats);
+  const people = await PeopleView.load(), cars = new CarView();
+  scene.add(people.group, cars.group);
   const view = new View(blocks);
   let fallen = false;
 
@@ -83,7 +82,6 @@ export async function createLife(level: Level, scene: Scene, o: LifeOptions): Pr
     },
     dispose() {
       people.dispose(); cars.dispose();
-      seats.removeFromParent(); seats.geometry.dispose(); (seats.material as MeshStandardMaterial).dispose(); seats.dispose();
     },
   };
 }

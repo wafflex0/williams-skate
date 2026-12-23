@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { PerspectiveCamera } from 'three';
 import { Physics } from '../../src/physics';
 import { idleInput, Skater } from '../../src/skater';
-import { benchesFor, CROWD, PEOPLE_DRAWN, Students, type Person, type Rolling } from '../../src/life/students';
+import { CROWD, PEOPLE_DRAWN, Students, type Person, type Rolling } from '../../src/life/students';
 import { Blocks, liftAt, limit, ruleOf, walkGraph, type WalkGraph } from '../../src/life/paths';
 import { roadGraph, type RoadGraph } from '../../src/life/roads';
 import { stalls } from '../../src/life/parking';
@@ -34,7 +34,14 @@ class Ghost implements Rolling {
   blocked(nx: number, nz: number, d: number) { this.pos.x += nx * d; this.pos.z += nz * d; }
   put(x: number, z: number, vx = 0, vz = 0) { this.pos = { x, y: level.ground.heightAt(x, z), z }; this.vel = { x: vx, y: 0, z: vz }; this.mode = 'ground'; }
 }
-const crowd = (seed = 5) => new Students(walks, level.ground, blocks, benchesFor(walks, level.ground, blocks, level.posts!, [], () => true), new Random(seed));
+/** A dozen benches beside the longer paths. */
+const benches = () => walks.walks.filter((w) => !w.drive && w.line.length > 60).slice(0, 12).map((w) => {
+  const s = spot(), off = w.way.w / 2 + 0.95;
+  w.line.sample(25, s);
+  const x = s.x - s.dz * off, z = s.z + s.dx * off;
+  return { x, z, y: level.ground.heightAt(x, z), yaw: Math.atan2(s.x - x, s.z - z) };
+});
+const crowd = (seed = 5) => new Students(walks, level.ground, blocks, benches(), new Random(seed));
 const cars = (seed = 9) => new Traffic(roads, level.ground, stalls(level.campus, level.ground, blocks, walks), new Random(seed));
 const follow = (camera: PerspectiveCamera, g: Ghost, fx: number, fz: number) => {
   camera.position.set(g.pos.x - fx * 4, g.pos.y + 2, g.pos.z - fz * 4);

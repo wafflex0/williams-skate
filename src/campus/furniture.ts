@@ -12,6 +12,8 @@ const REACH = 150; // metres; a lamp post is a few pixels tall beyond this
  */
 export class Furniture {
   readonly group: THREE.Group;
+  /** Where the benches stand, for the students to sit on. */
+  readonly benches: { x: number; y: number; z: number; yaw: number }[] = [];
   private readonly sets: { mesh: THREE.InstancedMesh; all: Float32Array }[] = [];
   private readonly last = new THREE.Vector3(1e9, 0, 0);
 
@@ -23,6 +25,7 @@ export class Furniture {
     };
     const put = (kind: PropKind, x: number, z: number, yaw: number, radius: number, height: number) => {
       const y = ground.heightAt(x, z);
+      if (kind === 'bench') this.benches.push({ x, y, z, yaw });
       props.place(kind, { x, y: y - 0.02, z, yaw });
       if (radius) level.posts!.push({ x, y: y - 0.3, z, radius, height: height + 0.3 });
     };

@@ -17,7 +17,7 @@ def local(n):
 
 nodes = {n.get('id'): n for n in root.findall('node')}
 have = {w['id'] for w in json.load(gzip.open(os.path.join(HERE, '..', '..', 'src', 'world', 'data', 'campus.json.gz')))['ways']}
-out = {'ways': {}, 'parking': [], 'signals': [], 'stops': [], 'benches': []}
+out = {'ways': {}, 'parking': [], 'signals': [], 'stops': []}
 for w in root.findall('way'):
     t, wid = tags(w), w.get('id')
     if t.get('amenity') == 'parking' and 'building' not in t and t.get('parking') in (None, 'surface', 'street_side'):
@@ -44,7 +44,5 @@ for n in nodes.values():
     for key, name in (('traffic_signals', 'signals'), ('stop', 'stops')):
         if t.get('highway') == key:
             out[name].append(local(n))
-    if t.get('amenity') == 'bench':
-        out['benches'].append(local(n))
 json.dump(out, open(os.path.join(HERE, '..', '..', 'src', 'life', 'traffic.json'), 'w'), separators=(',', ':'))
 print({k: len(v) for k, v in out.items()})
