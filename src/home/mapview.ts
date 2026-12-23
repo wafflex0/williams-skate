@@ -125,8 +125,9 @@ export class MapView {
       const [x, y] = this.toScreen(f.x, f.z), d = Math.hypot(x - px, y - py) - (f.kind === 'spot' ? 5 : 0);
       if (d < best) { best = d; found = f; }
     }
-    if (found) return { kind: 'feature', f: found };
     const [x, z] = this.toWorld(px, py), b = this.places.buildingAt(x, z);
+    // A finger on a building means the building, unless a mark is right under it
+    if (found && !(b && best > 9)) return { kind: 'feature', f: found };
     return b ? { kind: 'building', b } : { kind: 'point', x, z };
   }
 

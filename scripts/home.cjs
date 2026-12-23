@@ -26,7 +26,7 @@ const problems = [], say = (ok, what) => { console.log(ok ? 'ok  ' : 'BAD ', wha
   };
   const view = (page, v) => page.waitForFunction((v) => window.game.home.view === v && (v !== 'closed' || !window.game.home.open), v);
   const where = (page) => page.evaluate(() => { const s = window.game.skater; return { x: s.pos.x, z: s.pos.z, speed: s.speed, mode: s.mode }; });
-  const spot = (page, name) => page.evaluate((n) => { const m = window.game.home.map.view, b = window.game.level.campus.buildings.find((q) => q.name === n), o = b.parts[0].o, r = m.canvas.getBoundingClientRect(), [x, y] = m.toScreen(...o); return [x + r.x, y + r.y]; }, name);
+  const spot = (page, name) => page.evaluate((n) => { const m = window.game.home.map.view, b = window.game.level.campus.buildings.find((q) => q.name === n), r = m.canvas.getBoundingClientRect(), [x, y] = m.toScreen(b.x, b.z); return [x + r.x, y + r.y]; }, name);
   const card = (page) => page.textContent('.card h3');
   const inside = (page) => page.evaluate(() => { const g = window.game, p = g.skater.pos; return g.home.places.buildingAt(p.x, p.z)?.name ?? null; });
 
@@ -95,7 +95,8 @@ const problems = [], say = (ok, what) => { console.log(ok ? 'ok  ' : 'BAD ', wha
     say(await zoom() > was * 1.5, 'pinch zooms');
     await page.evaluate(() => { const b = window.game.level.campus.buildings.find((q) => q.name === 'Hopkins Hall'); window.game.home.map.view.go(b.x, b.z, 3, true); });
     await page.touchscreen.tap(...await spot(page, 'Hopkins Hall'));
-    say(await card(page) === 'Hopkins Hall', 'a tap shows the card');
+    const got = await card(page);
+    say(got === 'Hopkins Hall', `a tap shows the card (${got})`);
     await page.tap('.card .go'); await view(page, 'closed');
     say(!await inside(page), 'and starts there');
     await page.close();
