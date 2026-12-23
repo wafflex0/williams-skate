@@ -1,8 +1,8 @@
 # Williams Skate
 
-A third-person skateboarding game that will be set on the real Williams College campus in Williamstown, Massachusetts. Unofficial fan project, not affiliated with the college.
+A third-person skateboarding game on the real Williams College campus in Williamstown, Massachusetts, at true scale. Unofficial fan project, not affiliated with the college.
 
-**Now: stage 1, a test park for getting the skating right.** The campus comes next. The full plan is in [docs/PROMPT.md](docs/PROMPT.md).
+Hills, streets, paths, steps, buildings and trees stand where they do in Williamstown. Tree species and leaf colours, flower beds, hedges, long grass, lamp posts, benches and most windows are our own additions for the look; `?planting=off` leaves out the beds, hedges and extra trees. Map data © OpenStreetMap contributors. The full plan is in [docs/PROMPT.md](docs/PROMPT.md).
 
 ## Play it on your computer
 
@@ -23,6 +23,7 @@ A third-person skateboarding game that will be set on the real Williams College 
 | Shift | RB | Hold in the air near a rail or ledge to grind |
 | Q | Right stick down | Manual, balance with W / S or the left stick |
 | R / T | Back / none | Reset here / back to start |
+| 1 to 5 | | Jump to another part of campus |
 | H / Tab | Start / none | Help / tuning panel |
 | P / C / B | | Frame time readout / copy it as text / 30 second benchmark |
 
@@ -40,15 +41,19 @@ If it stutters: press P for the readout, or B for the benchmark, then paste the 
 
 ## For developers
 
+- `src/world/`: the mapped campus: ground, buildings, steps, trees. `materials.ts` is the one place it gets its surfaces
+- `src/campus/`: dresses the map for the game. `scene.ts` puts everything together, `cover.ts` knows what grows at every point, `trees.ts` picks a model for each mapped tree, `furniture.ts` sets out lamps and benches
+- `src/art/farShadow.ts`: the shade of buildings and trees beyond the skater's own shadow map, drawn once while loading
 - `src/art/`: everything about the look. Start with the comments at the top of `materials.ts`, `trees.ts`, `scatter.ts`, `planting.ts`, `ground.ts`, `props.ts` and `pipeline.ts`
 - The picture is plain WebGL 2: one shadowed sun, a scene pass that also writes motion and surface data, then half-size occlusion, haze and reflections, temporal anti-aliasing, motion blur, bloom and colour grading
 - `scripts/build-art.py`, `scripts/drawn-art.py`, `scripts/build-skater.cjs`: rebuild `public/assets/` from downloads (not needed to play)
 - `node scripts/looks.cjs avenue street`: saves pictures of the built game to `shots/`
 
 - `src/tuning.ts`: every number that affects how skating feels
-- `src/park.ts`: the park as data, used for both physics and graphics
+- `src/park.ts`: a small test park for the automatic tests, at `?level=park`; players never see it
 - `src/skater.ts`: the board controller; Rapier is used for collision queries only
 - `src/rider.ts`: the animated skater and the crash ragdoll
-- `npm test`: physics and scoring checks
+- `npm test`: physics, scoring and map checks
+- `node scripts/campus.cjs OUTDIR quad:spot:1`: pictures of the built campus, with draw call and triangle counts
 - `npm run build`, then `npm run smoke`: plays the game in a browser and saves screenshots (needs Playwright)
 - `npm run build -- --mode single`: the whole game as one HTML file
