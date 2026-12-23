@@ -319,6 +319,12 @@ function treeMaterial(needles: boolean, barkTint: number) {
         uniform sampler2D tLeaf, tBark, tBarkN, tNoise; uniform vec3 uBark, uSunDir, uSunCol; uniform float uLeafPx;
         ${DITHER}`)
       .replace('#include <map_fragment>', /* glsl */`${TREE_CUT}
+        if (vTree.x > 0.5) { // a spray of leaves seen edge-on, or right at the lens, is only a streak: thin it out
+          float away = length(vViewPosition);
+          vec3 flat_ = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
+          float show = max(smoothstep(0.10, 0.42, abs(dot(flat_, vViewPosition)) / away), smoothstep(16.0, 34.0, away)) * smoothstep(0.7, 2.2, away);
+          if (treeDither() > show) discard;
+        }
         bool leaf = vTree.x > 0.5;
         vec3 bn = vec3(0.5, 0.5, 0.8);
         if (leaf) {
