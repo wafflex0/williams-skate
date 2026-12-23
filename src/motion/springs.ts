@@ -24,7 +24,7 @@ export class Spring {
 }
 
 /** How suddenly a channel may change its speed (per s2) before we treat it as a cut to a new pose. */
-const limit = (n: Name) => (/^h[xyz]$|^s[xyz][FB]$|bLift/.test(n) ? 45 : 190);
+const limit = (n: Name) => (n === 'bPitch' ? 1300 : /^h[xyz]$|^s[xyz][FB]$|bLift/.test(n) ? 45 : 190);
 
 /**
  * Keeps the body continuous when its orders change at once. The jump is stored as an offset that dies away
