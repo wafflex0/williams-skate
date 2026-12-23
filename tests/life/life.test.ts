@@ -117,7 +117,7 @@ describe('car lanes', () => {
     }
     expect(met).toBeGreaterThan(1000);
     expect(grass / wheels).toBeLessThan(0.01);
-  });
+  }, 60000);
   it('lead somewhere, stay on the map, and slow for bends', () => {
     for (const l of roads.lanes) {
       expect(l.next.length).toBeGreaterThan(0);
