@@ -16,7 +16,7 @@ OUT = os.path.join(HERE, '..', 'src', 'world', 'data')
 # Local frame: x = E - E0, z = N0 - N (so -Z is grid north), y = NAVD88 height - H0. 1 unit = 1 m.
 E0, N0, H0 = 647120, 4730480, 215
 TILE = 256
-CELL = 2
+CELL = 1  # height grid
 # Raster window (UTM), a little larger than the tiles that touch the campus.
 W0, S0, E1, N1 = 646336, 4729696, 648416, 4732032
 OSM_BBOX = (-73.2150, 42.7030, -73.1865, 42.7255)

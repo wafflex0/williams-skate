@@ -18,22 +18,16 @@ const STEP = 1 / 120;
 const $ = (id: string) => document.getElementById(id)!;
 const BEST_KEY = 'williams-skate-best';
 
-/** ?level=park or #park opens the test park; the campus is the default. */
+/** The campus is the game. ?level=park or #park opens the old test area, for the tests only. */
 function chosen(): string {
   return new URLSearchParams(location.search).get('level') ?? (location.hash.slice(1) || 'campus');
 }
 
 async function start() {
-  const level: Level = chosen() === 'park' ? park : await loadCampus(browserReader, (done) => { $('levelHint').textContent = `Building the campus… ${Math.round(done * 100)}%`; });
-  document.title = `Williams Skate: ${level.title}`;
+  const level: Level = chosen() === 'park' ? park : await loadCampus(browserReader, (done) => { $('levelHint').textContent = `Building the campus… ${Math.round(done * 100)}%`; }, new URLSearchParams(location.search).get('planting') !== 'off');
+  document.title = level.id === 'campus' ? 'Skate Williams College' : level.title;
   $('levelTitle').textContent = level.title;
   $('credit').textContent = level.credit ?? '';
-  document.querySelectorAll<HTMLAnchorElement>('#levels a').forEach((a) => {
-    const id = a.hash.slice(1);
-    if (id === level.id) a.setAttribute('aria-current', 'page');
-    // The hash works in a page opened from a file as well as from a server.
-    a.onclick = (e) => { e.preventDefault(); if (id === level.id) return; history.replaceState(null, '', `${location.pathname}#${id}`); location.reload(); };
-  });
   const physics = await Physics.create(level);
   const canvas = $('view') as HTMLCanvasElement;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -74,7 +68,17 @@ async function start() {
     for (const key of Object.keys(tuning) as (keyof typeof tuning)[]) gui.add(tuning, key, 0, Math.max(1, tuning[key] * 3));
     gui.add({ copy: () => navigator.clipboard?.writeText(JSON.stringify(tuning, null, 2)).catch(() => {}) }, 'copy').name('Copy values');
   };
-  input.onKey = { KeyR: () => respawn(false), KeyT: () => respawn(true), KeyH: toggleHelp, Tab: togglePanel };
+  const goTo = (s: { pos: THREE.Vector3; yaw: number }) => { skater.place(s.pos.clone(), s.yaw); chase.snap(skater); };
+  const spotList = $('spots');
+  (level.spots ?? []).forEach((s, i) => {
+    const b = document.createElement('button');
+    b.textContent = `${i + 1} ${s.name}`;
+    b.onclick = () => { goTo(s); help.classList.add('hidden'); canvas.focus(); };
+    spotList.append(b);
+  });
+  input.onKey = {
+    ...Object.fromEntries((level.spots ?? []).map((s, i) => [`Digit${i + 1}`, () => goTo(s)])),
+    KeyR: () => respawn(false), KeyT: () => respawn(true), KeyH: toggleHelp, Tab: togglePanel };
 
   // ---- one physics step
   let messageTime = 0;

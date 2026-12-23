@@ -17,12 +17,12 @@ const server = createServer((q, r) => {
 (async () => {
   await new Promise((r) => server.listen(0, r));
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
+  const page = await browser.newPage({ viewport: { width: Number(process.env.W) || 1280, height: Number(process.env.H) || 720 } });
   page.on('pageerror', (e) => console.log('ERROR', e.message));
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') console.log(m.type(), m.text().slice(0, 300)); });
   const t0 = Date.now();
   await page.goto(`http://localhost:${server.address().port}/${process.env.QUERY || ''}`);
-  await page.waitForFunction(() => window.game, null, { timeout: 90000 });
+  await page.waitForFunction(() => window.game, null, { timeout: 240000 });
   console.log('loaded in', Date.now() - t0, 'ms');
   await page.evaluate(() => { window.game.pause(true); document.getElementById('help').classList.add('hidden'); });
   for (const v of views) {

@@ -10,7 +10,7 @@ const out = join(__dirname, '..', 'shots');
 mkdirSync(out, { recursive: true });
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
 const server = createServer((q, r) => {
-  const f = join(root, q.url === '/' ? 'index.html' : q.url.split('?')[0]);
+  const f = join(root, q.url.split('?')[0] === '/' ? 'index.html' : q.url.split('?')[0]);
   if (!f.startsWith(root) || !existsSync(f)) return r.writeHead(404).end();
   r.writeHead(200, { 'content-type': types[extname(f)] || 'application/octet-stream' }).end(readFileSync(f));
 });
@@ -22,7 +22,7 @@ const server = createServer((q, r) => {
   const problems = [];
   page.on('pageerror', (e) => problems.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !/favicon|404/.test(m.text())) problems.push(m.text()); });
-  await page.goto(`http://localhost:${server.address().port}/`);
+  await page.goto(`http://localhost:${server.address().port}/?level=park`);
   await page.waitForFunction(() => window.game, null, { timeout: 30000 });
   const shot = (n) => page.screenshot({ path: join(out, `${n}.png`) });
   await shot('0-start');
