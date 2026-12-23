@@ -5,10 +5,11 @@ import { griffin } from './griffin';
 import { hopkins } from './hopkins';
 import { lasell } from './lasell';
 import { lawrence } from './lawrence';
+import { observatory } from './observatory';
 import { stetson } from './stetson';
 import { thompson } from './thompson';
 import { west } from './west';
 import type { Landmark } from './types';
 
 /** Detailed models of the older landmarks. */
-export const historic: Landmark[] = [thompson, hopkins, lasell, griffin, chapin, bernhard, west, goodrich, stetson, lawrence];
+export const historic: Landmark[] = [thompson, hopkins, lasell, griffin, chapin, bernhard, west, goodrich, stetson, lawrence, observatory];
