@@ -97,27 +97,26 @@ describe('walking graph', () => {
 });
 
 describe('car lanes', () => {
-  it('keep to the right of the middle on two-way roads', () => {
-    const s = spot();
-    let checked = 0;
-    for (const w of level.campus.ways) {
-      if (ruleOf(w).oneway || !['trunk', 'residential', 'tertiary'].includes(w.c)) continue;
-      for (let i = 1; i < w.p.length; i++) {
-        const a = w.p[i - 1], b = w.p[i], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-        if (len < 14) continue;
-        const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, dx = (b[0] - a[0]) / len, dz = (b[1] - a[1]) / len;
-        for (const l of roads.lanes) {
-          if (l.turn) continue;
-          l.line.nearest(mx, mz, s);
-          const d = Math.hypot(s.x - mx, s.z - mz), along = s.dx * dx + s.dz * dz;
-          if (d > w.w / 2 || Math.abs(along) < 0.95) continue;
-          // right of its own direction: (-dz, dx)
-          expect((s.x - mx) * -s.dz + (s.z - mz) * s.dx).toBeGreaterThan(0.8);
-          checked++;
+  it('keep to the right: oncoming traffic is always on the left, and both stay on the pavement', () => {
+    const s = spot(), o = spot();
+    let met = 0, wheels = 0, grass = 0;
+    for (const l of roads.lanes) {
+      if (l.turn) continue;
+      for (let d = 8; d < l.line.length - 8; d += 4) { // junctions, where one-way arms meet at a sharp angle, are the turns' business
+        l.line.sample(d, s);
+        if (!level.ground.has(s.x, s.z)) continue;
+        for (const side of [-0.8, 0.8]) { wheels++; if (level.ground.kindAt(s.x - s.dz * side, s.z + s.dx * side) === 0) grass++; }
+        for (const q of roads.lanes) {
+          if (q.turn || q === l) continue;
+          const at = q.line.nearest(s.x, s.z, o), gap = Math.hypot(o.x - s.x, o.z - s.z);
+          if (at < 8 || at > q.line.length - 8 || gap > 5 || o.dx * s.dx + o.dz * s.dz > -0.9) continue;
+          expect((o.x - s.x) * -s.dz + (o.z - s.z) * s.dx).toBeLessThan(-1.7); // right of travel is (-dz, dx)
+          met++;
         }
       }
     }
-    expect(checked).toBeGreaterThan(100);
+    expect(met).toBeGreaterThan(1000);
+    expect(grass / wheels).toBeLessThan(0.01);
   });
   it('lead somewhere, stay on the map, and slow for bends', () => {
     for (const l of roads.lanes) {
@@ -267,8 +266,8 @@ describe('a long run', () => {
           const before = was.get(q) ?? false;
           was.set(q, q.alive);
           if (!q.alive && !before) continue;
-          const moved = Math.hypot(q.x - q.px, q.z - q.pz);
-          if (!jump && (before !== q.alive || moved > 0.3) && v.distance(q.x, q.z) < PEOPLE_DRAWN && v.exposed(q.x, q.y, q.z)) popped++;
+          const moved = Math.hypot(q.x - q.px, q.z - q.pz), x = q.alive ? q.x : q.px, z = q.alive ? q.z : q.pz; // gone: where they were
+          if (!jump && (before !== q.alive || moved > 0.3) && v.distance(x, z) < PEOPLE_DRAWN && v.exposed(x, q.y, z)) popped++;
         }
         if (frames % 30) continue;
         let near = 0;
