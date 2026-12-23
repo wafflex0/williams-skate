@@ -66,7 +66,7 @@ const server = createServer((q, r) => {
         look(p.x, p.y, p.z, p.yaw + 0.4, 3.4, 1.6, 50);
       } else if (name === 'count') {
         // the dearest of four directions at each starting place: life only, shadow pass included
-        const own = g.scene.children.filter((o) => ['students', 'cars', 'benches'].includes(o.name)), rows = [], times = [];
+        const own = g.scene.children.filter((o) => ['students', 'cars'].includes(o.name)), rows = [], times = [];
         for (const s of g.level.spots ?? []) {
           g.place(s.pos.x, s.pos.y, s.pos.z, 0, s.yaw); run(2);
           let top = [0, 0];

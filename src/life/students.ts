@@ -539,28 +539,3 @@ export class Students {
     if (p.doing === 'sit' && p.near && p.alert > 0) p.head = clamp(p.head, -1.1, 1.1);
   }
 }
-
-/** The few benches that are on the map, and some beside the wider campus paths. */
-export function benchesFor(graph: WalkGraph, ground: CampusGround, blocks: Blocks, posts: readonly { x: number; z: number; radius: number }[], mapped: [number, number][], on: (x: number, z: number) => boolean, count = 26): Bench[] {
-  const out: Bench[] = [], s = spot(), r = new Random(4242);
-  const free = (x: number, z: number) => {
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (!ground.has(x + i, z + j) || blocks.solid(x + i * 0.9, z + j * 0.9, 0.3)) return false;
-    return !posts.some((t) => Math.hypot(t.x - x, t.z - z) < t.radius + 1.2) && !out.some((b) => Math.hypot(b.x - x, b.z - z) < 25);
-  };
-  const clear = (x: number, z: number, gap: number) => graph.walks.every((w) => { w.line.nearest(x, z, s); return Math.hypot(s.x - x, s.z - z) > w.way.w / 2 + gap; });
-  const add = (x: number, z: number, fx: number, fz: number) => out.push({ x, z, y: ground.heightAt(x, z), yaw: Math.atan2(fx - x, fz - z) });
-  for (const [x, z] of mapped) {
-    if (!free(x, z)) continue;
-    let best = 30, bx = x, bz = z + 1;
-    for (const w of graph.walks) { w.line.nearest(x, z, s); const d = Math.hypot(s.x - x, s.z - z); if (d < best) { best = d; bx = s.x; bz = s.z; } }
-    if (best < 30 && best > 0.8) add(x, z, bx, bz);
-  }
-  const campus = graph.walks.filter((w) => !w.drive && w.line.length > 18 && w.way.w >= 2);
-  for (let tries = 0; tries < 4000 && out.length < count + 6; tries++) {
-    const w = campus[r.int(campus.length)], at = r.range(6, w.line.length - 6), side = r.chance(0.5) ? 1 : -1;
-    w.line.sample(at, s);
-    const off = (w.way.w / 2 + 0.75) * side, fx = s.x, fz = s.z, x = s.x - s.dz * off, z = s.z + s.dx * off;
-    if (on(x, z) && free(x, z) && ground.kindAt(x, z) === 0 && clear(x, z, 0.5)) add(x, z, fx, fz);
-  }
-  return out;
-}
