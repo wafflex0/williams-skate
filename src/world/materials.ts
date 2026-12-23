@@ -4,8 +4,9 @@ export type WorldKind =
   | 'asphalt' | 'concrete' | 'brickPaving' | 'grass' | 'gravel' | 'water' | 'curb' | 'paint'
   | 'brickWall' | 'stoneWall' | 'clapboard' | 'glass'
   | 'slateRoof' | 'flatRoof' | 'trim' | 'bark' | 'leaf' | 'needle' | 'hills' | 'farBuilding' | 'caster'
-  /** Modern buildings: planed wood, board-marked concrete, flat metal cladding, standing-seam roofing, smooth sawn stone in courses. */
-  | 'timber' | 'boardConcrete' | 'metalPanel' | 'metalRoof' | 'cutStone';
+  /** Modern buildings: planed wood, board-marked concrete, flat metal cladding, standing-seam roofing, smooth sawn stone in courses,
+   *  small coursed grey blocks (0.2 by 0.6 m), and glass that carries its own tint. */
+  | 'timber' | 'boardConcrete' | 'metalPanel' | 'metalRoof' | 'cutStone' | 'blockStone' | 'tintGlass';
 
 /** Placeholder look: plain colours. Swap this table for real materials; nothing else needs to change. */
 const looks: Record<WorldKind, { color: number; roughness?: number; metalness?: number }> = {
@@ -35,9 +36,11 @@ const looks: Record<WorldKind, { color: number; roughness?: number; metalness?: 
   metalPanel: { color: 0xffffff, roughness: 0.5, metalness: 0.25 },
   metalRoof: { color: 0xffffff, roughness: 0.55, metalness: 0.25 },
   cutStone: { color: 0xffffff },
+  blockStone: { color: 0xffffff },
+  tintGlass: { color: 0xffffff, roughness: 0.1, metalness: 0.25 },
 };
 /** Buildings carry their own paint: these kinds multiply by the `color` attribute, so keep their textures near white. */
-export const painted: ReadonlySet<WorldKind> = new Set<WorldKind>(['brickWall', 'stoneWall', 'clapboard', 'slateRoof', 'flatRoof', 'trim', 'paint', 'farBuilding', 'timber', 'boardConcrete', 'metalPanel', 'metalRoof', 'cutStone']);
+export const painted: ReadonlySet<WorldKind> = new Set<WorldKind>(['brickWall', 'stoneWall', 'clapboard', 'slateRoof', 'flatRoof', 'trim', 'paint', 'farBuilding', 'timber', 'boardConcrete', 'metalPanel', 'metalRoof', 'cutStone', 'blockStone', 'tintGlass']);
 const cache = new Map<WorldKind, Material>();
 
 /**

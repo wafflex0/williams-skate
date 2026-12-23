@@ -1,4 +1,4 @@
-import { Frame, Model, roofOf, wound, type Opening, type P2, type Paint, type V3 } from './kit';
+import { Frame, Model, outside, roofOf, wound, type Opening, type P2, type Paint, type V3 } from './kit';
 import type { Landmark, LandmarkContext } from './types';
 
 const BRICK: Paint = ['brickWall', '#8f4c39'], STONE: Paint = ['cutStone', '#b8af9d'], SLAT: Paint = ['metalPanel', '#b9b6a8'], SCREEN: Paint = ['metalPanel', '#85847b'], PAVE: Paint = ['cutStone', '#b3b0a8'];
@@ -272,12 +272,6 @@ function shape(m: Model, { data, ground }: LandmarkContext, fine: boolean) {
 
   // ---- roof plant
   if (fine) for (const [x, z, w, h, l] of data.spikes) m.block(new Frame(x, z, E.ux, E.uz), ['metalPanel', '#b8bab8'], -w, w, h - l - 0.2, h, -w * 0.7, w * 0.7, { cast: true, skip: 'u' });
-}
-
-/** Whether a wall faces open air: nothing of the building stands just in front of it. */
-function outside(polys: P2[][], f: Frame, c: P2): boolean {
-  const x = c[0] - f.uz * 0.4, z = c[1] + f.ux * 0.4;
-  return !polys.some((p) => { let hit = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > z !== p[j][1] > z && x < ((p[j][0] - p[i][0]) * (z - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) hit = !hit; return hit; });
 }
 
 /** Thin roman capitals: strokes in units of a tenth of the letter height, `t` marks the thick ones. */

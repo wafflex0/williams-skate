@@ -17,8 +17,12 @@ beforeAll(async () => {
 const data = (id: string) => world.campus.buildings.find((b) => b.id === id)!;
 
 const solid = (r: LandmarkResult) => [...r.meshes].filter(([k]) => k !== 'caster').map(([, b]) => b);
-/** Parts seen in the lidar beyond the mapped outline, metres. */
-const BEYOND: Record<string, [number, string]> = { '214110965': [3.8, 'the stone fin runs out past both ends'] };
+/** Where the lidar shows more, or less, than the outline and roof planes in the map data. */
+const KNOWN: Record<string, { beyond?: number; share?: number; why: string }> = {
+  '214110965': { beyond: 3.8, share: 0.96, why: 'the stone fin runs out past both ends, and part of the outline beside the drum is open to the sky' },
+  '214110547': { beyond: 0.1, why: 'eaves of the generic Stetson Hall' },
+  '214111337': { beyond: 0.6, share: 0.85, why: 'the smaller stage tower and the raised block over the west doors are missing from the map data, and the west porch in the outline has no roof' },
+};
 
 /** Highest surface of a model above each sample point. */
 function tops(r: LandmarkResult, points: [number, number][]): number[] {
@@ -44,7 +48,7 @@ describe.each(modern.map((l) => [l.name, l] as const))('%s', (_, l) => {
     for (const q of d.parts) for (const p of q.p) grow(want, ...p);
     // Steps, ledges and awnings near the ground may reach beyond the outline; the building itself may not.
     for (const b of solid(r)) for (let i = 0; i < b.positions.length; i += 3) if (b.positions[i + 1] > d.ground + 4.5) grow(box, b.positions[i], b.positions[i + 2]);
-    box.forEach((v, i) => expect(Math.abs(v - want[i])).toBeLessThan(0.45 + (BEYOND[l.osmId]?.[0] ?? 0)));
+    box.forEach((v, i) => expect(Math.abs(v - want[i])).toBeLessThan(0.45 + (KNOWN[l.osmId]?.beyond ?? 0)));
   });
   it('has the measured roof heights', () => {
     const d = data(l.osmId), points: [number, number][] = [], want: number[] = [];
@@ -57,7 +61,7 @@ describe.each(modern.map((l) => [l.name, l] as const))('%s', (_, l) => {
     // Parapets, plant and similar stand proud of the measured planes; the roofs themselves must fit.
     expect(off[Math.floor(off.length / 2)]).toBeLessThan(0.1);
     expect(off.filter((v) => v < 0.3).length / off.length).toBeGreaterThan(0.8);
-    expect(off.filter((v) => v < 2).length / off.length).toBeGreaterThan(0.96);
+    expect(off.filter((v) => v < 2).length / off.length).toBeGreaterThan(KNOWN[l.osmId]?.share ?? 0.97);
   });
   it('is light enough, and has finite geometry', () => {
     const r = built.get(l.osmId)!, all = solid(r), far = solid(simple.get(l.osmId)!);

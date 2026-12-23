@@ -333,3 +333,27 @@ export class Model {
 /** Points on an arc, from angle a0 to a1 in radians, measured from +x towards +z. */
 export const arc = (x: number, z: number, r: number, a0: number, a1: number, n: number): P2[] =>
   Array.from({ length: n + 1 }, (_, i) => { const t = a0 + ((a1 - a0) * i) / n; return [x + Math.cos(t) * r, z + Math.sin(t) * r]; });
+
+const same = (a: P2, b: P2) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.05;
+/** The number of the outline edge that joins two corners, in the order `offset` and `Frame.edge` use. */
+export function edgeIndex(poly: P2[], a: P2, b: P2): number {
+  const p = wound(poly);
+  return p.findIndex((q, i) => { const r = p[(i + 1) % p.length]; return (same(q, a) && same(r, b)) || (same(q, b) && same(r, a)); });
+}
+/** An outline pulled in below its roof edge along the named edges: [corner, corner, distance]. */
+export function pulledIn(poly: P2[], edges: [P2, P2, number][]): { body: P2[]; wall(a: P2, b: P2): Frame } {
+  const by = new Map(edges.map(([a, b, d]) => [edgeIndex(poly, a, b), d]));
+  const body = offset(poly, (i) => -(by.get(i) ?? 0));
+  return { body, wall: (a, b) => Frame.edge(body, edgeIndex(poly, a, b)) };
+}
+export function append(to: MeshBuilder, from: MeshBuilder) {
+  const first = to.positions.length / 3;
+  for (const k of ['positions', 'normals', 'uvs', 'colors'] as const) for (const v of from[k]) to[k].push(v);
+  for (const i of from.indices) to.indices.push(first + i);
+}
+
+/** Whether a wall faces open air: nothing of the building stands just in front of it. */
+export function outside(polys: P2[][], f: Frame, c: P2 = f.flat(f.len / 2, 0)): boolean {
+  const x = c[0] - f.uz * 0.4, z = c[1] + f.ux * 0.4;
+  return !polys.some((p) => { let hit = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > z !== p[j][1] > z && x < ((p[j][0] - p[i][0]) * (z - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) hit = !hit; return hit; });
+}
