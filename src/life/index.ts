@@ -8,6 +8,7 @@ import { CarView } from './carModel';
 import { stalls } from './parking';
 import { Blocks, walkGraph } from './paths';
 import { PeopleView } from './people';
+import { probes } from './probe';
 import { roadGraph } from './roads';
 import { benchesFor, Students } from './students';
 import { SHAPES, Traffic } from './traffic';
@@ -39,12 +40,8 @@ const isCampus = (l: Level): l is CampusLevel => 'campus' in l;
 export async function createLife(level: Level, scene: Scene, o: LifeOptions): Promise<Life | null> {
   if (!isCampus(level)) return null;
   const { campus, ground } = level, { camera, physics } = o;
-  const blocks = new Blocks(campus, ground), at = new Vector3(), down = new Vector3(0, -1, 0);
-  const heightAt = (x: number, z: number) => { // stairs and other solid ground above the grid
-    const y = ground.heightAt(x, z);
-    return physics.ray(at.set(x, y + 1.4, z), down, 1.5)?.point.y ?? y;
-  };
-  const walks = walkGraph(campus, ground, level.posts ?? [], blocks, heightAt);
+  const blocks = new Blocks(campus, ground), at = new Vector3(), { heightAt, walled } = probes(ground, physics);
+  const walks = walkGraph(campus, ground, level.posts ?? [], blocks, heightAt, walled);
   const benches = benchesFor(walks, ground, blocks, level.posts ?? [], map.benches as [number, number][], (x, z) => Math.hypot(x + 80, z - 20) < 420);
   const students = new Students(walks, ground, blocks, benches);
   const traffic = new Traffic(roadGraph(campus, ground, walks), ground, stalls(campus, ground, blocks, walks));

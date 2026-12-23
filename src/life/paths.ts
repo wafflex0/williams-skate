@@ -92,7 +92,7 @@ export interface WalkGraph { nodes: Node[]; walks: Walk[]; crossings: Crossing[]
 export const VERGE = 0.8;
 const SHOULDER = 0.3; // how much of a person fits beside the line they walk on
 
-export function walkGraph(campus: CampusData, ground: CampusGround, posts: readonly Post[], blocks: Blocks, heightAt?: (x: number, z: number) => number): WalkGraph {
+export function walkGraph(campus: CampusData, ground: CampusGround, posts: readonly Post[], blocks: Blocks, heightAt?: (x: number, z: number) => number, walled?: (x0: number, z0: number, x1: number, z1: number) => boolean): WalkGraph {
   const usable = campus.ways.filter((w) => {
     const r = ruleOf(w);
     if (r.closed || r.covered) return false;
@@ -131,9 +131,11 @@ export function walkGraph(campus: CampusData, ground: CampusGround, posts: reado
   for (const e of net.edges) {
     const n = Math.max(1, Math.ceil(e.line.length)), left = new Float32Array(n + 1), right = new Float32Array(n + 1), lift = new Float32Array(n + 1), vergeLeft = new Float32Array(n + 1), vergeRight = new Float32Array(n + 1), ok: boolean[] = [];
     const reach = Math.max(0.2, e.way.w / 2 - SHOULDER);
+    let wasX = 0, wasZ = 0;
     for (let i = 0; i <= n; i++) {
       e.line.sample((i / n) * e.line.length, s0);
-      ok[i] = free(s0.x, s0.z) && ground.kindAt(s0.x, s0.z) !== water;
+      ok[i] = free(s0.x, s0.z) && ground.kindAt(s0.x, s0.z) !== water && !(i && walled?.(wasX, wasZ, s0.x, s0.z));
+      wasX = s0.x; wasZ = s0.z;
       const grass = soft(s0.x, s0.z);
       for (const side of [-1, 1]) {
         let d = 0;

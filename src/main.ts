@@ -6,6 +6,13 @@ import { createLife } from './life';
 import type { Level } from './level';
 import { Minimap } from './minimap';
 import { park } from './park';
+import { loadArt } from './art';
+import { trackMotion } from './art/gbuffer';
+import { Pipeline } from './art/pipeline';
+import { finish, finishNames } from './art/materials';
+import { quality } from './art/quality';
+import { Perf } from './perf';
+import { pictureSettings } from './settings';
 import { Physics } from './physics';
 import { Rider } from './rider';
 import { buildScene } from './scene';
@@ -17,59 +24,78 @@ import { browserReader } from './world/data';
 
 const STEP = 1 / 120;
 const $ = (id: string) => document.getElementById(id)!;
+/** Reflection probes of the test park: camera, box min, box max. */
+const PROBES: [number, number, number][][] = [
+  [[-4, 1.4, 18], [-30, 0, -4], [22, 9, 40]],
+  [[0, 1.2, -18], [-30, 0, -40], [22, 9, 4]],
+];
 const BEST_KEY = 'williams-skate-best';
 
-/** ?level=park or #park opens the test park; the campus is the default. */
-function chosen(): string {
-  return new URLSearchParams(location.search).get('level') ?? (location.hash.slice(1) || 'campus');
-}
+/** The campus is the game. ?level=park opens the test park, for tests only. */
+const chosen = () => new URLSearchParams(location.search).get('level') ?? 'campus';
 
 async function start() {
-  const level: Level = chosen() === 'park' ? park : await loadCampus(browserReader, (done) => { $('levelHint').textContent = `Building the campus… ${Math.round(done * 100)}%`; });
-  document.title = `Williams Skate: ${level.title}`;
+  const bar = $('loadbar').firstElementChild as HTMLElement;
+  const progress = (f: number) => { bar.style.width = `${Math.round(f * 100)}%`; };
+  const testPark = chosen() === 'park';
+  // Pictures first: the campus asks for finished materials while it is being built.
+  await loadArt((f) => progress(f * (testPark ? 1 : 0.5)));
+  const level: Level = testPark ? park : await loadCampus(browserReader, (f) => progress(0.5 + f * 0.35), new URLSearchParams(location.search).get('planting') !== 'off');
+  document.title = testPark ? level.title : 'Skate Williams College';
   $('levelTitle').textContent = level.title;
+  $('levelHint').textContent = level.hint;
   $('credit').textContent = level.credit ?? '';
-  document.querySelectorAll<HTMLAnchorElement>('#levels a').forEach((a) => {
-    const id = a.hash.slice(1);
-    if (id === level.id) a.setAttribute('aria-current', 'page');
-    // The hash works in a page opened from a file as well as from a server.
-    a.onclick = (e) => { e.preventDefault(); if (id === level.id) return; history.replaceState(null, '', `${location.pathname}#${id}`); location.reload(); };
-  });
-  const physics = await Physics.create(level);
   const canvas = $('view') as HTMLCanvasElement;
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.62;
 
-  const { scene, follow } = buildScene(renderer, level);
+  const world = buildScene(renderer, level), { scene, frame, sky } = world;
+  const physics = await Physics.create(level); // after the scene, which adds lamp posts to run into
+  const view = new Pipeline(renderer);
+  view.sun = sky.sun;
+  view.sky = sky.reflection;
   const skater = new Skater(physics);
   const rider = new Rider(physics);
   scene.add(rider.group);
+  trackMotion(rider.group);
   const chase = new ChaseCamera(physics);
   const scoring = new Scoring();
   try { scoring.best = Number(localStorage.getItem(BEST_KEY)) || 0; } catch { /* storage blocked */ }
   let savedBest = scoring.best;
   const input = new Input();
   const map = 'campus' in level ? new Minimap($('map') as HTMLCanvasElement, level as CampusLevel) : null;
+  let paused = false, ready = false;
+  let last = 0, work = 0; // when the last frame began, and our script time in it
 
-  const life = await createLife(level, scene, { camera: chase.camera, physics, moved: () => chase.snap(skater) });
+  const life = await createLife(level, scene, { camera: chase.camera, physics, moved: () => { chase.snap(skater); view.cut(); } });
 
   const resize = () => {
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-    renderer.setSize(innerWidth, innerHeight, false);
+    view.resize(innerWidth, innerHeight);
     chase.camera.aspect = innerWidth / innerHeight;
     chase.camera.updateProjectionMatrix();
   };
   addEventListener('resize', resize);
   resize();
+  const perf = new Perf(view, renderer, world);
+  // A changed preset builds new shaders: do all of it now, behind the menu.
+  const settle = async () => { if (!ready) return; paused = true; draw(0); await view.warm(scene, chase.camera, level.scenery); draw(0); perf.settle(); paused = false; last = 0; };
+  const readout = pictureSettings(perf, () => canvas.focus());
+  quality.onChange(settle);
 
   // ---- keys
   const help = $('help');
   const toggleHelp = () => { help.classList.toggle('hidden'); canvas.focus(); };
   $('start').onclick = toggleHelp;
-  const respawn = (toStart: boolean) => { skater.reset(toStart); chase.snap(skater); };
+  const respawn = (toStart: boolean) => { skater.reset(toStart); chase.snap(skater); view.cut(); };
+  const benchmark = async (rideSeconds = 12) => {
+    paused = true;
+    await perf.benchmark(chase.camera, (s) => readout.say(s, 60), rideSeconds);
+    const ok = await perf.copy();
+    readout.say(`${perf.result}\n\n${ok ? 'Copied. Paste it to us.' : 'Press C to copy this.'}`, 30);
+    chase.snap(skater); paused = false; last = 0;
+  };
+  const copy = async () => readout.say((await perf.copy()) ? 'Copied the readout as text.' : perf.report(), 3);
   let gui: GUI | null = null;
   const togglePanel = () => {
     if (gui) { gui.destroy(); gui = null; return; }
@@ -77,7 +103,18 @@ async function start() {
     for (const key of Object.keys(tuning) as (keyof typeof tuning)[]) gui.add(tuning, key, 0, Math.max(1, tuning[key] * 3));
     gui.add({ copy: () => navigator.clipboard?.writeText(JSON.stringify(tuning, null, 2)).catch(() => {}) }, 'copy').name('Copy values');
   };
-  input.onKey = { KeyR: () => respawn(false), KeyT: () => respawn(true), KeyH: toggleHelp, Tab: togglePanel };
+  const goTo = (s: { pos: THREE.Vector3; yaw: number }) => { skater.place(s.pos.clone(), s.yaw); chase.snap(skater); view.cut(); };
+  const spotList = $('spots');
+  (level.spots ?? []).forEach((s, i) => {
+    const b = document.createElement('button');
+    b.textContent = `${i + 1} ${s.name}`;
+    b.onclick = () => { goTo(s); help.classList.add('hidden'); canvas.focus(); };
+    spotList.append(b);
+  });
+  input.onKey = {
+    ...Object.fromEntries((level.spots ?? []).map((s, i) => [`Digit${i + 1}`, () => goTo(s)])),
+    KeyR: () => respawn(false), KeyT: () => respawn(true), KeyH: toggleHelp, Tab: togglePanel, KeyP: () => readout.toggle(), KeyC: copy, KeyB: () => benchmark(),
+  };
 
   // ---- one physics step
   let messageTime = 0;
@@ -85,7 +122,7 @@ async function start() {
     skater.step(STEP, i);
     for (const e of skater.events.splice(0)) {
       scoring.handle(e);
-      if (e.type === 'respawn') chase.snap(skater);
+      if (e.type === 'respawn') { chase.snap(skater); view.cut(); }
       if (e.type === 'bail') messageTime = 0;
     }
     scoring.step(STEP, skater.mode === 'ground' && !skater.manual);
@@ -125,38 +162,86 @@ async function start() {
     rider.update(skater, dt);
     const focus = rider.focus(skater);
     chase.update(skater, focus, dt);
-    follow(focus);
+    frame(focus, chase.camera);
     life?.update(dt, skater);
     hud(dt);
-    renderer.render(scene, chase.camera);
+    view.render(scene, chase.camera, dt);
   };
   chase.snap(skater);
-  await level.warm?.(() => renderer.render(scene, chase.camera));
-  $('levelHint').textContent = level.hint;
+  draw(0);
+  if (testPark) {
+    // Reflections of the surroundings, photographed once without the skater.
+    rider.group.visible = false;
+    for (const [at, min, max] of PROBES) view.addProbe(scene, new THREE.Vector3(...at), new THREE.Vector3(...min), new THREE.Vector3(...max));
+    rider.group.visible = true;
+  }
+  // The campus goes to the graphics card a tile at a time, on a tiny picture and without its trees and grass.
+  const dressing = world.layers.map((l) => l[1]);
+  if (level.warm) {
+    view.resize(96, 54);
+    for (const d of dressing) d.visible = false;
+    await level.warm(() => view.render(scene, chase.camera, 0), (f) => progress(0.85 + f * 0.1));
+    for (const d of dressing) d.visible = true;
+    resize();
+  }
+  draw(0);
+  // Compile, upload and draw everything once in several directions, so play never waits for it.
+  await view.warm(scene, chase.camera, level.scenery);
+  for (let a = 0; a < 4; a++) { chase.camera.rotation.set(0, a * Math.PI / 2, 0); chase.camera.updateMatrixWorld(); frame(skater.pos, chase.camera); view.render(scene, chase.camera, 0); }
+  view.finish();
+  chase.snap(skater);
+  draw(0);
+  $('loading').remove();
+  perf.settle();
+  ready = true;
 
-  let paused = false;
-  let last = performance.now();
+  let clock = 100; // for the test hook
   let bank = 0;
   renderer.setAnimationLoop(() => {
     const now = performance.now();
-    const dt = Math.min(0.1, (now - last) / 1000);
-    last = now;
     if (paused) return;
+    if (last && now - last < 10.5) return; // 60 a second is the goal; faster screens skip every other turn
+    const ms = last ? now - last : 1000 / 60;
+    last = now;
+    // near enough to 60 a second counts as exactly that: two physics steps to every picture
+    const dt = Math.abs(ms - 1000 / 60) < 2.5 ? 1 / 60 : Math.min(0.1, ms / 1000);
     bank += dt;
     const i = input.read();
-    while (bank >= STEP) {
+    while (bank >= STEP - 1e-6) {
       step(i);
       i.flip = null;
       input.consumeFlip();
       bank -= STEP;
     }
+    perf.frame(ms, work);               // the time up to this frame belongs to what the last one did
     draw(dt);
+    work = performance.now() - now;
+    perf.note(world.busy());
+    perf.note(view.tune(ms / 1000));
+    readout.frame();
   });
 
   // Test hook: drive the game step by step, independent of frame rate.
   Object.assign(window, {
     game: {
-      level, life, scene, skater, scoring, camera: chase.camera, renderer,
+      level, life,
+      skater, scoring, camera: chase.camera, renderer, view, scene, quality, perf, benchmark, finish, finishNames,
+      /** Draw from any point, for screenshots. */
+      shoot: (from: number[], to: number[], fov = 50, settle = 12) => {
+        const c = chase.camera;
+        c.position.fromArray(from); c.fov = fov; c.updateProjectionMatrix(); c.lookAt(to[0], to[1], to[2]);
+        view.cut();
+        // let temporal filtering settle, with the wind blowing
+        for (let i = 0; i < settle; i++) { frame(rider.focus(skater), c, 100 + i / 60); life?.update(1 / 60, skater); view.render(scene, c, 1 / 60); }
+      },
+      /** What the last picture took: draw calls and triangles without the shadow pass, and with it. */
+      count: () => {
+        const all = { ...view.stats }, lit = sky.sun;
+        lit.castShadow = false; view.render(scene, chase.camera, 0);
+        const plain = { ...view.stats };
+        lit.castShadow = true; view.render(scene, chase.camera, 0);
+        return { calls: plain.calls, triangles: plain.triangles, shadowCalls: all.calls - plain.calls, shadowTriangles: all.triangles - plain.triangles };
+      },
       pause: (p: boolean) => { paused = p; },
       place: (x: number, y: number, z: number, speed = 0, yaw = 0) => {
         skater.place(new THREE.Vector3(x, y, z), yaw);
@@ -164,14 +249,19 @@ async function start() {
         chase.snap(skater);
       },
       advance: (seconds: number, i: Partial<SkateInput> = {}) => {
-        for (let t = 0; t < Math.round(seconds / STEP); t++) {
+        const steps = Math.round(seconds / STEP);
+        if (steps > 24) view.cut();
+        for (let t = 0; t < steps; t++) {
           step({ ...idleInput(), ...i });
           i = { ...i, flip: null };
           rider.update(skater, STEP);
           chase.update(skater, rider.focus(skater), STEP);
-          if (t % 2) life?.update(STEP * 2, skater);
+          if (t % 2 === (steps - 1) % 2) life?.update(STEP * 2, skater);
+          if (t % 2 !== (steps - 1) % 2 || steps - t > 24) continue; // the last frames are drawn at 60 a second
+          frame(rider.focus(skater), chase.camera, (clock += 1 / 60));
+          hud(1 / 60);
+          view.render(scene, chase.camera, 1 / 60);
         }
-        draw(0);
       },
     },
   });
@@ -179,5 +269,6 @@ async function start() {
 
 start().catch((e) => {
   console.error(e);
+  document.getElementById('loading')?.remove();
   $('message').textContent = 'The game could not start. It needs a browser with WebGL 2.';
 });

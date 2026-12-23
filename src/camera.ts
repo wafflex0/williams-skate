@@ -6,7 +6,7 @@ const UP = new Vector3(0, 1, 0);
 
 /** Follows travel direction rather than the board, so spins do not swing the view. */
 export class ChaseCamera {
-  readonly camera = new PerspectiveCamera(58, 1, 0.05, 3000);
+  readonly camera = new PerspectiveCamera(58, 1, 0.08, 5000);
   heading = 0;
   private target = new Vector3();
   private dist = 4;
@@ -40,15 +40,15 @@ export class ChaseCamera {
     this.target.y = MathUtils.damp(this.target.y, focus.y, s.mode === 'air' ? 5 : 9, dt);
 
     if (s.mode === 'ground') this.slope = MathUtils.damp(this.slope, this.groundSlope(s), 2, dt);
-    const look = this.target.clone().addScaledVector(UP, 0.95);
-    const back = new Vector3(Math.sin(this.heading), 0.27 - this.slope, Math.cos(this.heading)).normalize();
+    const look = this.target.clone().addScaledVector(UP, 1.0);
+    const back = new Vector3(Math.sin(this.heading), 0.17 - this.slope, Math.cos(this.heading)).normalize();
     const full = 3.7 + Math.min(1.3, s.speed * 0.13);
     const hit = this.physics.ray(look, back, full + 0.25);
     const allowed = hit ? Math.max(0.7, hit.dist - 0.25) : full;
     this.dist = allowed < this.dist ? allowed : MathUtils.damp(this.dist, allowed, 4, dt);
     this.camera.position.copy(look).addScaledVector(back, this.dist);
-    this.camera.lookAt(look);
-    const fov = 56 + Math.min(14, s.speed * 1.5);
+    this.camera.lookAt(look.addScaledVector(UP, 0.32)); // a low camera with the skater under the horizon
+    const fov = 55 + Math.min(17, s.speed * 1.6);
     this.camera.fov = dt ? MathUtils.damp(this.camera.fov, fov, 3, dt) : fov;
     this.camera.updateProjectionMatrix();
   }

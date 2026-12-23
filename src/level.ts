@@ -21,12 +21,17 @@ export interface TriMesh {
 /** Upright cylinder, for tree trunks. */
 export interface Post { x: number; y: number; z: number; radius: number; height: number }
 
+/** Somewhere to restart from. */
+export interface Spot { name: string; pos: Vector3; yaw: number }
+
 /** Everything the physics, the skater and the scene need to know about a place. */
 export interface Level {
   id: string;
   title: string;
   hint: string;
   spawn: { pos: Vector3; yaw: number };
+  /** Quick restart places, on keys 1, 2, 3 and so on. */
+  spots?: Spot[];
   solids: Solid[];
   rails: Rail[];
   gaps: Gap[];
@@ -43,5 +48,5 @@ export interface Level {
   placeAt?(x: number, z: number): string;
   credit?: string;
   /** Uploads everything to the graphics card before play, a slice at a time. `draw` renders the scene once. */
-  warm?(draw: () => void): Promise<void>;
+  warm?(draw: () => void, onProgress?: (done: number) => void): Promise<void>;
 }

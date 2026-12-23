@@ -3,9 +3,10 @@ import type { Surface } from '../tuning';
 import type { Green, World } from './data';
 import { MeshBuilder } from './geometry';
 
-const CUT = 255;
+const CUT = 254, FINE = 128;
+const isFine = (code: number) => code >= FINE && code !== 255;
 /** How each ground kind rolls. Water and loose ground are slow like grass. */
-const rolls: Record<string, Surface> = { grass: 'grass', asphalt: 'asphalt', concrete: 'concrete', brickPaving: 'brick', gravel: 'brick', water: 'grass', curb: 'concrete' };
+export const rolls: Record<string, Surface> = { grass: 'grass', asphalt: 'asphalt', concrete: 'concrete', brickPaving: 'brick', gravel: 'brick', water: 'grass', curb: 'concrete' };
 
 /** All tiles joined into one grid. Missing tiles lie far below; `has` says where the map is. */
 export class CampusGround implements Ground {
@@ -16,8 +17,13 @@ export class CampusGround implements Ground {
   readonly rows: number;
   readonly heights: Float32Array;
   private readonly tile: number;
-  private readonly fine = new Map<string, Uint8Array>();
-  private readonly green = new Map<string, Uint8Array>();
+  /** Half-metre surface kinds and one-metre green classes, by tile number. */
+  private readonly kindsOf: (Uint8Array | undefined)[];
+  private readonly greensOf: (Uint8Array | undefined)[] = [];
+  private readonly across: number;
+  /** For each 2 m square with a surface edge: 256 bits, one per 1/8 m, set where it is green. */
+  private readonly edges: { at: Int32Array; bits: Uint8Array; across: number }[] = [];
+  private readonly cover = new Map<number, number[][]>();
   private readonly greens: Green[];
   private readonly surfaces: Surface[];
 
@@ -34,38 +40,96 @@ export class CampusGround implements Ground {
     this.cols = (Math.max(...xs) - Math.min(...xs) + 1) * n + 1;
     this.rows = (Math.max(...zs) - Math.min(...zs) + 1) * n + 1;
     this.heights = new Float32Array(this.cols * this.rows).fill(-150);
+    this.across = Math.max(...xs) - Math.min(...xs) + 1;
+    this.kindsOf = [];
     for (const t of world.tiles) {
+      const id = (t.tz - Math.min(...zs)) * this.across + t.tx - Math.min(...xs);
+      this.kindsOf[id] = t.fine;
+      this.greensOf[id] = t.green;
+      this.edges[id] = edgeBits(t, tile / world.campus.square);
       const c0 = (t.tx * tile - this.x0) / cell, r0 = (t.tz * tile - this.z0) / cell;
       for (let r = 0; r <= n; r++) this.heights.set(t.heights.subarray(r * (n + 1), (r + 1) * (n + 1)), (r0 + r) * this.cols + c0);
-      this.fine.set(`${t.tx},${t.tz}`, t.fine);
-      this.green.set(`${t.tx},${t.tz}`, t.green);
+    }
+    // Squares drawn as two triangles must also be rolled on as two triangles: put their inner corners on them.
+    const h = this.heights, w = this.cols, m = tile / world.campus.square;
+    if (world.campus.square === 2 * cell) for (const t of world.tiles) {
+      const c0 = (t.tx * tile - this.x0) / cell, r0 = (t.tz * tile - this.z0) / cell;
+      for (let r = 0; r < m; r++) for (let c = 0; c < m; c++) if (!isFine(t.codes[r * m + c])) {
+        const i = (r0 + 2 * r) * w + c0 + 2 * c, nw = h[i], ne = h[i + 2], sw = h[i + 2 * w], se = h[i + 2 * w + 2];
+        h[i + 1] = (nw + ne) / 2; h[i + w] = (nw + sw) / 2; h[i + w + 1] = (ne + sw) / 2; h[i + 2 * w + 1] = (sw + se) / 2; h[i + w + 2] = (ne + se) / 2;
+      }
+    }
+    // High ground beside walls and steps, filed by metre cell.
+    for (const c of Object.values(world.breaks.cover)) for (const { v, i } of Object.values(c.kinds)) for (let k = 0; k < i.length; k += 3) {
+      const t = [i[k], i[k + 1], i[k + 2]].flatMap((q) => [v[q * 3], v[q * 3 + 1], v[q * 3 + 2]]);
+      const key = this.key((t[0] + t[3] + t[6]) / 3, (t[2] + t[5] + t[8]) / 3);
+      const list = this.cover.get(key);
+      if (list) list.push(t); else this.cover.set(key, [t]);
     }
   }
 
-  has(x: number, z: number): boolean {
-    return this.fine.has(`${Math.floor(x / this.tile)},${Math.floor(z / this.tile)}`);
+  /** Which tile a point is on: a place in the tile lists, or -1 off the map. Makes no strings, as it is called millions of times. */
+  private tileAt(x: number, z: number): number {
+    const c = Math.floor((x - this.x0) / this.tile), r = Math.floor((z - this.z0) / this.tile);
+    return c < 0 || r < 0 || c >= this.across ? -1 : r * this.across + c;
+  }
+
+  has(x: number, z: number): boolean { return this.kindsOf[this.tileAt(x, z)] !== undefined; }
+
+  /** Quick test for grass and other green ground, true only on the map. */
+  isGreen(x: number, z: number): boolean { return this.has(x, z) && this.kindAt(x, z) === 0; }
+
+  /** Like isGreen, but exact to an eighth of a metre: true to the drawn edges of paths and streets. */
+  isGreenExact(x: number, z: number): boolean {
+    const u = (x - this.x0) / this.tile, v = (z - this.z0) / this.tile, c = Math.floor(u), r = Math.floor(v);
+    if (c < 0 || r < 0 || c >= this.across) return false;
+    const id = r * this.across + c, e = this.edges[id];
+    if (!e) return false;
+    const n = e.across, px = (u - c) * n, pz = (v - r) * n, cx = Math.floor(px), cz = Math.floor(pz), at = e.at[cz * n + cx];
+    if (at < 0) { const m = this.tile * 2; return this.kindsOf[id]![Math.floor((v - r) * m) * m + Math.floor((u - c) * m)] === 0; }
+    const bit = Math.floor((pz - cz) * 16) * 16 + Math.floor((px - cx) * 16);
+    return (e.bits[at * 32 + (bit >> 3)] & (1 << (bit & 7))) !== 0;
+  }
+
+  /** Hands over each tile's half-metre surface kinds and one-metre green classes. */
+  eachTile(f: (tx: number, tz: number, fine: Uint8Array, green: Uint8Array) => void) {
+    const c0 = Math.round(this.x0 / this.tile), r0 = Math.round(this.z0 / this.tile);
+    this.kindsOf.forEach((fine, i) => { if (fine) f(c0 + (i % this.across), r0 + Math.floor(i / this.across), fine, this.greensOf[i]!); });
   }
 
   kindAt(x: number, z: number): number {
-    const tx = Math.floor(x / this.tile), tz = Math.floor(z / this.tile);
-    const f = this.fine.get(`${tx},${tz}`);
+    const f = this.kindsOf[this.tileAt(x, z)];
     if (!f) return 0;
-    const n = this.tile * 2;
-    return f[Math.min(n - 1, Math.floor((z - tz * this.tile) * 2)) * n + Math.min(n - 1, Math.floor((x - tx * this.tile) * 2))];
+    const n = this.tile * 2, u = (x - this.x0) / this.tile, v = (z - this.z0) / this.tile;
+    return f[Math.min(n - 1, Math.floor((v - Math.floor(v)) * n)) * n + Math.min(n - 1, Math.floor((u - Math.floor(u)) * n))];
   }
 
   /** The kind of green at a point, or null on pavement, gravel, water and off the map. */
   greenAt(x: number, z: number): Green | null {
     if (this.kindAt(x, z) !== 0) return null;
-    const tx = Math.floor(x / this.tile), tz = Math.floor(z / this.tile);
-    const g = this.green.get(`${tx},${tz}`);
-    return g ? this.greens[g[Math.floor(z - tz * this.tile) * this.tile + Math.floor(x - tx * this.tile)]] : null;
+    const g = this.greensOf[this.tileAt(x, z)];
+    if (!g) return null;
+    const n = this.tile, u = (x - this.x0) / n, v = (z - this.z0) / n;
+    return this.greens[g[Math.floor((v - Math.floor(v)) * n) * n + Math.floor((u - Math.floor(u)) * n)]];
   }
 
   surfaceAt(x: number, z: number): Surface { return this.surfaces[this.kindAt(x, z)]; }
 
-  /** Height of the rolled surface: the same two triangles per cell that Rapier uses. */
+  private key(x: number, z: number) { return Math.floor(z - this.z0) * this.cols + Math.floor(x - this.x0); }
+
+  /** Height of the ground you stand on. */
   heightAt(x: number, z: number): number {
+    const list = this.cover.get(this.key(x, z));
+    if (list) for (const [ax, ay, az, bx, by, bz, cx, cy, cz] of list) {
+      const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+      const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d, v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d;
+      if (u >= -1e-4 && v >= -1e-4 && u + v <= 1.0001) return u * ay + v * by + (1 - u - v) * cy;
+    }
+    return this.gridAt(x, z);
+  }
+
+  /** Height of the grid itself, which dips under the high side of walls and steps: the same two triangles per cell that Rapier uses. */
+  gridAt(x: number, z: number): number {
     const u = Math.min(this.cols - 1.0001, Math.max(0, (x - this.x0) / this.cell));
     const v = Math.min(this.rows - 1.0001, Math.max(0, (z - this.z0) / this.cell));
     const c = Math.floor(u), r = Math.floor(v), fx = u - c, fz = v - r;
@@ -79,18 +143,42 @@ export class CampusGround implements Ground {
   /** Smooth upward normal, for shading. */
   normalAt(x: number, z: number): [number, number, number] {
     const d = this.cell;
-    const inside = (a: number, b: number) => (this.has(a, b) ? this.heightAt(a, b) : this.heightAt(x, z));
+    const here = this.heightAt(x, z);
+    // A wall beside this point is not a slope of the ground.
+    const inside = (a: number, b: number) => { const h = this.has(a, b) ? this.heightAt(a, b) : here; return Math.abs(h - here) > d ? here : h; };
     const nx = inside(x - d, z) - inside(x + d, z), nz = inside(x, z - d) - inside(x, z + d);
     const l = Math.hypot(nx, 2 * d, nz);
     return [nx / l, (2 * d) / l, nz / l];
   }
 }
 
+/** Reads the green triangles of a tile's edge cells into bits. Vertices are in 1/128 m, so a sample is 16 units. */
+function edgeBits(t: World['tiles'][number], n: number) {
+  const at = new Int32Array(n * n).fill(-1);
+  let count = 0;
+  for (let i = 0; i < at.length; i++) if (t.codes[i] >= CUT) at[i] = count++;
+  const bits = new Uint8Array(count * 32), m = t.cuts.get(0), U = 16, side = n * 16;
+  if (m) for (let k = 0; k < m.i.length; k += 3) {
+    const [ax, az, bx, bz, cx, cz] = [m.i[k], m.i[k + 1], m.i[k + 2]].flatMap((v) => [m.v[v * 2] / U, m.v[v * 2 + 1] / U]);
+    const turn = (bx - ax) * (cz - az) - (bz - az) * (cx - ax);
+    if (!turn) continue;
+    const s = Math.sign(turn);
+    for (let z = Math.max(0, Math.floor(Math.min(az, bz, cz))); z < Math.min(side, Math.max(az, bz, cz)); z++)
+      for (let x = Math.max(0, Math.floor(Math.min(ax, bx, cx))); x < Math.min(side, Math.max(ax, bx, cx)); x++) {
+        const px = x + 0.5, pz = z + 0.5;
+        if (((bx - ax) * (pz - az) - (bz - az) * (px - ax)) * s < 0 || ((cx - bx) * (pz - bz) - (cz - bz) * (px - bx)) * s < 0 || ((ax - cx) * (pz - cz) - (az - cz) * (px - cx)) * s < 0) continue;
+        const cell = at[(z >> 4) * n + (x >> 4)], bit = (z & 15) * 16 + (x & 15);
+        if (cell >= 0) bits[cell * 32 + (bit >> 3)] |= 1 << (bit & 7);
+      }
+  }
+  return { at, bits, across: n };
+}
+
 /** The visible ground of one tile, one mesh per surface kind, sharing exact heights with the collision grid. */
 export function groundMeshes(world: World, index: number, ground: CampusGround): Map<number, MeshBuilder> {
-  const { tile, cell } = world.campus;
+  const { tile, square } = world.campus;
   const t = world.tiles[index];
-  const n = tile / cell;
+  const n = tile / square, half = square / 2;
   const X = t.tx * tile, Z = t.tz * tile;
   const out = new Map<number, MeshBuilder>();
   const get = (k: number) => { let b = out.get(k); if (!b) out.set(k, (b = new MeshBuilder())); return b; };
@@ -98,35 +186,43 @@ export function groundMeshes(world: World, index: number, ground: CampusGround):
     const [nx, ny, nz] = ground.normalAt(x, z);
     return b.vertex(x, y, z, nx, ny, nz, x, z);
   };
-  const seen = new Map<number, Int32Array>();
+  const w = 2 * n + 1, seen = new Map<number, Int32Array>();
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
-    const k = t.codes[r * n + c];
-    if (k === CUT) {
+    const code = t.codes[r * n + c];
+    if (code >= CUT) {
       // Surface edges meet at hairline joints. A lining just below stops daylight showing through them.
-      const under = get(ground.kindAt(X + (c + 0.5) * cell, Z + (r + 0.5) * cell));
-      const v = [[r, c], [r, c + 1], [r + 1, c], [r + 1, c + 1]].map(([rr, cc]) => put(under, X + cc * cell, Z + rr * cell, t.heights[rr * (n + 1) + cc] - 0.12));
+      const under = get(ground.kindAt(X + (c + 0.5) * square, Z + (r + 0.5) * square));
+      const v = [[r, c], [r, c + 1], [r + 1, c], [r + 1, c + 1]].map(([rr, cc]) => put(under, X + cc * square, Z + rr * square, ground.gridAt(X + cc * square, Z + rr * square) - 0.12));
       under.indices.push(v[0], v[2], v[1], v[1], v[2], v[3]);
       continue;
     }
-    const b = get(k);
+    const k = code & 127, b = get(k);
     let ids = seen.get(k);
-    if (!ids) seen.set(k, (ids = new Int32Array((n + 1) * (n + 1)).fill(-1)));
+    if (!ids) seen.set(k, (ids = new Int32Array(w * w).fill(-1)));
     const at = (rr: number, cc: number) => {
-      const i = rr * (n + 1) + cc;
-      if (ids[i] < 0) ids[i] = put(b, X + cc * cell, Z + rr * cell, t.heights[i]);
+      const i = rr * w + cc;
+      if (ids[i] < 0) ids[i] = put(b, X + cc * half, Z + rr * half, ground.gridAt(X + cc * half, Z + rr * half));
       return ids[i];
     };
-    const nw = at(r, c), ne = at(r, c + 1), sw = at(r + 1, c), se = at(r + 1, c + 1);
-    b.indices.push(nw, sw, ne, ne, sw, se);
+    const s = code & FINE ? 1 : 2;
+    for (let i = 2 * r; i < 2 * r + 2; i += s) for (let j = 2 * c; j < 2 * c + 2; j += s) {
+      const ne = at(i, j + s), sw = at(i + s, j);
+      b.indices.push(at(i, j), sw, ne, ne, sw, at(i + s, j + s));
+    }
   }
   for (const [k, m] of t.cuts) {
     const b = get(k);
     const first = b.positions.length / 3;
     for (let i = 0; i < m.v.length; i += 2) {
       const x = X + m.v[i] / 128, z = Z + m.v[i + 1] / 128;
-      put(b, x, z, ground.heightAt(x, z));
+      put(b, x, z, ground.gridAt(x, z));
     }
     for (const i of m.i) b.indices.push(first + i);
+  }
+  for (const [k, { v, i }] of Object.entries(world.breaks.cover[`${t.tx},${t.tz}`]?.kinds ?? {})) {
+    const b = get(+k), first = b.positions.length / 3;
+    for (let q = 0; q < v.length; q += 3) put(b, v[q], v[q + 2], v[q + 1]);
+    for (const q of i) b.indices.push(first + q);
   }
   return out;
 }

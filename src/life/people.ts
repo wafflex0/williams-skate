@@ -221,7 +221,8 @@ export class PeopleView {
       a[i++] = p.head;
       a[i++] = p.scale; a[i++] = p.scale * p.girth; a[i++] = p.tiltX; a[i++] = p.tiltZ;
       a[i++] = p.top; a[i++] = p.bottom; a[i++] = p.skin; a[i++] = p.hair;
-      a[i++] = p.bag; a[i++] = d > PEOPLE_DRAWN - 25 ? (PEOPLE_DRAWN - d) / 25 : 1;
+      a[i++] = p.doing === 'sit' ? -1 : p.bag; // the bag is off on a bench
+      a[i++] = d > PEOPLE_DRAWN - 25 ? (PEOPLE_DRAWN - d) / 25 : 1;
       this.drawn++;
     }
     for (const set of this.sets) for (const l of set) if (l.mesh.geometry.instanceCount) l.buffer.needsUpdate = true;

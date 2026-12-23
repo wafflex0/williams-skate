@@ -21,6 +21,8 @@ export interface Rail {
   b: Vector3;
   /** True when the level's own scenery already shows it. */
   unseen?: boolean;
+  /** True when nothing shows it is really there. */
+  guess?: boolean;
 }
 export interface Gap {
   name: string;

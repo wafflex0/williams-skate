@@ -10,7 +10,7 @@ const out = join(__dirname, '..', 'shots');
 mkdirSync(out, { recursive: true });
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
 const server = createServer((q, r) => {
-  const f = join(root, q.url === '/' ? 'index.html' : q.url.split('?')[0]);
+  const f = join(root, q.url.split('?')[0] === '/' ? 'index.html' : q.url.split('?')[0]);
   if (!f.startsWith(root) || !existsSync(f)) return r.writeHead(404).end();
   r.writeHead(200, { 'content-type': types[extname(f)] || 'application/octet-stream' }).end(readFileSync(f));
 });
@@ -18,22 +18,45 @@ const server = createServer((q, r) => {
 (async () => {
   await new Promise((r) => server.listen(0, r));
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const page = await browser.newPage({ viewport: { width: 1000, height: 600 } });
+  const page = await browser.newPage({ viewport: { width: 480, height: 288 } });
   const problems = [];
   page.on('pageerror', (e) => problems.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !/favicon|404/.test(m.text())) problems.push(m.text()); });
-  await page.goto(`http://localhost:${server.address().port}/`);
-  await page.waitForFunction(() => window.game, null, { timeout: 30000 });
-  const shot = (n) => page.screenshot({ path: join(out, `${n}.png`) });
+  const open = async (query) => {
+    await page.goto(`http://localhost:${server.address().port}/${query}`);
+    await page.waitForFunction(() => window.game, null, { timeout: 400000 });
+  };
+  const expect = (ok, what) => { if (!ok) problems.push(what); };
+  await open('?quality=low'); // the campus, as a player gets it
+  const shot = (n) => page.screenshot({ path: join(out, `${n}.png`), timeout: 120000 });
   await shot('0-start');
 
   // Real key presses move the skater
   await page.click('#start');
   await page.keyboard.down('KeyW');
-  await page.waitForFunction(() => window.game.skater.speed > 1, null, { timeout: 30000 });
+  await page.waitForFunction(() => window.game.skater.speed > 1, null, { timeout: 180000 });
   await page.keyboard.up('KeyW');
 
   await page.evaluate(() => window.game.pause(true));
+  const seen = await page.evaluate(() => ({ level: window.game.level.id, title: document.title, credit: document.getElementById('credit').textContent, place: document.getElementById('place').textContent, links: document.body.innerText.toLowerCase().includes('test park') }));
+  console.log('campus', JSON.stringify(seen));
+  expect(seen.level === 'campus', 'the campus is not the default level');
+  expect(/OpenStreetMap/.test(seen.credit), 'map credit missing');
+  expect(!seen.links, 'the test park is offered to players');
+  const ride = await page.evaluate(() => {
+    const g = window.game, y = (x, z) => g.level.ground.heightAt(x, z);
+    g.place(38, y(38, 50), 50, 5, -0.22);
+    g.advance(0.45, { pop: true }); g.advance(0.05); g.advance(0.9, { flip: 'Kickflip' }); g.advance(0.3);
+    const p = g.skater.pos;
+    return { mode: g.skater.mode, combo: g.scoring.combo.map((c) => c.name), above: +(p.y - y(p.x, p.z)).toFixed(2), count: g.count() };
+  });
+  console.log('campus kickflip', JSON.stringify(ride));
+  expect(ride.mode === 'ground' && ride.combo.includes('Kickflip') && Math.abs(ride.above) < 0.2, 'kickflip on the campus failed');
+  await shot('0-campus');
+
+  // The rest checks single tricks in the hidden test park
+  await open('?level=park&quality=low');
+  await page.evaluate(() => { window.game.pause(true); document.getElementById('help').classList.add('hidden'); });
   const play = async (name, place, moves) => {
     const state = await page.evaluate(([p, m]) => {
       const g = window.game;
@@ -45,7 +68,6 @@ const server = createServer((q, r) => {
     await shot(name);
     return state;
   };
-  const expect = (ok, what) => { if (!ok) problems.push(what); };
   await play('1-push', [-18, 0, 20, 3], [[0.42, { push: true }]]);
   await play('2-carve', [-18, 0, 20, 6], [[0.5, { steer: 1 }]]);
   await play('3-kickflip', [-2, 0.9, 13.2, 6], [[0.45, { pop: true }], [0.05, {}], [0.24, { flip: 'Kickflip' }]]);

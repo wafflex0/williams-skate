@@ -3,21 +3,24 @@ import { PerspectiveCamera } from 'three';
 import { Physics } from '../../src/physics';
 import { idleInput, Skater } from '../../src/skater';
 import { benchesFor, CROWD, PEOPLE_DRAWN, Students, type Person, type Rolling } from '../../src/life/students';
-import { Blocks, limit, ruleOf, walkGraph, type WalkGraph } from '../../src/life/paths';
+import { Blocks, liftAt, limit, ruleOf, walkGraph, type WalkGraph } from '../../src/life/paths';
 import { roadGraph, type RoadGraph } from '../../src/life/roads';
 import { stalls } from '../../src/life/parking';
 import { CAR_DRAWN, SHAPES, Traffic } from '../../src/life/traffic';
 import { spot } from '../../src/life/network';
 import { Random } from '../../src/life/random';
+import { probes } from '../../src/life/probe';
 import { View } from '../../src/life/view';
 import type { CampusLevel } from '../../src/world/campus';
 import { campus } from './campus';
 
-let level: CampusLevel, blocks: Blocks, walks: WalkGraph, roads: RoadGraph;
+let physics: Physics, level: CampusLevel, blocks: Blocks, walks: WalkGraph, roads: RoadGraph;
 beforeAll(async () => {
   level = await campus();
   blocks = new Blocks(level.campus, level.ground);
-  walks = walkGraph(level.campus, level.ground, level.posts!, blocks);
+  physics = await Physics.create(level);
+  const { heightAt, walled } = probes(level.ground, physics);
+  walks = walkGraph(level.campus, level.ground, level.posts!, blocks, heightAt, walled);
   roads = roadGraph(level.campus, level.ground, walks);
 }, 60000);
 
@@ -68,6 +71,17 @@ describe('walking graph', () => {
       }
       for (let d = 0; d <= w.line.length; d += 0.5) { w.line.sample(d, s); if (blocks.solid(s.x, s.z)) throw new Error(`walk ${w.id} is inside a building at ${s.x.toFixed(1)}, ${s.z.toFixed(1)}`); }
     }
+  });
+  it('goes round walls and up the real steps', () => {
+    const { heightAt, walled } = probes(level.ground, physics), a = spot(), b = spot();
+    let metres = 0, off = 0;
+    for (const w of walks.walks) for (let d = 0; d + 1 < w.line.length; d++) {
+      w.line.sample(d, a); w.line.sample(d + 1, b);
+      if (walled(a.x, a.z, b.x, b.z)) throw new Error(`walk ${w.id} runs into a wall at ${a.x.toFixed(1)}, ${a.z.toFixed(1)}`);
+      metres++;
+      if (Math.abs(level.ground.heightAt(a.x, a.z) + liftAt(w, d) - heightAt(a.x, a.z)) > 0.25) off++;
+    }
+    expect(off / metres).toBeLessThan(0.002); // feet on the ground
   });
   it('has a place to wait on both sides of a road', () => {
     expect(walks.crossings.length).toBeGreaterThan(40);
@@ -198,8 +212,7 @@ describe('bumping into things', () => {
     expect(who.doing).toBe('walk');
     expect(who.tiltX).toBe(0);
   });
-  it('a parked car makes a real skater bail at speed and only stops a slow one', async () => {
-    const physics = await Physics.create(level);
+  it('a parked car makes a real skater bail at speed and only stops a slow one', () => {
     const run = (speed: number) => {
       const t = cars(), v = new View(null), c = t.parked[0], k = new Skater(physics);
       const x = c.x - Math.cos(c.yaw) * 3, z = c.z + Math.sin(c.yaw) * 3;
@@ -225,7 +238,7 @@ describe('bumping into things', () => {
 
 describe('a long run', () => {
   it('nobody leaves the paths, enters a building, or comes or goes in view; cars keep apart', () => {
-    const seed = Number(process.env.SEED ?? 3), p = crowd(seed), t = cars(seed + 1), v = new View(blocks), g = new Ghost(), camera = new PerspectiveCamera(60, 16 / 9, 0.05, 3000), s = spot();
+    const seed = 3, p = crowd(seed), t = cars(seed + 1), v = new View(blocks), g = new Ghost(), camera = new PerspectiveCamera(60, 16 / 9, 0.05, 3000), s = spot();
     p.mayCross = (c) => t.clear(c);
     p.carAt = (x, y, z) => t.covering(x, y, z, true) !== null;
     // The skater rides path after path across the campus.

@@ -11,42 +11,33 @@ import time
 
 import numpy as np
 import shapely
-from rasterio import features
-from rasterio.transform import from_origin
-from scipy import ndimage as nd
 from shapely.geometry import LineString, Polygon, box
 from shapely.ops import unary_union
 
 import basemap
 import greens
+import planting
+import stairs
 import surfaces
 import trees
 from common import CACHE, CELL, DATUM, E0, E1, H0, N0, N1, OSM, OUT, RAW, S0, TILE, W0, Raster, to_ll
+from ground import Ground
 
 KINDS = surfaces.KINDS
-CUT = 255
-N = TILE // CELL
+CUT = 255     # a surface edge crosses this square; 254 if it is also in 1 m cells
+FINE = 128   # added to a square's kind when it needs its four 1 m cells
+SQ = 2       # metres; ground is drawn in squares of this size where that loses nothing
+N = TILE // SQ
 
 
 def tile_box(tx, tz):
     return box(E0 + tx * TILE, N0 - (tz + 1) * TILE, E0 + (tx + 1) * TILE, N0 - tz * TILE)
 
 
-def smooth_terrain(dem, pavement):
-    """Take out lidar noise that would rattle a board; keep the hills."""
-    tf = from_origin(W0, N1, 1, 1)
-    m = features.rasterize([(p, 1) for p in pavement], dem.shape, transform=tf, dtype='uint8').astype('f4')
-    base = nd.gaussian_filter(dem, 1.0)
-    # On pavement, average along the pavement only, so banks beside a road do not bend it.
-    s = 2.5
-    road = nd.gaussian_filter(dem * m, s) / np.maximum(nd.gaussian_filter(m, s), 1e-3)
-    w = np.clip(nd.gaussian_filter(m, 1.0) * 1.6 - .3, 0, 1)
-    return nd.gaussian_filter(base * (1 - w) + road * w, .7).astype('f4'), m
-
-
-def cut_tile(tx, tz, polys):
+def cut_tile(tx, tz, polys, flat):
     """Cells wholly one surface become a code; cells on an edge become exact triangles.
 
+    `flat` says which 2 m squares are flat enough to be one terrain cell; the others are four 1 m cells.
     Each terrain cell is two flat triangles split from its north-east to south-west corner,
     as in Rapier's height field, and every surface triangle lies inside one of them. The visible
     ground is therefore exactly the ground you roll on, with no step where a path meets grass.
@@ -58,34 +49,37 @@ def cut_tile(tx, tz, polys):
     clip = {k: shapely.clip_by_rect(polys[k], *tb.bounds) for k in range(1, len(KINDS)) if k in polys}
     # From here on, z points south, as in the game.
     clip = {k: shapely.transform(g, lambda a: np.stack([a[:, 0] - x0, y1 - a[:, 1]], 1)).buffer(0) for k, g in clip.items() if not g.is_empty}
-    cx, cz = np.meshgrid((np.arange(N) + .5) * CELL, (np.arange(N) + .5) * CELL)
+    cx, cz = np.meshgrid((np.arange(N) + .5) * SQ, (np.arange(N) + .5) * SQ)
     code = np.zeros((N, N), 'u1')
     edge = np.zeros((N, N), bool)
-    cells = shapely.box(cx - CELL / 2, cz - CELL / 2, cx + CELL / 2, cz + CELL / 2)
+    cells = shapely.box(cx - SQ / 2, cz - SQ / 2, cx + SQ / 2, cz + SQ / 2)
     for k, g in clip.items():
         shapely.prepare(g)
         code[shapely.contains_xy(g, cx, cz)] = k
         line = g.boundary
         shapely.prepare(line)
         edge |= shapely.intersects(line, cells)
-    code[edge] = CUT
+    code[~flat] |= FINE
+    code[edge] = np.where(flat[edge], CUT, CUT - 1)
     tris = {k: [] for k in range(len(KINDS))}
     for bz in range(0, N, 8):
         for bx in range(0, N, 8):
             sub = edge[bz:bz + 8, bx:bx + 8]
             if not sub.any():
                 continue
-            X0, Z0 = bx * CELL, bz * CELL
-            bb = (X0, Z0, X0 + 8 * CELL, Z0 + 8 * CELL)
+            X0, Z0 = bx * SQ, bz * SQ
+            bb = (X0, Z0, X0 + 8 * SQ, Z0 + 8 * SQ)
             local = {k: shapely.clip_by_rect(g, *bb) for k, g in clip.items()}
             local = {k: g for k, g in local.items() if not g.is_empty}
             r, c = np.where(sub)
-            X, Z = X0 + c * CELL, Z0 + r * CELL
-            grid = [LineString([(x + CELL, z), (x, z), (x, z + CELL), (x + CELL, z + CELL), (x + CELL, z), (x, z + CELL)]) for x, z in zip(X, Z)]
-            net = shapely.union_all(np.array(grid + [g.boundary for g in local.values()], dtype=object), grid_size=1 / 128)
+            X, Z = X0 + c * SQ, Z0 + r * SQ
+            grid = [LineString([(x + SQ, z), (x, z), (x, z + SQ), (x + SQ, z + SQ), (x + SQ, z), (x, z + SQ)]) for x, z in zip(X, Z)]
+            half = [LineString(q) for x, z in zip(X[~flat[bz + r, bx + c]], Z[~flat[bz + r, bx + c]]) for q in
+                    (((x + 1, z), (x + 1, z + 2)), ((x, z + 1), (x + 2, z + 1)), ((x + 1, z), (x, z + 1)), ((x + 2, z + 1), (x + 1, z + 2)))]
+            net = shapely.union_all(np.array(grid + half + [g.boundary for g in local.values()], dtype=object), grid_size=1 / 128)
             faces = np.array(shapely.get_parts(shapely.polygonize([net])), dtype=object)
             p = shapely.get_coordinates(shapely.point_on_surface(faces))
-            ci, ri = ((p[:, 0] - X0) // CELL).astype(int).clip(0, 7), ((p[:, 1] - Z0) // CELL).astype(int).clip(0, 7)
+            ci, ri = ((p[:, 0] - X0) // SQ).astype(int).clip(0, 7), ((p[:, 1] - Z0) // SQ).astype(int).clip(0, 7)
             kind = np.zeros(len(faces), int)
             for k, g in local.items():
                 shapely.prepare(g)
@@ -108,6 +102,26 @@ def cut_tile(tx, tz, polys):
     for k, g in clip.items():
         fine[shapely.contains_xy(g, fx, fy)] = k
     return code, meshes, fine
+
+
+def accuracy(G, dem, area, foot):
+    """Height of the game ground minus the lidar ground at every raster cell centre in the tiles, away from buildings."""
+    from rasterio import features
+    from ground import TF
+    r, c = np.mgrid[0:dem.shape[0], 0:dem.shape[1]]
+    x, y = W0 + c + .5, N1 - r - .5
+    burn = lambda g: features.rasterize([(p, 1) for p in g], dem.shape, transform=TF, dtype='uint8').astype(bool) if g else np.zeros(dem.shape, bool)
+    use = burn([area]) & ~burn(surfaces.polygons(G.flights)) & ~burn([f.buffer(1) for f in foot])
+    high = G.by_wall & ~burn(surfaces.polygons(G.low_side))
+    game = np.where(high, G.interp(G.top, x, y), G.interp(G.base, x, y))
+    d = np.abs(game - dem)
+    slope = np.hypot(*np.gradient(dem))
+    out = {}
+    for k, m in {'all': use, 'pavement': use & G.mask, 'lawn': use & ~G.mask & (slope < .15), 'steep': use & ~G.mask & (slope >= .15), 'atWallsAndSteps': use & G.broken}.items():
+        v = d[m]
+        out[k] = {'n': int(m.sum()), 'median': round(float(np.median(v)), 3), 'p95': round(float(np.percentile(v, 95)), 3), 'max': round(float(v.max()), 2), 'mean': round(float((game - dem)[m].mean()), 4)}
+        print('  ground against lidar', k, out[k])
+    return out
 
 
 def pack(sections):
@@ -135,7 +149,7 @@ def main():
     t0 = time.time()
     os.makedirs(OUT, exist_ok=True)
     for f in os.listdir(OUT):
-        if f.endswith('.bin.gz') or f == 'campus.json.gz':
+        if f.endswith('.bin.gz') or f.endswith('.json.gz'):
             os.unlink(os.path.join(OUT, f))
     osm = OSM()
     campus = osm.boundary
@@ -150,30 +164,37 @@ def main():
     polys, ways, steps, stats = surfaces.build(osm, area, foot)
     print(stats, {k: round(sum(p.area for p in v)) for k, v in polys.items()}, round(time.time() - t0))
     dem = np.load(os.path.join(CACHE, 'dem.npy'))
-    pave = [p for k in ('asphalt', 'concrete', 'brickPaving') for p in polys.get(k, [])]
-    ground, mask = smooth_terrain(dem, pave)
-    d = ground - dem
-    err = {'all_rmse': float(np.sqrt((d ** 2).mean())), 'paved_rmse': float(np.sqrt((d[mask > 0] ** 2).mean())), 'paved_p99': float(np.percentile(np.abs(d[mask > 0]), 99)), 'max': float(np.abs(d).max())}
-    print('terrain change', err)
-    R = Raster(ground, 1)
-    by_kind = {KINDS.index(k): shapely.MultiPolygon(v) for k, v in polys.items() if v}
-    tr = trees.find(area, foot, unary_union(pave), np.kron(dem, np.ones((2, 2), 'f4')))
-    ty = R.sample(tr[:, 0], tr[:, 1])
-    print('trees', len(tr), 'conifer', int(tr[:, 4].sum()))
-
+    pave = [p for k in ('asphalt', 'concrete', 'brickPaving', 'curb') for p in polys.get(k, [])]
+    breaks = stairs.load()
+    inside = lambda q: all(area.buffer(-4).contains(shapely.Point(E0 + x, N0 - z)) for x, z in q)
+    flights = [s for s in breaks['steps'] if inside([s['a'], s['b']])]
+    walls = [w for w in breaks['walls'] if inside(w['p'])]
+    G = Ground(dem, pave, [(LineString(w['line']), w['half']) for w in ways if len(w['line']) > 1], flights, walls)
     green = greens.classify(osm, np.kron(dem, np.ones((2, 2), 'f4')), foot, [p for v in polys.values() for p in v])
     print('greens', dict(zip(greens.GREENS, np.bincount(green.ravel(), minlength=5))))
+    wild = np.isin(green, [greens.GREENS.index('woodland'), greens.GREENS.index('rough')])
+    at = lambda t: (int(N1 - N0 + t[1] * TILE), int(E0 + t[0] * TILE - W0))
+    flat = {t: G.flatten(*at(t), TILE, wild) for t in tiles}
+    for t in tiles:
+        G.settle(flat[t], *at(t))
+    G.finish()
+    print('ground', round(time.time() - t0), 'one-cell squares', round(np.mean([f.mean() for f in flat.values()]), 2))
+    err = accuracy(G, dem, area, foot)
+    by_kind = {KINDS.index(k): shapely.MultiPolygon(v) for k, v in polys.items() if v}
+    tr = trees.find(area, foot, unary_union(pave), np.kron(dem, np.ones((2, 2), 'f4')))
+    ty = G.interp(G.low, tr[:, 0], tr[:, 1])
+    print('trees', len(tr), 'conifer', int(tr[:, 4].sum()))
+
     size = {}
-    manifest = []
+    manifest, cover = [], {}
     for tx, tz in tiles:
         tb = tile_box(tx, tz).bounds
-        gx, gy = np.meshgrid(tb[0] + np.arange(N + 1) * CELL, tb[3] - np.arange(N + 1) * CELL)
-        h = np.rint((R.sample(gx, gy) - H0) * 256)
+        r0, c0 = at((tx, tz))
+        h = np.rint((G.low[r0:r0 + TILE + 1, c0:c0 + TILE + 1] - H0) * 256)
         assert np.abs(h).max() < 32767
         h = h.astype('i2')
-        code, meshes, fine = cut_tile(tx, tz, by_kind)
+        code, meshes, fine = cut_tile(tx, tz, by_kind, flat[tx, tz])
         sec = {'h': np.diff(h, axis=1, prepend=0).astype('i2'), 'c': code, 's': fine}
-        r0, c0 = int(N1 - tb[3]), int(tb[0] - W0)
         sec['g'] = green[r0:r0 + TILE, c0:c0 + TILE]
         for k, (v, i) in meshes.items():
             o = np.lexsort((v[:, 0], v[:, 1] // 512))  # neighbours in space are neighbours in the file, which compresses
@@ -189,7 +210,13 @@ def main():
         name = f'tile_{tx}_{tz}.bin.gz'
         size[name] = write(name, pack(sec))
         manifest.append([tx, tz])
+        mesh, faces = G.cover(tb, by_kind)
+        if mesh:
+            put = lambda p: [round(float(p[0]) - E0, 3), round(float(p[2]) - H0, 3), round(N0 - float(p[1]), 3)]
+            cover[f'{tx},{tz}'] = {'kinds': {k: {'v': [q for p in v for q in put(p)], 'i': i.ravel().tolist()} for k, (v, i) in mesh.items()}, 'faces': [[q for p in f for q in put(p)] for f in faces]}
     print('tiles', round(sum(size.values()) / 1e6, 2), 'MB', round(time.time() - t0))
+
+    size['breaks.json.gz'] = write('breaks.json.gz', json.dumps({'cover': cover, 'walls': walls, 'uncertain': breaks['uncertain']}, separators=(',', ':')).encode())
 
     # Surroundings: a coarse skirt out to the hills.
     far = np.load(os.path.join(CACHE, 'far.npy'))
@@ -228,20 +255,23 @@ def main():
     for h in [Polygon(r) for p in unary_union([by_kind[1], by_kind.get(6, Polygon())]).buffer(.02).geoms for r in p.interiors]:
         g = h.buffer(-.02)
         if 3 < g.area < 900 and g.buffer(-.6).area > 1 and not any(g.intersects(f) for f in foot) and not g.intersects(by_kind[2]):
-            islands.append(loc(g.simplify(.08).exterior.coords[:-1]))
+            islands.append(g.simplify(.08))
     print('islands', len(islands))
+    plants = planting.make(osm, polys, builds, foot, islands, flights, walls, tr, lambda x, y: G.interp(G.base, x, y) - H0, area, campus)
+    size['planting.json.gz'] = write('planting.json.gz', json.dumps(plants, separators=(',', ':')).encode())
+    print('planted', round(time.time() - t0))
     campus_out = {
         'origin': {'crs': 'EPSG:26918', 'E': E0, 'N': N0, 'height': H0, 'lonlat': [round(v, 6) for v in to_ll.transform(E0 - DATUM[0], N0 - DATUM[1])]},
-        'tile': TILE, 'cell': CELL, 'kinds': KINDS, 'greens': greens.GREENS, 'tiles': manifest,
+        'tile': TILE, 'cell': CELL, 'square': SQ, 'kinds': KINDS, 'greens': greens.GREENS, 'tiles': manifest,
         'far': {'cell': 32, 'cols': far.shape[1], 'rows': far.shape[0], 'x': 644096 - E0 + 16, 'z': N0 - 4733504 + 16},
         'boundary': [loc(p.exterior.coords[:-1]) for p in getattr(campus, 'geoms', [campus])],
         'buildings': out,
         'ways': [{'id': w['id'], 'c': w['class'], 'n': w['name'], 'k': KINDS.index(w['kind']), 'w': round(w['half'] * 2, 1), 'm': int(w['measured']), 'p': [[round(x, 1), round(z, 1)] for x, z in loc(w['line'])]} for w in keep],
-        'steps': [{'id': i, 'p': loc(p), 'w': round(h * 2, 1)} for i, p, h in steps],
+        'steps': [{**s, 'p': [s['a'], s['b']]} for s in flights],
         'barriers': barriers,
         'marks': marks,
-        'islands': islands,
-        'terrain': {k: round(v, 3) for k, v in err.items()},
+        'islands': [loc(g.exterior.coords[:-1]) for g in islands],
+        'terrain': err,
         'stats': stats,
     }
     size['campus.json.gz'] = write('campus.json.gz', json.dumps(campus_out, separators=(',', ':')).encode())

@@ -3,24 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Williams Skate</title>
-<meta name="claude:search" content="A third-person 3D skateboarding game on a true-scale map of the Williams College campus in Williamstown, Massachusetts, plus a small test park. The player pushes, ollies, flips, grabs, grinds rails and holds manuals with keyboard or gamepad to build combos and score points.">
+<title>Skate Williams College</title>
+<meta name="claude:search" content="A third-person 3D skateboarding game on a true-scale map of the Williams College campus in Williamstown, Massachusetts. The player pushes, ollies, flips, grabs, grinds rails and holds manuals with keyboard or gamepad to build combos and score points.">
 <link rel="stylesheet" href="/src/style.css">
 </head>
 <body>
 <canvas id="view" tabindex="0" aria-label="Skateboarding game"></canvas>
+<div id="loading"><p>Williams Skate</p><div id="loadbar"><i></i></div></div>
 <div id="score"><b id="total">0</b><span id="best"></span></div>
 <div id="speed"></div>
 <div id="where"><canvas id="map" width="160" height="160" role="img" aria-label="Map around you"></canvas><div id="place"></div></div>
 <div id="credit"></div>
+<div id="meter"></div>
 <div id="combo"><div id="comboPoints"></div><div id="comboNames"></div></div>
 <div id="message" role="status"></div>
 <div id="balance"><i></i></div>
 <div id="help">
-  <h1 id="levelTitle">Williams Skate</h1>
+  <h1 id="levelTitle">Williams College</h1>
   <p id="levelHint">Loading the map…</p>
-  <nav id="levels" aria-label="Place"><a href="#campus">Campus</a><a href="#park">Test park</a></nav>
   <button id="start">Skate</button>
+  <div id="spots" role="group" aria-label="Start somewhere else"></div>
   <dl>
     <dt>W / S</dt><dd>Push / brake</dd>
     <dt>A / D</dt><dd>Steer, spin in the air, balance a grind</dd>
@@ -30,8 +32,12 @@
     <dt>Shift</dt><dd>Hold in the air near a rail or ledge to grind</dd>
     <dt>Q</dt><dd>Hold for a manual, balance with W / S</dd>
     <dt>R / T</dt><dd>Reset here / back to start</dd>
+    <dt>1 to 5</dt><dd>Jump to another part of campus</dd>
     <dt>H / Tab</dt><dd>Hide this help / tuning panel</dd>
+    <dt>P / C / B</dt><dd>Frame time readout / copy it / benchmark</dd>
   </dl>
+  <label id="look">Picture quality <select id="quality"><option value="auto">Auto</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
+  <details id="picture"><summary>Picture settings</summary><div id="effects"></div></details>
   <p id="pad">Gamepad: left stick steers, RT push, LT brake, A ollie, X / B / Y flips, LB grab, RB grind, right stick down for a manual.</p>
 </div>
 <script type="module" src="/src/main.ts"></script>
