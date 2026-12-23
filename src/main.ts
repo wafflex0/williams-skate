@@ -18,6 +18,7 @@ import { Rider } from './rider';
 import { buildScene } from './scene';
 import { Scoring } from './scoring';
 import { idleInput, Skater, type SkateInput } from './skater';
+import { createSound, type WorldInfo } from './sound';
 import { tuning } from './tuning';
 import { loadCampus, type CampusLevel } from './world/campus';
 import { browserReader } from './world/data';
@@ -64,11 +65,13 @@ async function start() {
   try { scoring.best = Number(localStorage.getItem(BEST_KEY)) || 0; } catch { /* storage blocked */ }
   let savedBest = scoring.best;
   const input = new Input();
+  const sound = createSound({ level }), around: WorldInfo = { camera: chase.camera };
   const map = 'campus' in level ? new Minimap($('map') as HTMLCanvasElement, level as CampusLevel) : null;
   let paused = false, ready = false;
   let last = 0, work = 0; // when the last frame began, and our script time in it
 
   const life = await createLife(level, scene, { camera: chase.camera, physics, benches: world.benches, moved: () => { chase.snap(skater); view.cut(); } });
+  if (life) { around.people = life.students.people; around.cars = life.traffic.cars; }
 
   const resize = () => {
     view.resize(innerWidth, innerHeight);
@@ -122,6 +125,7 @@ async function start() {
     skater.step(STEP, i);
     for (const e of skater.events.splice(0)) {
       scoring.handle(e);
+      sound.event(e.type, e);
       if (e.type === 'respawn') { chase.snap(skater); view.cut(); }
       if (e.type === 'bail') messageTime = 0;
     }
@@ -216,6 +220,8 @@ async function start() {
     }
     perf.frame(ms, work);               // the time up to this frame belongs to what the last one did
     draw(dt);
+    around.braking = i.brake;
+    sound.update(dt, skater, scoring, around);
     work = performance.now() - now;
     perf.note(world.busy());
     perf.note(view.tune(ms / 1000));
@@ -225,7 +231,7 @@ async function start() {
   // Test hook: drive the game step by step, independent of frame rate.
   Object.assign(window, {
     game: {
-      level, life,
+      level, life, sound,
       skater, scoring, camera: chase.camera, renderer, view, scene, quality, perf, benchmark, finish, finishNames,
       /** Draw from any point, for screenshots. */
       shoot: (from: number[], to: number[], fov = 50, settle = 12) => {
