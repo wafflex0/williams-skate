@@ -16,15 +16,20 @@ import os
 
 import numpy as np
 import shapely
+from rasterio import features
+from rasterio.transform import from_origin
+from scipy import ndimage as nd
 from scipy.spatial import cKDTree
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import linemerge, polygonize, unary_union
 
 import basemap
-from common import CACHE, E0, H0, N0, OSM, RAW, Raster
+from common import CACHE, E0, H0, N0, N1, OSM, RAW, W0, Raster
 
 FILE = os.path.join(RAW, 'steps.json.gz')
 RISER = .15
+# Finished after the template was drawn, so steps drawn beside them may have gone.
+NEWER = {'Hopper Science Center', 'Wachenheim Science Center', 'Davis Center', 'Sawyer Library and Stetson Hall', 'Williams Bookstore', 'Williams Inn', 'Horn Hall', 'Weston Team Center', 'Multipurpose Recreation Center'}
 
 
 def load():
@@ -51,6 +56,7 @@ def main():
     z = lambda p: R.sample(*np.atleast_2d(p).T)
     solid = unary_union([Polygon(np.array(b['outline']) * [1, -1] + [E0, N0]).buffer(0) for b in B])
     shapely.prepare(solid)
+    newer = unary_union([Polygon(np.array(b['outline']) * [1, -1] + [E0, N0]).buffer(0) for b in B if b['name'] in NEWER])
     snap = lambda g: shapely.set_precision(g, .02)
     plain = list(polygonize(unary_union([snap(g) for g in lines + houses])))
     net = unary_union([snap(g) for g in lines + houses + basemap.closing(lines + houses)])
@@ -106,6 +112,8 @@ def main():
         if porch and not apron: weak.append('ends at a building, where lidar ground is filled in')
         note = ['wraps round a porch; only the front is used'] if apron else []
         if not .22 <= tread <= .55: weak.append(f'tread depth {tread:.2f} m is unusual')
+        late = newer.distance(Point((s['a'] + s['b']) / 2)) < 25
+        if late: weak.append('drawn before the building beside it was finished')
         if ratio < 2.5: weak.append('ground beyond is steep too')
         s['why'] = '; '.join([f'drawn box {run:.1f} by {s["w"]:.1f} m', f'lidar rise {rise:.2f} m, {ratio:.1f} times steeper than beyond its ends', *note, *weak])
         s['source'] = 'basemap'
@@ -113,7 +121,7 @@ def main():
         s['why'] = '; '.join([s['why'], *weak[len(weak) - (bright > 19000):]])
         terrace = apron and (not porch or rise > 1.6) or not closed and s['w'] > 6 and not apron
         if closed: taken.append(p)
-        if ratio < 1.5 or terrace or bright > 19000 and not (closed and s['w'] < 4.5 or apron and porch) or not .2 < tread < .8 or len(weak) >= 3 or (porch and not closed and rise < .6):
+        if ratio < 1.5 or terrace or late and len(weak) > 1 or bright > 19000 and not (closed and s['w'] < 4.5 or apron and porch) or not .2 < tread < .8 or len(weak) >= 3 or (porch and not closed and rise < .6):
             doubt.append(s)
         else:
             s['confidence'] = 'partly' if weak else 'measured'
@@ -191,6 +199,21 @@ def main():
         walls.append({'p': row[:, :2], 'top': top, 'foot': np.minimum(foot, top), 'drop': float(drop), 'confidence': 'measured' if ticks >= 3 and drop > .4 else 'partly',
                       'why': f'drawn as a retaining wall, {ticks:.0f} ticks; lidar drop {drop:.2f} m'})
 
+    # Ground steeper than soil stands (45 degrees), at least 0.8 m high and 3 m long, with no wall drawn: probably a wall or a dock.
+    dem = R.a
+    steep = nd.binary_closing(np.hypot(*np.gradient(dem)) > 1, iterations=1)
+    blocked = features.rasterize([(g, 1) for g in [solid.buffer(1.5), *done]], dem.shape, transform=from_origin(W0, N1, 1, 1), dtype='uint8').astype(bool)
+    lab, n = nd.label(steep & ~blocked, np.ones((3, 3)))
+    suspects = []
+    for i, sl in enumerate(nd.find_objects(lab), 1):
+        r, c = np.where(lab[sl] == i)
+        r, c = r + sl[0].start, c + sl[1].start
+        tall = dem[r, c].max() - dem[r, c].min()
+        size = np.hypot(np.ptp(r), np.ptp(c))
+        p = Point(W0 + np.median(c) + .5, N1 - np.median(r) - .5)
+        if size >= 3 and tall > .8 and osm.boundary.buffer(5).contains(p):
+            suspects.append({'at': p.coords[0], 'long': float(size), 'tall': float(tall)})
+
     loc = lambda p: [round(float(p[0]) - E0, 2), round(N0 - float(p[1]), 2)]
     hgt = lambda v: round(float(v) - H0, 3)
     C = [b for b in B if b['campus'] and b['name']]
@@ -224,11 +247,13 @@ def main():
         q['n'] = max(2, round((q['hi'] - q['lo']) / RISER))
     out = {'source': 'Williams College Campus Basemap Template (owner supplied, about 2010 to 2013, private use only) and OpenStreetMap; heights from 2024 lidar',
            'steps': [flight(i, s) for i, s in enumerate(keep)], 'uncertain': [flight(i, s) for i, s in enumerate(order(doubt))],
+           # Places that look like walls in the lidar but are drawn nowhere. Not built as walls; the ground keeps its measured shape.
+           'suspectedWalls': [{'at': loc(q['at']), 'long': round(q['long'], 1), 'tall': round(q['tall'], 1), 'near': near(q['at'])} for q in sorted(suspects, key=lambda q: -q['tall'] * q['long'])],
            # Each wall runs with its high side on the left on a north-up map.
            'walls': [{'id': f'w{i + 1}', 'p': [loc(r) for r in w['p']], 'top': [hgt(v) for v in w['top']], 'foot': [hgt(v) for v in w['foot']], 'near': near(w['p'][0]), 'confidence': w['confidence'], 'why': w['why']} for i, w in enumerate(sorted(walls, key=lambda w: -w['drop']))]}
     with open(FILE, 'wb') as f, gzip.GzipFile('', 'wb', 9, fileobj=f, mtime=0) as g:
         g.write(json.dumps(out, separators=(',', ':')).encode())
-    print({k: len(out[k]) for k in ('steps', 'walls', 'uncertain')}, 'measured', sum(s['confidence'] == 'measured' for s in out['steps']), round(sum(LineString(w['p']).length for w in out['walls'])), 'm of wall', os.path.getsize(FILE), 'bytes')
+    print({k: len(out[k]) for k in ('steps', 'walls', 'uncertain', 'suspectedWalls')}, 'measured', sum(s['confidence'] == 'measured' for s in out['steps']), round(sum(LineString(w['p']).length for w in out['walls'])), 'm of wall', os.path.getsize(FILE), 'bytes')
 
 
 if __name__ == '__main__':
