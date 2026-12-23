@@ -6,5 +6,4 @@ lazrs
 pyproj
 rasterio
 requests
-mapbox_earcut
 matplotlib

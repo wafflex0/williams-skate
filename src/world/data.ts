@@ -61,6 +61,10 @@ export interface CampusData {
   buildings: BuildingData[];
   ways: WayData[];
   steps: { id: string; p: [number, number][]; w: number }[];
+  /** Painted lines. `crossing` is a zebra as wide as `width`; the others are plain stripes. */
+  marks: { kind: 'centre' | 'crossing' | 'field'; width: number; line: [number, number][] }[];
+  /** Outlines of raised parking and traffic islands. */
+  islands: [number, number][][];
   barriers: { id: string; kind: string; height: string | null; line: [number, number][] }[];
 }
 export type Green = 'lawn' | 'rough' | 'sportsField' | 'gardenBed' | 'woodland';
@@ -76,7 +80,7 @@ export interface TileData {
   fine: Uint8Array;
   /** One-metre classes of green ground, an index into `greens`. Only meaningful where the surface is grass. */
   green: Uint8Array;
-  /** Triangles of the edge cells, by kind; vertices are tile fractions of 65535. */
+  /** Triangles of the edge cells, by kind; vertices are in 1/128 m from the tile corner. */
   cuts: Map<number, CutMesh>;
   /** x, z, ground height, tree height, crown radius (cm), conifer flag. */
   trees: Int16Array;

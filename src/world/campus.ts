@@ -1,10 +1,11 @@
-import { Group, Mesh, Vector3 } from 'three';
+import { DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, LOD, Mesh, MeshStandardMaterial, SRGBColorSpace, Vector3 } from 'three';
 import type { Level, Post, TriMesh } from '../level';
 import { addBuilding, BuildingMeshes, inside } from './buildings';
 import { loadWorld, type CampusData, type Reader, type World } from './data';
+import { islands, markings } from './details';
 import { MeshBuilder } from './geometry';
 import { CampusGround, groundMeshes } from './ground';
-import { worldMaterial, type WorldKind } from './materials';
+import { farColor, worldMaterial, type WorldKind } from './materials';
 import { treeMeshes, treesOf, trunkRadius, type Tree } from './trees';
 
 export interface CampusLevel extends Level {
@@ -23,6 +24,43 @@ const mesh = (b: MeshBuilder, kind: WorldKind, cast: boolean) => {
   return m;
 };
 const tri = (b: MeshBuilder, surface: TriMesh['surface']): TriMesh => ({ positions: new Float32Array(b.positions), indices: new Uint32Array(b.indices), surface });
+
+/** Tiles whose centre is farther than this show their simple version. A tile's corner is 181 m from its centre. */
+const NEAR = 310;
+
+/** A tile's ground from afar: a coarse sheet with the streets and paths painted on. */
+function farGround(world: World, index: number, ground: CampusGround): Mesh {
+  const { tile, kinds } = world.campus, t = world.tiles[index], n = 32, step = tile / n;
+  const X = t.tx * tile, Z = t.tz * tile, b = new MeshBuilder();
+  const put = (x: number, z: number, drop: number) => b.vertex(x, ground.heightAt(x, z) - drop, z, ...ground.normalAt(x, z), (x - X) / tile, (z - Z) / tile);
+  for (let r = 0; r <= n; r++) for (let c = 0; c <= n; c++) put(X + c * step, Z + r * step, 0);
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+    const i = r * (n + 1) + c;
+    b.indices.push(i, i + n + 1, i + 1, i + 1, i + n + 1, i + n + 2);
+  }
+  // A short skirt hides the crack beside a detailed neighbour.
+  for (let k = 0; k < n; k++) for (const [r0, c0, r1, c1] of [[0, k + 1, 0, k], [n, k, n, k + 1], [k, 0, k + 1, 0], [k + 1, n, k, n]]) {
+    const i = put(X + c0 * step, Z + r0 * step, 2), j = put(X + c1 * step, Z + r1 * step, 2);
+    b.indices.push(r0 * (n + 1) + c0, i, r1 * (n + 1) + c1, r1 * (n + 1) + c1, i, j);
+  }
+  const colors = kinds.map((k) => farColor(k as WorldKind)), S = tile, px = new Uint8Array(S * S * 4).fill(255);
+  for (let r = 0; r < S; r++) for (let c = 0; c < S; c++) for (let q = 0; q < 3; q++) {
+    let v = 0;
+    for (const [dr, dc] of [[0, 0], [0, 1], [1, 0], [1, 1]]) v += colors[t.fine[(r * 2 + dr) * S * 2 + c * 2 + dc]][q];
+    px[(r * S + c) * 4 + q] = v / 4;
+  }
+  const map = new DataTexture(px, S, S);
+  map.colorSpace = SRGBColorSpace;
+  map.magFilter = LinearFilter;
+  map.minFilter = LinearMipmapLinearFilter;
+  map.generateMipmaps = true;
+  map.anisotropy = 4;
+  map.needsUpdate = true;
+  const m = new Mesh(b.build(), new MeshStandardMaterial({ map, roughness: 0.95 }));
+  m.name = 'farGround';
+  m.matrixAutoUpdate = false;
+  return m;
+}
 
 /** Coarse hills around the tiles, joined to their edge. */
 function hills(world: World, ground: CampusGround): MeshBuilder {
@@ -113,7 +151,32 @@ function namer(campus: CampusData) {
   };
 }
 
-export async function loadCampus(read: Reader): Promise<CampusLevel> {
+const pause = () => new Promise((r) => setTimeout(r));
+
+/** Tells anyone listening on `window` for `tile` what was loaded and how long it took. Nothing loads during play. */
+function tileEvent(what: 'build' | 'upload', tile: string, started: number) {
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('tile', { detail: { what, tile, ms: performance.now() - started } }));
+}
+
+/** Sends both versions of every tile to the graphics card, and compiles every shader, before play starts. */
+async function warmTiles(lods: LOD[], draw: () => void) {
+  for (const l of lods) l.visible = false;
+  for (const l of lods) {
+    const started = performance.now(), culled: Mesh[] = [];
+    l.visible = true;
+    l.autoUpdate = false;
+    l.traverse((o) => { o.visible = true; if (o instanceof Mesh && o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
+    draw();
+    for (const o of culled) o.frustumCulled = true;
+    l.autoUpdate = true;
+    l.visible = false;
+    tileEvent('upload', l.name, started);
+    await pause();
+  }
+  for (const l of lods) l.visible = true;
+}
+
+export async function loadCampus(read: Reader, onProgress?: (done: number) => void): Promise<CampusLevel> {
   const world = await loadWorld(read);
   const { campus } = world;
   const ground = new CampusGround(world);
@@ -121,25 +184,57 @@ export async function loadCampus(read: Reader): Promise<CampusLevel> {
   scenery.name = 'campus';
   const meshes: TriMesh[] = [], posts: Post[] = [], trees: Tree[] = [];
 
-  world.tiles.forEach((t, i) => {
-    const group = new Group();
-    group.name = `tile ${t.tx},${t.tz}`;
-    for (const [k, b] of groundMeshes(world, i, ground)) group.add(mesh(b, campus.kinds[k] as WorldKind, false));
-    const built = new BuildingMeshes();
-    for (const b of campus.buildings) if (b.tile[0] === t.tx && b.tile[1] === t.tz) addBuilding(built, b, ground);
-    for (const [kind, b] of built.parts) if (!b.empty) group.add(mesh(b, kind, kind !== 'glass'));
-    if (!built.shell.empty) meshes.push(tri(built.shell, 'concrete'));
+  const paint = markings(campus, ground);
+  const lods: LOD[] = [];
+  let rest = performance.now();
+  for (let i = 0; i < world.tiles.length; i++) {
+    const t = world.tiles[i], started = performance.now();
+    const mine = campus.buildings.filter((b) => b.tile[0] === t.tx && b.tile[1] === t.tz);
+    const near = new Group(), far = new Group();
+    for (const [k, b] of groundMeshes(world, i, ground)) near.add(mesh(b, campus.kinds[k] as WorldKind, false));
+    const full = new BuildingMeshes(), plain = new BuildingMeshes(true);
+    for (const b of mine) { addBuilding(full, b, ground); addBuilding(plain, b, ground); }
+    for (const [kind, b] of full.parts) if (!b.empty) near.add(mesh(b, kind, false));
+    const lines = paint.get(`${t.tx},${t.tz}`);
+    if (lines) near.add(mesh(lines, 'paint', false));
+    if (!full.shell.empty) {
+      meshes.push(tri(full.shell, 'concrete'));
+      // One bare shell throws the shadows, so shadow passes skip windows, trim and materials.
+      const caster = mesh(full.shell, 'caster', true);
+      caster.receiveShadow = false;
+      near.add(caster);
+    }
+    far.add(farGround(world, i, ground));
+    if (!plain.one.empty) far.add(mesh(plain.one, 'farBuilding', false));
+
+    const lod = new LOD();
+    lod.name = `tile ${t.tx},${t.tz}`;
+    lod.position.set((t.tx + 0.5) * campus.tile, ground.heightAt((t.tx + 0.5) * campus.tile, (t.tz + 0.5) * campus.tile), (t.tz + 0.5) * campus.tile);
+    for (const g of [near, far]) g.position.copy(lod.position).negate(); // meshes are already in world metres
+    lod.addLevel(near, 0);
+    lod.addLevel(far, NEAR, 0.04);
+    lods.push(lod);
+    scenery.add(lod);
+
     const here = treesOf(world, i);
     trees.push(...here);
-    group.add(treeMeshes(here));
+    scenery.add(treeMeshes(here));
     for (const q of here) posts.push({ x: q.x, y: q.y - 0.5, z: q.z, radius: trunkRadius(q), height: Math.min(4, q.height * 0.5) + 0.5 });
-    scenery.add(group);
-  });
+    tileEvent('build', lod.name, started);
+    if (performance.now() - rest > 30) {
+      onProgress?.((i + 1) / world.tiles.length);
+      await pause(); // let the page draw
+      rest = performance.now();
+    }
+  }
   for (const s of campus.steps) {
     const b = flight(s, ground);
     scenery.add(mesh(b, 'concrete', true));
     meshes.push(tri(b, 'stairs'));
   }
+  const raised = islands(campus, ground);
+  scenery.add(mesh(raised.stone, 'curb', true), mesh(raised.turf, 'grass', false));
+  meshes.push(tri(raised.shell, 'concrete'));
   const back = mesh(hills(world, ground), 'hills', false);
   back.receiveShadow = false;
   scenery.add(back);
@@ -148,10 +243,11 @@ export async function loadCampus(read: Reader): Promise<CampusLevel> {
   return {
     id: 'campus', title: 'Williams College', hint: 'Real streets, paths and hills. Every building stands where it does in Williamstown.',
     spawn: { pos: new Vector3(x, ground.heightAt(x, z), z), yaw },
-    solids: [], rails: [], gaps: [], ground, meshes, posts, scenery, campus, trees,
+    solids: [], rails: raised.rails, gaps: [], ground, meshes, posts, scenery, campus, trees,
     contains: (p) => [-3, 3].every((d) => ground.has(p.x + d, p.z) && ground.has(p.x, p.z + d)) && p.y > ground.heightAt(p.x, p.z) - 3,
     fog: [250, 3200],
     placeAt: namer(campus),
+    warm: (draw) => warmTiles(lods, draw),
     credit: 'Map data © OpenStreetMap contributors',
   };
 }

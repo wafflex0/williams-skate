@@ -24,10 +24,9 @@ function chosen(): string {
 }
 
 async function start() {
-  const level: Level = chosen() === 'park' ? park : await loadCampus(browserReader);
+  const level: Level = chosen() === 'park' ? park : await loadCampus(browserReader, (done) => { $('levelHint').textContent = `Building the campus… ${Math.round(done * 100)}%`; });
   document.title = `Williams Skate: ${level.title}`;
   $('levelTitle').textContent = level.title;
-  $('levelHint').textContent = level.hint;
   $('credit').textContent = level.credit ?? '';
   document.querySelectorAll<HTMLAnchorElement>('#levels a').forEach((a) => {
     const id = a.hash.slice(1);
@@ -128,6 +127,8 @@ async function start() {
     renderer.render(scene, chase.camera);
   };
   chase.snap(skater);
+  await level.warm?.(() => renderer.render(scene, chase.camera));
+  $('levelHint').textContent = level.hint;
 
   let paused = false;
   let last = performance.now();

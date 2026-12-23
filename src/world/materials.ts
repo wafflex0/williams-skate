@@ -1,9 +1,9 @@
 import { DoubleSide, FrontSide, MeshStandardMaterial, type Material } from 'three';
 
 export type WorldKind =
-  | 'asphalt' | 'concrete' | 'brickPaving' | 'grass' | 'gravel' | 'water'
+  | 'asphalt' | 'concrete' | 'brickPaving' | 'grass' | 'gravel' | 'water' | 'curb' | 'paint'
   | 'brickWall' | 'stoneWall' | 'clapboard' | 'glass'
-  | 'slateRoof' | 'flatRoof' | 'trim' | 'bark' | 'leaf' | 'needle' | 'hills';
+  | 'slateRoof' | 'flatRoof' | 'trim' | 'bark' | 'leaf' | 'needle' | 'hills' | 'farBuilding' | 'caster';
 
 /** Placeholder look: plain colours. Swap this table for real materials; nothing else needs to change. */
 const looks: Record<WorldKind, { color: number; roughness?: number; metalness?: number }> = {
@@ -12,6 +12,8 @@ const looks: Record<WorldKind, { color: number; roughness?: number; metalness?: 
   brickPaving: { color: 0x9a6552 },
   grass: { color: 0x5f9632 },
   gravel: { color: 0x9c8a6c },
+  curb: { color: 0xcfccc4 },
+  paint: { color: 0xffffff },
   water: { color: 0x2f5160, roughness: 0.12 },
   brickWall: { color: 0xffffff },
   stoneWall: { color: 0xffffff },
@@ -24,9 +26,11 @@ const looks: Record<WorldKind, { color: number; roughness?: number; metalness?: 
   leaf: { color: 0x7f8f3f },
   needle: { color: 0x3b5a3c },
   hills: { color: 0x66794a },
+  farBuilding: { color: 0xffffff },
+  caster: { color: 0xffffff },
 };
 /** Buildings carry their own paint: these kinds multiply by the `color` attribute, so keep their textures near white. */
-export const painted: ReadonlySet<WorldKind> = new Set<WorldKind>(['brickWall', 'stoneWall', 'clapboard', 'slateRoof', 'flatRoof', 'trim']);
+export const painted: ReadonlySet<WorldKind> = new Set<WorldKind>(['brickWall', 'stoneWall', 'clapboard', 'slateRoof', 'flatRoof', 'trim', 'paint', 'farBuilding']);
 const cache = new Map<WorldKind, Material>();
 
 /**
@@ -38,10 +42,17 @@ export function worldMaterial(kind: WorldKind): Material {
   if (!m) {
     m = new MeshStandardMaterial({ roughness: 0.92, ...looks[kind], vertexColors: painted.has(kind), side: kind === 'hills' ? DoubleSide : FrontSide });
     // Window frames and panes sit a few centimetres off the wall; this stops them flickering far away.
-    const pull = kind === 'trim' ? -1 : kind === 'glass' ? -2 : 0;
+    const pull = kind === 'trim' || kind === 'paint' ? -1 : kind === 'glass' ? -2 : 0;
     Object.assign(m, { polygonOffset: pull !== 0, polygonOffsetFactor: pull, polygonOffsetUnits: pull * 2 });
+    if (kind === 'caster') Object.assign(m, { colorWrite: false, depthWrite: false }); // seen only by the shadow pass
     m.name = kind;
     cache.set(kind, m);
   }
   return m;
+}
+
+/** Average sRGB colour (0 to 255) of a ground kind, for the painted ground of distant tiles. Keep it close to the real material. */
+export function farColor(kind: WorldKind): [number, number, number] {
+  const c = looks[kind].color;
+  return [c >> 16, (c >> 8) & 255, c & 255];
 }

@@ -5,7 +5,7 @@ import { MeshBuilder } from './geometry';
 
 const CUT = 255;
 /** How each ground kind rolls. Water and loose ground are slow like grass. */
-const rolls: Record<string, Surface> = { grass: 'grass', asphalt: 'asphalt', concrete: 'concrete', brickPaving: 'brick', gravel: 'brick', water: 'grass' };
+const rolls: Record<string, Surface> = { grass: 'grass', asphalt: 'asphalt', concrete: 'concrete', brickPaving: 'brick', gravel: 'brick', water: 'grass', curb: 'concrete' };
 
 /** All tiles joined into one grid. Missing tiles lie far below; `has` says where the map is. */
 export class CampusGround implements Ground {
@@ -123,7 +123,7 @@ export function groundMeshes(world: World, index: number, ground: CampusGround):
     const b = get(k);
     const first = b.positions.length / 3;
     for (let i = 0; i < m.v.length; i += 2) {
-      const x = X + (m.v[i] / 65535) * tile, z = Z + (m.v[i + 1] / 65535) * tile;
+      const x = X + m.v[i] / 128, z = Z + m.v[i + 1] / 128;
       put(b, x, z, ground.heightAt(x, z));
     }
     for (const i of m.i) b.indices.push(first + i);

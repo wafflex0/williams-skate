@@ -17,7 +17,7 @@ from shapely.ops import unary_union
 import basemap
 from common import CACHE, E1, N1, OSM, S0, W0
 
-KINDS = ['grass', 'asphalt', 'concrete', 'brickPaving', 'gravel', 'water']
+KINDS = ['grass', 'asphalt', 'concrete', 'brickPaving', 'gravel', 'water', 'curb']
 # Half-width limits and default half-width by class, metres.
 ROAD = {'trunk': (3.5, 7, 5), 'primary': (3, 7, 4.5), 'primary_link': (2.5, 5, 3), 'secondary': (3, 7, 4.5),
         'tertiary': (2.8, 6, 4), 'residential': (2.3, 5, 3.2), 'unclassified': (2.3, 5, 3), 'service': (1.4, 4.5, 2.2), 'track': (1.1, 2, 1.4)}
@@ -158,13 +158,15 @@ def build(osm, area, footprints):
         curb, walk, green = (unary_union(plan[k]).intersection(area) for k in ('asphalt', 'concrete', 'grass'))
         firm = unary_union([curb, walk])
         tidy = lambda g, r: g.buffer(-r, quad_segs=2).buffer(r, quad_segs=2)
-        small = unary_union([p for p in plan['grass'] if p.area < 1200])
-        road = unary_union([tidy(road.difference(curb).difference(small), .8).buffer(.3), curb])
+        road = unary_union([tidy(road.difference(green).difference(firm), .8).buffer(.3).difference(green), curb])
+        # Where the measured road stops just short of the plan's curb, take it to the curb.
+        every = unary_union([road, green, walk])
+        road = unary_union([road] + [p for p in polygons(every.buffer(.6, quad_segs=2).buffer(-.6, quad_segs=2).difference(every)) if p.area > .3 and p.distance(road) < .05])
         for k in ('asphalt', 'concrete', 'brickPaving', 'gravel'):
             layers[k] = [(r, s if r else tidy(s.difference(firm), .45).buffer(.2).intersection(s)) for r, s in layers[k]]
         # Add the plan's edges.
         layers['concrete'] = [(r, s) for r, s in layers['concrete']] + [(False, walk)]
-        stats['basemap_m2'] = {k: round(sum(p.area for p in v)) for k, v in plan.items()}
+        stats['basemap_m2'] = {k: round(sum(p.area for p in plan[k])) for k in ('asphalt', 'concrete', 'grass')}
 
     # Paved ground that nobody mapped (driveways, lots, courts): dark in the laser image, not road, not water.
     known = unary_union([road] + [s for k in KINDS for _, s in layers[k]])
@@ -182,13 +184,33 @@ def build(osm, area, footprints):
         g = g.difference(done)
         out.setdefault(kind, []).append(g)
         done = unary_union([done, g])
-    res = {}
-    for k, gs in out.items():
-        g = unary_union(gs).intersection(area)
-        if k != 'water':
-            g = g.difference(houses.buffer(-0.3))
-        g = shapely.set_precision(g.simplify(0.04), 0.001)
-        res[k] = [p for p in polygons(g) if p.area > 0.5]
+    keep_out = houses.buffer(-0.3)
+    # Round off the small steps where mapped ways of different widths meet, on every kind alike.
+    soft = lambda g, r: g.buffer(-r, quad_segs=3).buffer(2 * r, quad_segs=3).buffer(-r, quad_segs=3)
+    res, taken = {}, []
+    for k in ('water', 'asphalt', 'brickPaving', 'concrete', 'gravel'):
+        g = unary_union(out[k]).intersection(area)
+        g = soft(g, .3) if k == 'water' else soft(g, .45).difference(keep_out)
+        g = g.simplify(.04)
+        if taken:
+            g = g.difference(unary_union(taken))
+        res[k] = [p for p in polygons(g) if p.area > 0.5 and p.buffer(-.12).area > .1]
+        taken.append(unary_union(res[k]))
+    # Slivers of grass a few centimetres wide between two pavings are drawing noise: give them to the concrete.
+    paved = unary_union([p for k in ('asphalt', 'brickPaving', 'concrete') for p in res[k]])
+    noise = [p for p in polygons(paved.buffer(.15, quad_segs=2).buffer(-.15, quad_segs=2).difference(unary_union(taken))) if p.area > .01]
+    res['concrete'] = polygons(unary_union(res['concrete'] + noise))
+    # Curbs: a flush 16 cm stone strip along road edges where the plan draws one. Flush, so rolling stays smooth.
+    if plan:
+        edge = unary_union(res['asphalt']).boundary
+        drawn = unary_union(plan['curbs']).buffer(.8, quad_segs=2)
+        strip = edge.intersection(drawn).buffer(.08, cap_style='flat', join_style='mitre', mitre_limit=2)
+        strip = strip.difference(unary_union(res['water'])).difference(keep_out).intersection(area)
+        res['curb'] = [p for p in polygons(strip) if p.area > .15]
+        strip = unary_union(res['curb'])
+        for k in ('asphalt', 'brickPaving', 'concrete', 'gravel'):
+            res[k] = [p for p in polygons(unary_union(res[k]).difference(strip)) if p.area > .02]
+        stats['curb_m'] = round(edge.intersection(drawn).length)
     stats['unmapped_paving_m2'] = round(found.area)
     return res, ways, steps, stats
 

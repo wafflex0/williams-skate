@@ -40,8 +40,19 @@ const server = createServer((q, r) => {
         c.updateMatrixWorld();
         g.renderer.render(g.scene, c);
       }
-      const r = g.renderer.info.render;
-      return { calls: r.calls, triangles: r.triangles, ground: +y.toFixed(1), mode: g.skater.mode, pos: g.skater.pos.toArray().map((k) => +k.toFixed(1)) };
+      const r = { ...g.renderer.info.render };
+      // The world alone, from the same camera: no trees, sky, skater or shadow pass.
+      const hidden = [], dark = [];
+      g.scene.traverse((o) => {
+        if (o.isLight && o.castShadow) { o.castShadow = false; dark.push(o); }
+        if (o.visible && (o.isInstancedMesh || (o.isMesh && o.name === ''))) { o.visible = false; hidden.push(o); }
+      });
+      g.renderer.render(g.scene, g.camera);
+      const w = { ...g.renderer.info.render };
+      for (const o of dark) o.castShadow = true;
+      for (const o of hidden) o.visible = true;
+      g.renderer.render(g.scene, g.camera);
+      return { calls: r.calls, triangles: r.triangles, worldCalls: w.calls, worldTriangles: w.triangles, ground: +y.toFixed(1), mode: g.skater.mode, pos: g.skater.pos.toArray().map((k) => +k.toFixed(1)) };
     }, [kind, nums.split(',').map(Number)]);
     await page.screenshot({ path: join(out, `${name}.png`) });
     console.log(name, JSON.stringify(info));

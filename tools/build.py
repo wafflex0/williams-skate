@@ -9,7 +9,6 @@ import os
 import struct
 import time
 
-import mapbox_earcut as earcut
 import numpy as np
 import shapely
 from rasterio import features
@@ -18,6 +17,7 @@ from scipy import ndimage as nd
 from shapely.geometry import LineString, Polygon, box
 from shapely.ops import unary_union
 
+import basemap
 import greens
 import surfaces
 import trees
@@ -26,7 +26,6 @@ from common import CACHE, CELL, DATUM, E0, E1, H0, N0, N1, OSM, OUT, RAW, S0, TI
 KINDS = surfaces.KINDS
 CUT = 255
 N = TILE // CELL
-Q = 65535 / TILE
 
 
 def tile_box(tx, tz):
@@ -51,22 +50,24 @@ def cut_tile(tx, tz, polys):
     Each terrain cell is two flat triangles split from its north-east to south-west corner,
     as in Rapier's height field, and every surface triangle lies inside one of them. The visible
     ground is therefore exactly the ground you roll on, with no step where a path meets grass.
+    All surfaces are cut together on one 1/128 m grid, so neighbours share their vertices and no
+    daylight shows between them.
     """
     tb = tile_box(tx, tz)
     x0, y1 = tb.bounds[0], tb.bounds[3]
-    clip = {k: shapely.clip_by_rect(polys[k], *tb.bounds).buffer(0) for k in range(1, len(KINDS)) if k in polys}
-    clip = {k: g for k, g in clip.items() if not g.is_empty}
-    cx, cy = np.meshgrid(x0 + (np.arange(N) + .5) * CELL, y1 - (np.arange(N) + .5) * CELL)
+    clip = {k: shapely.clip_by_rect(polys[k], *tb.bounds) for k in range(1, len(KINDS)) if k in polys}
+    # From here on, z points south, as in the game.
+    clip = {k: shapely.transform(g, lambda a: np.stack([a[:, 0] - x0, y1 - a[:, 1]], 1)).buffer(0) for k, g in clip.items() if not g.is_empty}
+    cx, cz = np.meshgrid((np.arange(N) + .5) * CELL, (np.arange(N) + .5) * CELL)
     code = np.zeros((N, N), 'u1')
     edge = np.zeros((N, N), bool)
-    cells = shapely.box(cx - CELL / 2, cy - CELL / 2, cx + CELL / 2, cy + CELL / 2)
+    cells = shapely.box(cx - CELL / 2, cz - CELL / 2, cx + CELL / 2, cz + CELL / 2)
     for k, g in clip.items():
         shapely.prepare(g)
-        code[shapely.contains_xy(g, cx, cy)] = k
+        code[shapely.contains_xy(g, cx, cz)] = k
         line = g.boundary
         shapely.prepare(line)
         edge |= shapely.intersects(line, cells)
-    # Tile borders are clip edges, not surface edges, but cutting there is harmless.
     code[edge] = CUT
     tris = {k: [] for k in range(len(KINDS))}
     for bz in range(0, N, 8):
@@ -74,42 +75,35 @@ def cut_tile(tx, tz, polys):
             sub = edge[bz:bz + 8, bx:bx + 8]
             if not sub.any():
                 continue
-            bb = (x0 + bx * CELL, y1 - (bz + 8) * CELL, x0 + (bx + 8) * CELL, y1 - bz * CELL)
+            X0, Z0 = bx * CELL, bz * CELL
+            bb = (X0, Z0, X0 + 8 * CELL, Z0 + 8 * CELL)
             local = {k: shapely.clip_by_rect(g, *bb) for k, g in clip.items()}
-            local = {k: g.buffer(0) for k, g in local.items() if not g.is_empty}
-            local[0] = box(*bb).difference(unary_union(list(local.values()))) if local else box(*bb)
+            local = {k: g for k, g in local.items() if not g.is_empty}
             r, c = np.where(sub)
-            X, Y = bb[0] + c * CELL, bb[3] - r * CELL
-            halves = []
-            for x, y in zip(X, Y):
-                nw, ne, sw, se = (x, y), (x + CELL, y), (x, y - CELL), (x + CELL, y - CELL)
-                halves += [Polygon([nw, sw, ne]), Polygon([ne, sw, se])]
-            halves = np.array(halves)
+            X, Z = X0 + c * CELL, Z0 + r * CELL
+            grid = [LineString([(x + CELL, z), (x, z), (x, z + CELL), (x + CELL, z + CELL), (x + CELL, z), (x, z + CELL)]) for x, z in zip(X, Z)]
+            net = shapely.union_all(np.array(grid + [g.boundary for g in local.values()], dtype=object), grid_size=1 / 128)
+            faces = np.array(shapely.get_parts(shapely.polygonize([net])), dtype=object)
+            p = shapely.get_coordinates(shapely.point_on_surface(faces))
+            ci, ri = ((p[:, 0] - X0) // CELL).astype(int).clip(0, 7), ((p[:, 1] - Z0) // CELL).astype(int).clip(0, 7)
+            kind = np.zeros(len(faces), int)
             for k, g in local.items():
-                if g.is_empty:
-                    continue
-                for piece in shapely.intersection(halves, g):
-                    for p in surfaces.polygons(piece):
-                        if p.area < 2e-3:
-                            continue
-                        rings = [np.array(p.exterior.coords[:-1])] + [np.array(i.coords[:-1]) for i in p.interiors]
-                        v = np.concatenate(rings)
-                        t = earcut.triangulate_float64(v, np.cumsum([len(a) for a in rings]).astype('u4'))
-                        a = v[t].reshape(-1, 3, 2)
-                        a = np.stack([a[:, :, 0] - x0, y1 - a[:, :, 1]], 2)
-                        area = (a[:, 1, 0] - a[:, 0, 0]) * (a[:, 2, 1] - a[:, 0, 1]) - (a[:, 2, 0] - a[:, 0, 0]) * (a[:, 1, 1] - a[:, 0, 1])
-                        a[area > 0] = a[area > 0][:, ::-1]  # face up in a frame where z points south
-                        tris[k].append(a[np.abs(area) > 1e-4])
+                shapely.prepare(g)
+                kind[shapely.contains_xy(g, p[:, 0], p[:, 1])] = k
+            use = sub[ri, ci]
+            for f, k in zip(faces[use], kind[use]):
+                a = shapely.get_coordinates(shapely.get_parts(shapely.constrained_delaunay_triangles(f))).reshape(-1, 4, 2)[:, :3]
+                area = (a[:, 1, 0] - a[:, 0, 0]) * (a[:, 2, 1] - a[:, 0, 1]) - (a[:, 2, 0] - a[:, 0, 0]) * (a[:, 1, 1] - a[:, 0, 1])
+                a[area > 0] = a[area > 0][:, ::-1]
+                tris[k].append(a[area != 0])
     meshes = {}
     for k, a in tris.items():
         if a:
-            q = np.rint(np.concatenate(a).reshape(-1, 2) * Q).clip(0, 65535).astype('u2')
+            q = np.rint(np.concatenate(a).reshape(-1, 2) * 128).astype('u2')
             v, idx = np.unique(q, axis=0, return_inverse=True)
-            idx = idx.reshape(-1, 3)
-            idx = idx[(idx[:, 0] != idx[:, 1]) & (idx[:, 1] != idx[:, 2]) & (idx[:, 0] != idx[:, 2])]
-            meshes[k] = (v, idx)
+            meshes[k] = (v, idx.reshape(-1, 3))
     # Half-metre surface codes for the wheels.
-    fx, fy = np.meshgrid(x0 + (np.arange(TILE * 2) + .5) / 2, y1 - (np.arange(TILE * 2) + .5) / 2)
+    fx, fy = np.meshgrid((np.arange(TILE * 2) + .5) / 2, (np.arange(TILE * 2) + .5) / 2)
     fine = np.zeros((TILE * 2, TILE * 2), 'u1')
     for k, g in clip.items():
         fine[shapely.contains_xy(g, fx, fy)] = k
@@ -214,6 +208,28 @@ def main():
     for wid, (p, t, _) in osm.ways.items():
         if t.get('barrier') in ('wall', 'retaining_wall', 'fence') and len(p) > 1 and LineString(p).intersects(area):
             barriers.append({'id': wid, 'kind': t['barrier'], 'height': t.get('height'), 'line': loc(p)})
+    # Painted lines: road centres and crossings from OSM, courts and fields from the college plan.
+    marks = []
+    road = by_kind[1].buffer(.1)
+    for wid, (p, t, _) in osm.ways.items():
+        if len(p) < 2 or not LineString(p).intersects(area):
+            continue
+        l = LineString(p)
+        if t.get('footway') == 'crossing' and t.get('crossing') not in ('unmarked', 'no'):
+            marks += [{'kind': 'crossing', 'width': 2.4, 'line': loc(q.coords)} for q in surfaces.lines(l.intersection(road)) if 2.5 < q.length < 25]
+        elif t.get('highway') in ('primary', 'secondary', 'tertiary', 'trunk'):
+            marks += [{'kind': 'centre', 'width': .1, 'line': loc(q.coords)} for q in surfaces.lines(l.intersection(area)) if q.length > 4]
+    plan = basemap.load()
+    if plan:
+        marks += [{'kind': 'field', 'width': .08, 'line': loc(q.coords)} for l in plan['fieldLines'] for q in surfaces.lines(l.intersection(area)) if q.length > 1]
+    print('painted lines', collections.Counter(m['kind'] for m in marks))
+    # Raised islands: small lawns with road or parking all round them.
+    islands = []
+    for h in [Polygon(r) for p in unary_union([by_kind[1], by_kind.get(6, Polygon())]).buffer(.02).geoms for r in p.interiors]:
+        g = h.buffer(-.02)
+        if 3 < g.area < 900 and g.buffer(-.6).area > 1 and not any(g.intersects(f) for f in foot) and not g.intersects(by_kind[2]):
+            islands.append(loc(g.simplify(.08).exterior.coords[:-1]))
+    print('islands', len(islands))
     campus_out = {
         'origin': {'crs': 'EPSG:26918', 'E': E0, 'N': N0, 'height': H0, 'lonlat': [round(v, 6) for v in to_ll.transform(E0 - DATUM[0], N0 - DATUM[1])]},
         'tile': TILE, 'cell': CELL, 'kinds': KINDS, 'greens': greens.GREENS, 'tiles': manifest,
@@ -223,6 +239,8 @@ def main():
         'ways': [{'id': w['id'], 'c': w['class'], 'n': w['name'], 'k': KINDS.index(w['kind']), 'w': round(w['half'] * 2, 1), 'm': int(w['measured']), 'p': [[round(x, 1), round(z, 1)] for x, z in loc(w['line'])]} for w in keep],
         'steps': [{'id': i, 'p': loc(p), 'w': round(h * 2, 1)} for i, p, h in steps],
         'barriers': barriers,
+        'marks': marks,
+        'islands': islands,
         'terrain': {k: round(v, 3) for k, v in err.items()},
         'stats': stats,
     }

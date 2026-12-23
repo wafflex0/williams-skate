@@ -122,6 +122,7 @@ export function buildScene(renderer: THREE.WebGLRenderer, level: Level) {
   const blocks = scene.children.filter((o) => o instanceof THREE.Mesh && o !== (sky as unknown));
   scene.updateMatrixWorld(true);
   for (const r of level.rails) {
+    if (r.unseen) continue;
     if (r.kind === 'ledge') {
       const inset = new THREE.Vector3(0, -0.02, 0);
       bar(r.a.clone().add(inset), r.b.clone().add(inset), 0.022); // steel edge

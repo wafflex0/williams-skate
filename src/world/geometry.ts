@@ -2,13 +2,22 @@ import { BufferAttribute, BufferGeometry } from 'three';
 
 /** Grows positions, normals and UVs for one material. */
 export class MeshBuilder {
-  positions: number[] = [];
-  normals: number[] = [];
-  uvs: number[] = [];
-  indices: number[] = [];
-  colors: number[] = [];
+  readonly positions: number[];
+  readonly normals: number[];
+  readonly uvs: number[];
+  readonly indices: number[];
+  readonly colors: number[];
   /** Linear RGB given to new vertices. Set it before the first vertex, or never. */
   tint: [number, number, number] | null = null;
+
+  /** Given another builder, writes into that one but with its own tint. */
+  constructor(into?: MeshBuilder) {
+    this.positions = into?.positions ?? [];
+    this.normals = into?.normals ?? [];
+    this.uvs = into?.uvs ?? [];
+    this.indices = into?.indices ?? [];
+    this.colors = into?.colors ?? [];
+  }
 
   vertex(x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, v: number): number {
     this.positions.push(x, y, z);

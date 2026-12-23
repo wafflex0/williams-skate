@@ -42,4 +42,6 @@ export interface Level {
   /** What to call the place at a position, for the on-screen label. */
   placeAt?(x: number, z: number): string;
   credit?: string;
+  /** Uploads everything to the graphics card before play, a slice at a time. `draw` renders the scene once. */
+  warm?(draw: () => void): Promise<void>;
 }

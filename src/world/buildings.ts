@@ -11,13 +11,19 @@ const FASCIA = 0.22;
 const PARAPET = 0.4;
 const FLAT = 0.08;
 
-/** Builders by material, plus one plain shell for collision. */
+/**
+ * Builders by material, plus one plain shell for collision and shadows. In far mode every material goes
+ * into one painted mesh and trim is thrown away, so a distant tile's buildings are a single draw.
+ */
 export class BuildingMeshes {
   readonly parts = new Map<WorldKind, MeshBuilder>();
   readonly shell = new MeshBuilder();
+  readonly one = new MeshBuilder();
+  constructor(readonly far = false) {}
   get(kind: WorldKind): MeshBuilder {
     let b = this.parts.get(kind);
-    if (!b) this.parts.set(kind, (b = new MeshBuilder()));
+    if (!b) this.parts.set(kind, (b = this.far && kind !== 'trim' ? new MeshBuilder(this.one) : new MeshBuilder()));
+    if (this.far && kind === 'glass') b.tint = [0.03, 0.055, 0.08];
     return b;
   }
 }
@@ -105,6 +111,12 @@ export function addBuilding(out: BuildingMeshes, d: BuildingData, ground: Campus
   const slate = paint('slateRoof', c.roof), tar = paint('flatRoof', d.look && d.roof === 'flat' ? c.roof : '#a3a29d');
   const storeys = d.look?.storeys ? Math.max(1, Math.floor(d.look.storeys)) : 0;
   const buried = (self: RoofPart, x: number, z: number, y: number) => parts.some((q) => q !== self && inside(q.p, x, z) && roofAt(q, x, z) > y);
+  const words = d.look?.features.join(', ') ?? '';
+  const pointed = /pointed windows/.test(words), bands = /bands/.test(words);
+  const edges = parts.flatMap((q) => q.p.map((a, i): [number, P, P, RoofPart] => { const b = q.p[(i + 1) % q.p.length]; return [Math.hypot(b[0] - a[0], b[1] - a[1]), a, b, q]; }));
+  const longest = [...edges].sort((a, b) => b[0] - a[0]);
+  const glazed = new Set(/glass/.test(words) ? longest.slice(0, 2).map((e) => e[1]) : []);
+  const door = out.far ? null : entrance();
   for (const part of parts) {
     const flat = part.h.every((h) => Math.hypot(h[0], h[1]) < FLAT);
     const big = Math.abs(area(part.p)) > 40;
@@ -131,7 +143,7 @@ export function addBuilding(out: BuildingMeshes, d: BuildingData, ground: Campus
       along += len;
     }
 
-    if (lift) {
+    if (lift && !out.far) {
       const inner = offset(part.p, -0.28);
       const y = part.h[0];
       const ring = (h: number) => (p: P) => roofAt(part, ...p) + h;
@@ -162,7 +174,7 @@ export function addBuilding(out: BuildingMeshes, d: BuildingData, ground: Campus
         upright(trim, p, q, y0 - FASCIA, y0, y1 - FASCIA, y1, 0, 0);
       }
     }
-    if (d.look?.features.includes('dormers')) dormers(part);
+    if (!out.far && d.look?.features.includes('dormers')) dormers(part);
   }
   onRoof(out, d, c);
 
@@ -194,14 +206,59 @@ export function addBuilding(out: BuildingMeshes, d: BuildingData, ground: Campus
     }
   }
 
+  /** The front door goes on the wall nearest a path or street. That is a guess: no source gives real doors. */
+  function entrance() {
+    if (d.area < 60 || /decks/.test(words)) return null;
+    let best = 26, pick: { x: number; z: number; o: P; u: P; half: number } | null = null;
+    for (const [len, a, b, q] of edges) {
+      if (len < 3.2) continue;
+      const u: P = [(b[0] - a[0]) / len, (b[1] - a[1]) / len], o: P = [u[1], -u[0]];
+      const x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2, y = ground.heightAt(x + o[0], z + o[1]);
+      if (roofAt(q, x, z) < y + 2.9 || buried(q, x + o[0] * 0.5, z + o[1] * 0.5, y + 1)) continue;
+      for (let s = 0.5; s < 26; s += 0.75) {
+        const k = ground.kindAt(x + o[0] * s, z + o[1] * s);
+        if (k === 0) continue;
+        const score = s - Math.min(8, len * 0.25);
+        if (k < 4 && score < best) { best = score; pick = { x, z, o, u, half: d.wall === 'clapboard' ? 0.5 : 0.95 }; }
+        break;
+      }
+    }
+    if (!pick) return null;
+    const { x, z, o, u, half } = pick as { x: number; z: number; o: P; u: P; half: number };
+    const y = ground.heightAt(x + o[0] * 0.4, z + o[1] * 0.4);
+    const p = (side: number, out_: number, up: number): [number, number, number] => [x + u[0] * side + o[0] * out_, y + up, z + u[1] * side + o[1] * out_];
+    const board = (m: MeshBuilder, half_: number, hi: number, out_: number) => flatFace(m, [p(-half_, out_, -0.2), p(half_, out_, -0.2), p(half_, out_, hi), p(-half_, out_, hi)], [o[0], 0, o[1]]);
+    board(trim, half + 0.18, 2.55, 0.07);
+    board(paint('trim', half > 0.6 ? '#3c2a20' : ['#3a4a3c', '#5a2b25', '#2f3a4a'][Math.abs(Math.round(d.x)) % 3]), half, 2.3, 0.1);
+    paint('trim', c.trim);
+    const slab = (w: number, deep: number, y0: number, y1: number) => {
+      const s = [[-w, 0], [-w, deep], [w, deep], [w, 0]] as const, n = [[-u[0], 0, -u[1]], [o[0], 0, o[1]], [u[0], 0, u[1]]] as [number, number, number][];
+      for (let i = 0; i < 3; i++) flatFace(trim, [p(s[i][0], s[i][1], y0), p(s[i + 1][0], s[i + 1][1], y0), p(s[i + 1][0], s[i + 1][1], y1), p(s[i][0], s[i][1], y1)], n[i]);
+      for (const [h, dir] of [[y1, 1], [y0, -1]]) flatFace(trim, s.map(([a, b]) => p(a, b, h)), [0, dir, 0]);
+    };
+    if (/portico/.test(words)) {
+      // Columns, beam and pediment. Known to be there from photographs; the exact size is not measured.
+      const tall = Math.min(8.5, Math.max(3.4, (d.mainHeight || 8) * 0.55)), w = Math.max(2.2, tall * 0.62), deep = 2.4;
+      for (const s of [-1, -0.36, 0.36, 1]) { const [cx, , cz] = p(s * (w - 0.35), deep - 0.35, 0); lathe(trim, cx, cz, [[0.36, y - 0.4], [0.3, y + tall]], 10, 0); }
+      slab(w, deep, tall, tall + 0.6);
+      flatFace(trim, [p(-w, deep, tall + 0.6), p(w, deep, tall + 0.6), p(0, deep, tall + 0.6 + w * 0.42)], [o[0], 0, o[1]]);
+      for (const s of [-1, 1]) flatFace(slate, [p(s * (w + 0.2), deep + 0.15, tall + 0.52), p(s * (w + 0.2), -0.3, tall + 0.52), p(0, -0.3, tall + 0.66 + w * 0.42), p(0, deep + 0.15, tall + 0.66 + w * 0.42)], [u[0] * s * 0.4, 0.9, u[1] * s * 0.4]);
+    } else slab(half + 0.45, 0.9, 2.65, 2.8);
+    return pick as { x: number; z: number; half: number };
+  }
+
   /** Evenly spaced windows. The spacing is typical, not surveyed: no source gives real window positions. */
   function windows(part: RoofPart, a: P, b: P, len: number, o: P) {
     const house = d.wall === 'clapboard';
-    const step = house ? 2.7 : 3.4, w = house ? 0.95 : 1.35;
+    const step = house ? 2.7 : 3.4;
+    let w = house ? 0.95 : 1.35;
     const eave = Math.min(...part.p.map((p) => roofAt(part, ...p))) - d.ground;
     // With a known storey count, share the wall height between the storeys.
-    const floor = storeys && eave / storeys > 2.5 && eave / storeys < 6 ? eave / storeys : house ? 2.9 : 3.7;
-    const h = Math.min(house ? 1.45 : 1.9, floor * 0.55);
+    let floor = storeys && eave / storeys > 2.5 && eave / storeys < 6 ? eave / storeys : house ? 2.9 : 3.7;
+    let h = Math.min(house ? 1.45 : 1.9, floor * 0.55), sill = 0.45;
+    if (bands) w = step * 0.92;
+    if (glazed.has(a)) { w = step * 0.94; h = floor * 0.82; sill = 0.1; }
+    if (pointed) { w = 1.1; h = 2.6; floor = 5.2; sill = 1.2; }
     const count = Math.floor((len - 0.8) / step);
     if (count < 1) return;
     const dx = (b[0] - a[0]) / len, dz = (b[1] - a[1]) / len;
@@ -210,12 +267,15 @@ export function addBuilding(out: BuildingMeshes, d: BuildingData, ground: Campus
       const s = len / 2 + (i - (count - 1) / 2) * step;
       const x = a[0] + dx * s, z = a[1] + dz * s;
       const top = Math.min(roofAt(part, x - dx * w * 0.6, z - dz * w * 0.6), roofAt(part, x + dx * w * 0.6, z + dz * w * 0.6)) - 0.3;
-      for (let y = foot + 0.45; y + h < top; y += floor) {
+      for (let y = foot + sill; y + h < top; y += floor) {
+        if (door && y < foot + 2.4 && Math.hypot(x - door.x, z - door.z) < door.half + w) continue;
         if (buried(part, x + o[0] * 0.4, z + o[1] * 0.4, y)) continue;
         const quad = (m: MeshBuilder, half: number, lo: number, hi: number, d0: number) =>
           upright(m, [x - dx * half + o[0] * d0, z - dz * half + o[1] * d0], [x + dx * half + o[0] * d0, z + dz * half + o[1] * d0], lo, hi, lo, hi, 0, lo);
         quad(trim, w / 2 + 0.11, y - 0.14, y + h + 0.11, 0.03);
         quad(glass, w / 2, y, y + h, 0.06);
+        if (pointed) for (const [m, half, lo, hi, d0] of [[trim, w / 2 + 0.11, y + h, y + h + 1.15, 0.03], [glass, w / 2, y + h, y + h + 0.95, 0.06]] as const)
+          flatFace(m, [[x - dx * half + o[0] * d0, lo, z - dz * half + o[1] * d0], [x + dx * half + o[0] * d0, lo, z + dz * half + o[1] * d0], [x + o[0] * d0, hi, z + o[1] * d0]], [o[0], 0, o[1]]);
       }
     }
   }
@@ -261,13 +321,28 @@ function onRoof(out: BuildingMeshes, d: BuildingData, c: { wall: string; roof: s
   const put = (kind: WorldKind, hex: string) => { const b = out.get(kind); b.tint = linear(hex); return b; };
   const long = d.parts.flatMap((q) => q.p.map((a, i) => { const b = q.p[(i + 1) % q.p.length]; return [Math.hypot(b[0] - a[0], b[1] - a[1]), Math.atan2(b[1] - a[1], b[0] - a[0])]; })).sort((a, b) => b[0] - a[0])[0][1];
   const left = [...d.spikes];
+  // A slim part much taller than the rest is a tower: pinnacles, belfries and domes belong on it.
+  const peak = (q: RoofPart) => Math.min(...q.h.map((h) => h[2]));
+  const tower = [...d.parts].filter((q) => Math.abs(area(q.p)) < 120 && peak(q) - d.ground > d.mainHeight * 1.3).sort((a, b) => peak(b) - peak(a))[0];
+  if (tower && /pinnacles/.test(words)) {
+    const stone = put('stoneWall', c.wall), q = tower.p;
+    const mid: P = [q.reduce((s, p) => s + p[0], 0) / q.length, q.reduce((s, p) => s + p[1], 0) / q.length];
+    for (let k = 0; k < 4; k++) {
+      // The outline corner farthest out along each diagonal.
+      const a = long + Math.PI / 4 + (k * Math.PI) / 2, out_ = (p: P) => (p[0] - mid[0]) * Math.cos(a) + (p[1] - mid[1]) * Math.sin(a);
+      const [x, z] = q.reduce((m, p) => (out_(p) > out_(m) ? p : m));
+      const y = roofAt(tower, x, z);
+      lathe(stone, x + (mid[0] - x) * 0.12, z + (mid[1] - z) * 0.12, [[1.05, y - 6], [1.05, y + 1.6], [1.2, y + 1.7], [0.95, y + 1.9], [0, y + 6.2]], 4, long + Math.PI / 4);
+    }
+  }
+  if (tower && /red dome|cupola|steeple/.test(words) && !left.some((s) => s[2] > 1.2)) left.unshift([tower.o[0], tower.o[1], Math.sqrt(Math.abs(area(tower.p))) * 0.9, peak(tower) + 5, 5]);
   if (/cupola|steeple|lantern/.test(words) && left.length) {
     const i = left.findIndex((s) => s[2] > 1.2);
     const [s] = left.splice(Math.max(0, i), 1);
     const [x, z, w, top, rise] = s, y = top - rise, r = Math.min(2.6, Math.max(0.9, w / 2));
     const steeple = /steeple/.test(words), gold = /gold/.test(words);
-    lathe(put('trim', '#f4f1ea'), x, z, [[r * 1.3, y - 2], [r * 1.3, y + rise * 0.3], [r * 1.45, y + rise * 0.32], [r, y + rise * 0.36]], 4, long + Math.PI / 4);
-    lathe(put('trim', '#f4f1ea'), x, z, [[r * 0.8, y + rise * 0.34], [r * 0.8, y + rise * 0.66], [r * 0.95, y + rise * 0.68], [r * 0.85, y + rise * 0.7]], 8, long);
+    lathe(put('clapboard', '#f4f1ea'), x, z, [[r * 1.3, y - 2], [r * 1.3, y + rise * 0.3], [r * 1.45, y + rise * 0.32], [r, y + rise * 0.36]], 4, long + Math.PI / 4);
+    lathe(put('clapboard', '#f4f1ea'), x, z, [[r * 0.8, y + rise * 0.34], [r * 0.8, y + rise * 0.66], [r * 0.95, y + rise * 0.68], [r * 0.85, y + rise * 0.7]], 8, long);
     if (steeple) lathe(put('slateRoof', '#e9e6de'), x, z, [[r * 0.85, y + rise * 0.7], [0, top]], 8, long);
     else lathe(put('slateRoof', gold ? '#d8a830' : c.roof), x, z, [[r * 0.85, y + rise * 0.7], [r * 0.75, y + rise * 0.8], [r * 0.5, y + rise * 0.89], [0.08, y + rise * 0.94], [0.05, top + 0.8]], 12, long);
   } else if (/\bdome\b/.test(words) && left.length) {

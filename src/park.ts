@@ -19,6 +19,8 @@ export interface Rail {
   kind: 'rail' | 'ledge';
   a: Vector3;
   b: Vector3;
+  /** True when the level's own scenery already shows it. */
+  unseen?: boolean;
 }
 export interface Gap {
   name: string;

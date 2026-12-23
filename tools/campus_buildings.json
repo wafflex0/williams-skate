@@ -48,7 +48,7 @@
     "storeys": 3,
     "roof": "gabled",
     "roofColour": "#303236",
-    "wallColour": "#7a3a30",
+    "wallColour": "#63281f",
     "trimColour": "#f0ede5",
     "features": [
      "chimney",
@@ -67,7 +67,7 @@
     "storeys": 2.5,
     "roof": "gabled",
     "roofColour": "#474b52",
-    "wallColour": "#9c4636",
+    "wallColour": "#7e3328",
     "trimColour": "#f0ede5",
     "features": [
      "chimney"
@@ -85,7 +85,7 @@
     "storeys": 2,
     "roof": "flat",
     "roofColour": "#b5aa98",
-    "wallColour": "#9c4636",
+    "wallColour": "#7e3328",
     "trimColour": "#c9c5b6",
     "features": [],
     "confidence": "medium",
@@ -135,7 +135,7 @@
     "storeys": 4,
     "roof": "flat",
     "roofColour": "#a9a9a6",
-    "wallColour": "#b4603f",
+    "wallColour": "#8f4530",
     "trimColour": "#f0ede5",
     "features": [],
     "confidence": "high",
@@ -151,7 +151,7 @@
     "storeys": 4,
     "roof": "flat",
     "roofColour": "#a9a9a6",
-    "wallColour": "#b4603f",
+    "wallColour": "#8f4530",
     "trimColour": "#f0ede5",
     "features": [],
     "confidence": "high",
@@ -167,7 +167,7 @@
     "storeys": 4,
     "roof": "flat",
     "roofColour": "#a9a9a6",
-    "wallColour": "#b4603f",
+    "wallColour": "#8f4530",
     "trimColour": "#f0ede5",
     "features": [],
     "confidence": "high",
@@ -183,7 +183,7 @@
     "storeys": 4,
     "roof": "flat",
     "roofColour": "#a9a9a6",
-    "wallColour": "#9c4636",
+    "wallColour": "#7e3328",
     "trimColour": "#f0ede5",
     "features": [],
     "confidence": "high",
@@ -199,7 +199,7 @@
     "storeys": 2,
     "roof": "flat",
     "roofColour": "#a9a9a6",
-    "wallColour": "#94473a",
+    "wallColour": "#7a342a",
     "trimColour": "#f0ede5",
     "features": [],
     "confidence": "high",
@@ -252,7 +252,7 @@
     "storeys": 2,
     "roof": "hipped",
     "roofColour": "#8d8f99",
-    "wallColour": "#9c4636",
+    "wallColour": "#7e3328",
     "trimColour": "#c9c5b6",
     "features": [
      "raised hipped hall roof"
@@ -270,7 +270,7 @@
     "storeys": 2,
     "roof": "gabled",
     "roofColour": "#6d5140",
-    "wallColour": "#9c4636",
+    "wallColour": "#7e3328",
     "trimColour": "#f0ede5",
     "features": [
      "white columned portico",
@@ -289,7 +289,7 @@
     "storeys": 3,
     "roof": "hipped",
     "roofColour": "#66806f",
-    "wallColour": "#a55a41",
+    "wallColour": "#8c4632",
     "trimColour": "#f0ede5",
     "features": [
      "small white cupola"
@@ -343,7 +343,7 @@
     "storeys": null,
     "roof": null,
     "roofColour": "#474b52",
-    "wallColour": "#9c4636",
+    "wallColour": "#7e3328",
     "trimColour": "#f0ede5",
     "features": [],
     "confidence": "low",
@@ -359,7 +359,7 @@
     "storeys": 4,
     "roof": "flat",
     "roofColour": "#b5aa98",
-    "wallColour": "#9c4636",
+    "wallColour": "#7e3328",
     "trimColour": "#f0ede5",
     "features": [],
     "confidence": "high",
@@ -410,7 +410,7 @@
     "storeys": 2,
     "roof": "flat",
     "roofColour": "#b5aa98",
-    "wallColour": "#86583f",
+    "wallColour": "#6f4634",
     "trimColour": "#c9c5b6",
     "features": [
      "round plan"
@@ -446,7 +446,7 @@
     "storeys": 4,
     "roof": "flat",
     "roofColour": "#b5aa98",
-    "wallColour": "#9c4636",
+    "wallColour": "#7e3328",
     "trimColour": "#f0ede5",
     "features": [],
     "confidence": "high",
@@ -478,7 +478,7 @@
     "storeys": 2,
     "roof": "flat",
     "roofColour": "#a9482f",
-    "wallColour": "#9c4636",
+    "wallColour": "#7e3328",
     "trimColour": "#c9c5b6",
     "features": [
      "long low wings",
@@ -497,7 +497,7 @@
     "storeys": 2,
     "roof": "flat",
     "roofColour": "#6d5140",
-    "wallColour": "#9c4636",
+    "wallColour": "#7e3328",
     "trimColour": "#c9c5b6",
     "features": [
      "tall brick chimney stack"
@@ -515,7 +515,7 @@
     "storeys": 2,
     "roof": "gabled",
     "roofColour": "#8d8f99",
-    "wallColour": "#9c4636",
+    "wallColour": "#7e3328",
     "trimColour": "#f0ede5",
     "features": [],
     "confidence": "medium",
@@ -531,7 +531,7 @@
     "storeys": 2,
     "roof": "gabled",
     "roofColour": "#474b52",
-    "wallColour": "#9c4636",
+    "wallColour": "#7e3328",
     "trimColour": "#f0ede5",
     "features": [
      "white columned portico",
@@ -550,7 +550,7 @@
     "storeys": 4,
     "roof": "flat",
     "roofColour": "#b5aa98",
-    "wallColour": "#9c4636",
+    "wallColour": "#7e3328",
     "trimColour": "#f0ede5",
     "features": [],
     "confidence": "high",
@@ -601,7 +601,7 @@
     "storeys": 4,
     "roof": "flat",
     "roofColour": "#b5aa98",
-    "wallColour": "#9c4636",
+    "wallColour": "#7e3328",
     "trimColour": "#f0ede5",
     "features": [],
     "confidence": "high",
@@ -674,7 +674,7 @@
     "storeys": 3,
     "roof": "hipped",
     "roofColour": "#6d5140",
-    "wallColour": "#9c4636",
+    "wallColour": "#7e3328",
     "trimColour": "#f0ede5",
     "features": [
      "white cupola with gold dome",
@@ -694,7 +694,7 @@
     "storeys": 3,
     "roof": "gabled",
     "roofColour": "#5d6166",
-    "wallColour": "#9c4636",
+    "wallColour": "#7e3328",
     "trimColour": "#c9c5b6",
     "features": [
      "long metal roof",
@@ -713,7 +713,7 @@
     "storeys": 3.5,
     "roof": "hipped",
     "roofColour": "#6d5140",
-    "wallColour": "#b4603f",
+    "wallColour": "#84402f",
     "trimColour": "#c9c5b6",
     "features": [
      "corner turrets",
@@ -806,7 +806,7 @@
     "storeys": 3,
     "roof": "flat",
     "roofColour": "#a9a9a6",
-    "wallColour": "#9c4636",
+    "wallColour": "#7e3328",
     "trimColour": "#c9c5b6",
     "features": [],
     "confidence": "high",
@@ -928,7 +928,7 @@
     "storeys": 1,
     "roof": "curved",
     "roofColour": "#8d8f99",
-    "wallColour": "#9c4636",
+    "wallColour": "#7e3328",
     "trimColour": "#c9c5b6",
     "features": [
      "barrel roof",
@@ -966,7 +966,7 @@
     "storeys": 3,
     "roof": "flat",
     "roofColour": "#b5aa98",
-    "wallColour": "#9c4636",
+    "wallColour": "#7e3328",
     "trimColour": "#c9c5b6",
     "features": [
      "octagon with lantern",
@@ -985,7 +985,7 @@
     "storeys": 4,
     "roof": "gabled",
     "roofColour": "#474b52",
-    "wallColour": "#9c4636",
+    "wallColour": "#7e3328",
     "trimColour": "#f0ede5",
     "features": [],
     "confidence": "medium",
@@ -1019,7 +1019,7 @@
     "storeys": 4,
     "roof": "gabled",
     "roofColour": "#303236",
-    "wallColour": "#9c4636",
+    "wallColour": "#7e3328",
     "trimColour": "#c9c5b6",
     "features": [
      "stepped gable ends",
@@ -1128,7 +1128,7 @@
     "storeys": 4,
     "roof": "flat",
     "roofColour": "#a9a9a6",
-    "wallColour": "#9c4636",
+    "wallColour": "#7e3328",
     "trimColour": "#c9c5b6",
     "features": [
      "solar",
@@ -1166,7 +1166,7 @@
     "storeys": 3,
     "roof": "flat",
     "roofColour": "#a9a9a6",
-    "wallColour": "#9c4636",
+    "wallColour": "#7e3328",
     "trimColour": "#c9c5b6",
     "features": [
      "glass front",
@@ -1257,7 +1257,7 @@
     "storeys": 5,
     "roof": "gabled",
     "roofColour": "#303236",
-    "wallColour": "#b4603f",
+    "wallColour": "#8f4530",
     "trimColour": "#f0ede5",
     "features": [
      "chimney"
@@ -1275,7 +1275,7 @@
     "storeys": 4,
     "roof": "gabled",
     "roofColour": "#474b52",
-    "wallColour": "#9c4636",
+    "wallColour": "#7e3328",
     "trimColour": "#f0ede5",
     "features": [
      "dormers",
@@ -1294,7 +1294,7 @@
     "storeys": 4,
     "roof": "gabled",
     "roofColour": "#474b52",
-    "wallColour": "#9c4636",
+    "wallColour": "#7e3328",
     "trimColour": "#f0ede5",
     "features": [
      "dormers",
@@ -1313,7 +1313,7 @@
     "storeys": 4,
     "roof": "flat",
     "roofColour": "#6d6c70",
-    "wallColour": "#9c4636",
+    "wallColour": "#7e3328",
     "trimColour": "#c9c5b6",
     "features": [
      "glass wall",
@@ -1334,7 +1334,7 @@
     "storeys": 4,
     "roof": "gabled",
     "roofColour": "#5d6166",
-    "wallColour": "#9c4636",
+    "wallColour": "#7e3328",
     "trimColour": "#c9c5b6",
     "features": [
      "glass link",
@@ -1403,7 +1403,7 @@
     "storeys": 3,
     "roof": "hipped",
     "roofColour": "#9b8566",
-    "wallColour": "#9c4636",
+    "wallColour": "#7e3328",
     "trimColour": "#c9c5b6",
     "features": [
      "chimney",
@@ -1422,7 +1422,7 @@
     "storeys": 3,
     "roof": "gabled",
     "roofColour": "#6d5140",
-    "wallColour": "#9c4636",
+    "wallColour": "#7e3328",
     "trimColour": "#c9c5b6",
     "features": [
      "chimneys",
@@ -1459,7 +1459,7 @@
     "storeys": 1,
     "roof": "gabled",
     "roofColour": "#474b52",
-    "wallColour": "#b4603f",
+    "wallColour": "#8f4530",
     "trimColour": "#c9c5b6",
     "features": [],
     "confidence": "high",
@@ -1475,7 +1475,7 @@
     "storeys": 2,
     "roof": "hipped",
     "roofColour": "#a9482f",
-    "wallColour": "#9c4636",
+    "wallColour": "#7e3328",
     "trimColour": "#f0ede5",
     "features": [
      "red roof"
@@ -1511,7 +1511,7 @@
     "storeys": null,
     "roof": "gabled",
     "roofColour": "#474b52",
-    "wallColour": "#9c4636",
+    "wallColour": "#7e3328",
     "trimColour": "#f0ede5",
     "features": [],
     "confidence": "low",
@@ -1527,7 +1527,7 @@
     "storeys": 2,
     "roof": "gabled",
     "roofColour": "#474b52",
-    "wallColour": "#9c4636",
+    "wallColour": "#7e3328",
     "trimColour": "#f0ede5",
     "features": [
      "long narrow wings"
@@ -1550,7 +1550,8 @@
     "features": [
      "tall square tower with four pinnacles",
      "buttresses",
-     "pointed windows"
+     "pointed windows",
+     "four pinnacles"
     ],
     "confidence": "high",
     "evidence": "photograph on the building page of the college map (https://map.williams.edu/?id=640) and Williams College Campus Plan, April 2023 (Sasaki), PDF page 15: buff-grey stone, four-pinnacled tower; college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
@@ -1565,7 +1566,7 @@
     "storeys": 3,
     "roof": "gabled",
     "roofColour": "#474b52",
-    "wallColour": "#9c4636",
+    "wallColour": "#7e3328",
     "trimColour": "#f0ede5",
     "features": [
      "chimneys"
@@ -1601,7 +1602,7 @@
     "storeys": 3,
     "roof": "flat",
     "roofColour": "#b5aa98",
-    "wallColour": "#97604e",
+    "wallColour": "#7c4336",
     "trimColour": "#c9c5b6",
     "features": [
      "rooftop plant room"
@@ -1619,7 +1620,7 @@
     "storeys": 4,
     "roof": "hipped",
     "roofColour": "#6b7c7a",
-    "wallColour": "#9c4636",
+    "wallColour": "#7e3328",
     "trimColour": "#f0ede5",
     "features": [
      "white cupola",
@@ -1638,7 +1639,7 @@
     "storeys": 3,
     "roof": "mansard",
     "roofColour": "#6d5140",
-    "wallColour": "#9c4636",
+    "wallColour": "#7e3328",
     "trimColour": "#c9c5b6",
     "features": [
      "dormers"
@@ -1656,7 +1657,7 @@
     "storeys": null,
     "roof": null,
     "roofColour": "#a9a9a6",
-    "wallColour": "#9c4636",
+    "wallColour": "#7e3328",
     "trimColour": "#c9c5b6",
     "features": [],
     "confidence": "low",
@@ -1740,7 +1741,7 @@
     "storeys": 3,
     "roof": "gabled",
     "roofColour": "#474b52",
-    "wallColour": "#9c4636",
+    "wallColour": "#7e3328",
     "trimColour": "#f0ede5",
     "features": [
      "porch",
@@ -1759,7 +1760,7 @@
     "storeys": 4,
     "roof": "flat",
     "roofColour": "#a9a9a6",
-    "wallColour": "#b4603f",
+    "wallColour": "#8f4530",
     "trimColour": "#c9c5b6",
     "features": [
      "open parking decks",
@@ -1794,7 +1795,7 @@
     "storeys": 3,
     "roof": "flat",
     "roofColour": "#8d8f99",
-    "wallColour": "#b4603f",
+    "wallColour": "#8f4530",
     "trimColour": "#c9c5b6",
     "features": [
      "solar"
