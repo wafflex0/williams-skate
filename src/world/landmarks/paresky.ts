@@ -1,8 +1,8 @@
 import { Frame, Model, roofOf, wound, type Opening, type P2, type Paint, type V3 } from './kit';
 import type { Landmark, LandmarkContext } from './types';
 
-const BRICK: Paint = ['brickWall', '#8f4c39'], STONE: Paint = ['cutStone', '#bdb8ab'], PAVE: Paint = ['cutStone', '#b3b0a8'];
-const PALE: Paint = ['trim', '#d9d6c6'], DARK: Paint = ['trim', '#45484a'], SOFFIT: Paint = ['timber', '#c9a878'], ROOF: Paint = ['flatRoof', '#a9a9a6'];
+const BRICK: Paint = ['brickWall', '#8f4c39'], STONE: Paint = ['cutStone', '#b8af9d'], SLAT: Paint = ['metalPanel', '#b9b6a8'], SCREEN: Paint = ['metalPanel', '#85847b'], PAVE: Paint = ['cutStone', '#b3b0a8'];
+const PALE: Paint = ['trim', '#d9d6c6'], EDGE: Paint = ['metalPanel', '#d9dad5'], DARK: Paint = ['trim', '#45484a'], SOFFIT: Paint = ['timber', '#c9a878'], ROOF: Paint = ['flatRoof', '#a9a9a6'];
 const GLASS: Paint = ['glass', '#2c3a44'];
 /** The canopy edge, the drum with its slanting rim and the tall stone fin are measured in the lidar; the glazed hall is placed from photographs. */
 const FLOOR = -0.05, DRUM = { s: 9.5, d: -10.05, r: 6.6 };
@@ -19,8 +19,10 @@ function shape(m: Model, { data, ground }: LandmarkContext, fine: boolean) {
   const box = (s0: number, s1: number, d0: number, d1: number): P2[] => [E.flat(s0, d0), E.flat(s1, d0), E.flat(s1, d1), E.flat(s0, d1)];
 
   // ---- main block and roof storeys
-  const flat = [P2, P6];
-  for (const q of flat) { m.cap(ROOF, wound(q.p), roofOf(q), true); m.mass(q.p, low, roofOf(q)); }
+  // The outline of the main block takes in a corner of open canopy beside the drum. That is roof only, not building.
+  const line = Frame.wall(P2.p[1], P2.p[0]), l0 = E.local(line.flat(0, 0))[1], l1 = E.local(line.flat(1, 0))[1];
+  const block: P2[] = [...P2.p.slice(0, 16), line.flat((-deep - l0) / (l1 - l0), 0)];
+  for (const q of [{ ...P2, p: block }, P6]) { m.cap(ROOF, wound(q.p), roofOf(q), true); m.mass(q.p, low, roofOf(q)); }
   // The lean-to beside the yard. Its outline trails off in a sliver along the wall, left out here.
   for (const q of [P0, { ...P1, p: [P1.p[0], P1.p[1], P1.p[2], P1.p[5]] }]) m.prism(PALE, ['metalRoof', '#b9bab8'], q.p, low, roofOf(q), { cast: true, hit: 'concrete', skip: 'u' });
   m.prism(BRICK, ROOF, P5.p, P2.h[0][2] - 0.1, roofOf(P5), { cast: true, skip: 'u' });
@@ -47,24 +49,31 @@ function shape(m: Model, { data, ground }: LandmarkContext, fine: boolean) {
     m.wall(f, wall, s0, s1, low, eave + rim, fine ? o : [], { frame });
     if (!fine) for (const q of o) m.glazing(f, q.s0, q.s1, q.y0, q.y1, 0.02, { cols: 1, frame });
   };
-  const south = Frame.wall(P2.p[1], P2.p[0]), bays = [17.2, 24.6, 32];
-  paneled(south, BRICK, 0, 1.2, []);
-  paneled(south, STONE, 1.2, 15.2, [{ s0: 1.6, s1: 14.8, y0: 6.1, y1: 8.1, cols: 9, bars: [7.5] }]);
-  paneled(south, BRICK, 15.2, south.len, [
-    ...bays.map((s): Opening => ({ s0: s, s1: s + 5.4, y0: 0.35, y1: 8.15, cols: 4, bars: [1, 2.9, 4.1, 5, 7.2], deep: 0.45 })),
-  ]);
-  if (fine) for (const s of bays) {
-    m.block(south, PALE, s, s + 5.4, 4.12, 4.98, -0.42, -0.3, { skip: 'b' });
-    m.block(south, PALE, s - 0.15, s + 5.55, 8.15, 8.4, -0.1, 0.12, { cast: true });
-    m.block(south, PALE, s - 0.1, s + 5.5, 0.2, 0.36, -0.05, 0.12, { skip: 'bu' });
+  // South wing, from the west: grey panels under a recessed band of windows, then three slatted bays between brick piers.
+  const south = Frame.wall(P2.p[1], P2.p[0]), meet = 46.1, bays = [22.2, 29.7, 37.2], bay = 5.1, panels = 17.8, recess = 1.1;
+  m.wall(south, BRICK, 0, 0.9, low, eave + 0.1);
+  m.coursed(south, STONE, 0.9, panels, low + 0.9, 6.35, 0, 0.62);
+  m.face(STONE, [south.at(0.9, 6.35, 0), south.at(panels, 6.35, 0), south.at(panels, 6.35, -recess), south.at(0.9, 6.35, -recess)]);
+  m.face(BRICK, [south.at(0.9, 6.35, -recess), south.at(4.6, 6.35, -recess), south.at(4.6, eave, -recess), south.at(0.9, eave, -recess)]);
+  m.glazing(south, 4.6, panels, 6.35, 8.7, -recess, { cols: fine ? 9 : 1, bars: fine ? [8.1] : [], frame: DARK });
+  for (const [s, f] of [[0.9, south.turn(1)], [panels, south.turn(-1)]] as [number, Frame][]) {
+    const l = s === 0.9 ? [0, recess] : [-recess, 0];
+    m.face(BRICK, [f.at(l[0], 6.35, s === 0.9 ? 0.9 : -panels), f.at(l[1], 6.35, s === 0.9 ? 0.9 : -panels), f.at(l[1], eave, s === 0.9 ? 0.9 : -panels), f.at(l[0], eave, s === 0.9 ? 0.9 : -panels)]);
   }
-  // The south wall carries on behind the drum, glazed, below a thin wedge of roof.
-  const finAt = joinWith(south, E, -deep);
-  m.wall(south, BRICK, south.len - 0.05, finAt, low, eave, fine ? [{ s0: south.len + 1, s1: finAt - 0.6, y0: 0.2, y1: 7.6, cols: 4, bars: [2.6, 4.2, 5.8], deep: 0.3 }] : [], { d: -0.01, frame: PALE });
-  m.prism(null, null, [P2.p[0], south.flat(finAt, 0), south.flat(finAt, -0.5), south.flat(south.len, -0.5)], low, eave, { hit: 'concrete' });
-  const wedge: P2[] = [P2.p[0], P2.p[17], P2.p[16], south.flat(finAt, 0)];
-  m.prism(PALE, ROOF, wedge, eave - 0.32, eave, { cast: true });
-  m.prism(PAVE, PAVE, wedge, low, FLOOR - 0.03, { hit: 'concrete', skip: 'u' });
+  m.block(south, EDGE, -0.1, panels + 0.15, 8.68, eave + 0.12, -recess, 0.35, { cast: true });
+  m.wall(south, BRICK, panels, meet, low, eave + 0.1, fine ? [{ s0: 20.7, s1: 21.6, y0: 0.05, y1: 2.3, deep: 0.3 }, { s0: 20.7, s1: 21.6, y0: 5.2, y1: 8, deep: 0.3 }, ...bays.map((s): Opening => ({ s0: s, s1: s + bay, y0: 0.25, y1: 8.65, cols: 4, bars: [2.6, 4.2, 6.5], deep: 0.35 }))] : [], { frame: PALE });
+  for (const s of bays) {
+    if (!fine) { m.glazing(south, s, s + bay, 0.25, 8.65, 0.03, { cols: 1, bars: [4.2, 6.5], frame: PALE }); continue; }
+    m.block(south, SCREEN, s, s + bay, 4.2, 6.4, -0.33, -0.27, { skip: 'b' });
+    for (const y of [0.9, 1.75, 2.6, 3.3, 3.75, 4.15, 4.5, 4.85, 5.2, 5.55, 5.9, 6.25, 6.6]) m.block(south, SLAT, s, s + bay, y, y + 0.05, 0.02, 0.26, { skip: 'lr', cast: true });
+    for (let k = 0; k <= 4; k++) m.block(south, SLAT, s + (bay * k) / 4 - 0.025 * (k === 0 ? 0 : k === 4 ? 2 : 1), s + (bay * k) / 4 + 0.025 * (k === 0 ? 2 : k === 4 ? 0 : 1), 0.25, 6.65, 0, 0.24, { skip: 'b' });
+  }
+  m.block(south, EDGE, panels + 0.15, meet, eave + 0.02, eave + 0.12, -0.3, 0.08, { skip: 'u' });
+  m.prism(null, null, [P2.p[0], south.flat(meet, 0), south.flat(meet, -0.5), south.flat(south.len, -0.5)], low, eave, { hit: 'concrete' });
+  // Behind the frame the canopy carries on a little way, as far as the lidar shows it.
+  const tail: P2[] = [south.flat(41.3, 0), [-123.9, -88.4], [-120.9, -84.4], E.flat(0, -deep), south.flat(meet + 1, 0)];
+  m.prism(PALE, ROOF, tail, top - 0.16, top, { cast: true });
+  m.prism(PAVE, PAVE, [P2.p[0], P2.p[17], P2.p[16], south.flat(meet, 0)], low, FLOOR - 0.03, { hit: 'concrete', skip: 'u' });
 
   // North, west and the short return walls: an even rhythm, no picture shows them.
   const punched = (f: Frame, first: number): Opening[] => {
@@ -105,13 +114,13 @@ function shape(m: Model, { data, ground }: LandmarkContext, fine: boolean) {
   }
 
   // ---- roof edge
-  m.parapet(BRICK, PALE, P2.p, eave, rim, 0.3, (i) => { const f = Frame.edge(p2, i), c = f.flat(f.len / 2, 0); return outside(data.parts.map((q) => q.p), f, c); });
+  m.parapet(BRICK, PALE, block, eave, rim, 0.3, (i) => { const f = Frame.edge(wound(block), i), c = f.flat(f.len / 2, 0); return f.ux * south.ux + f.uz * south.uz < 0.99 && outside(data.parts.map((q) => q.p), f, c); });
   m.parapet(BRICK, PALE, P6.p, eave, rim, 0.3, (i) => { const f = Frame.edge(p6, i), c = f.flat(f.len / 2, 0); return outside(data.parts.map((q) => q.p), f, c); });
 
   // ---- floor of the porch, and the broad steps around it
-  const steps = 5, rise = 0.13, tread = 0.42, end = 44.6;
-  const ring = (k: number) => box(-0.3 - k * tread, end, -deep, 0.3 + k * tread);
-  for (let k = steps - 1; k >= 0; k--) m.prism(PAVE, PAVE, ring(k), FLOOR - k * rise - 0.9, FLOOR - k * rise, { cast: fine, hit: k ? 'stairs' : 'concrete', skip: 'u', walls: () => true });
+  const steps = 4, rise = 0.16, tread = 0.55, end = 44.6;
+  const ring = (k: number) => box(-0.3 - k * tread, end, -deep - 1.05, 0.3 + k * tread);
+  for (let k = fine ? steps - 1 : 0; k >= 0; k--) m.prism(PAVE, PAVE, ring(k), FLOOR - k * rise - 0.9, FLOOR - k * rise, { cast: fine, hit: k ? 'stairs' : 'concrete', skip: 'u', walls: () => true });
   m.ledge(E.at(-0.3, FLOOR, 0.3), E.at(end, FLOOR, 0.3), 'Paresky steps');
   // At the north end the floor slopes down to the walk beside Sage Hall.
   const slope = 51.5, foot = ground.heightAt(...E.flat(slope, -4)) + 0.03;
@@ -126,49 +135,54 @@ function shape(m: Model, { data, ground }: LandmarkContext, fine: boolean) {
     m.handrail([at(end, 0.15, FLOOR + 0.9), at(slope, 0.15, foot + 0.9)], { mid: [0.3, 0.6], name: 'Ramp rail' });
   }
 
-  // ---- canopy: beams, wooden underside, and a row of openings that let sun through
-  const slab = 0.34, lights = 15, d1 = -2.3, d0 = -3.6, lit: [number, number][] = [];
-  const pitch = E.len / lights;
-  for (let i = 0; i < lights; i++) lit.push([i * pitch + 0.45, (i + 1) * pitch - 0.45]);
-  const slabBox = (s0: number, s1: number, a: number, b: number, skip: string) => {
-    m.block(E, null, s0, s1, top - slab, top, a, b, { cast: true });
-    m.face(ROOF, [E.at(s0, top, b), E.at(s1, top, b), E.at(s1, top, a), E.at(s0, top, a)]);
-    m.face(SOFFIT, [E.at(s0, top - slab, a), E.at(s1, top - slab, a), E.at(s1, top - slab, b), E.at(s0, top - slab, b)]);
-    if (fine && !skip.includes('f')) m.face(PALE, [E.at(s0, top - slab, b), E.at(s1, top - slab, b), E.at(s1, top, b), E.at(s0, top, b)]);
-    if (fine && !skip.includes('b')) m.face(PALE, [E.at(s1, top - slab, a), E.at(s0, top - slab, a), E.at(s0, top, a), E.at(s1, top, a)]);
-  };
-  if (fine) {
-    slabBox(0, E.len, -deep, d0, 'b'); slabBox(0, E.len, d1, 0, 'f');
-    let s = 0;
-    for (const [a, b] of [...lit, [E.len, E.len] as [number, number]]) {
-      if (a > s) slabBox(s, a, d0, d1, 'fb');
-      if (b > a) {
-        m.sheet(GLASS, [E.at(a, top - 0.06, d1), E.at(b, top - 0.06, d1), E.at(b, top - 0.06, d0), E.at(a, top - 0.06, d0)]);
-        for (const [k, l] of [[a, 1], [b, -1]]) m.face(PALE, l > 0 ? [E.at(k, top - slab, d0), E.at(k, top, d0), E.at(k, top, d1), E.at(k, top - slab, d1)] : [E.at(k, top - slab, d1), E.at(k, top, d1), E.at(k, top, d0), E.at(k, top - slab, d0)]);
+  // ---- canopy: a thin plate, knife-edged at the front and the south end, deeper towards the building
+  const thin = 0.14, taper = 3.6, slab = 0.5, rows = [0, -1.3, -3, -taper, -deep], hall = -6.6;
+  const soffit = (s: number, d: number) => top - thin - (slab - thin) * Math.max(0, Math.min(1, -d / taper, s / taper));
+  const lights: [number, number][] = [], pitch = 2.95;
+  for (let s = 1.5; s + 2.2 < E.len; s += pitch) lights.push([s, s + 2.2]);
+  const cuts = [...new Set([0, taper, E.len, ...(fine ? lights.flat() : [])])].sort((a, b) => a - b);
+  const under = top - slab;
+  if (!fine) { m.block(E, PALE, 0, E.len, top - 0.2, top, -deep, 0); }
+  else for (let i = 1; i < cuts.length; i++) for (let j = 1; j < rows.length; j++) {
+    const [a, b, c, e] = [cuts[i - 1], cuts[i], rows[j], rows[j - 1]], open = j === 2 && lights.some(([l, r]) => a > l - 0.01 && b < r + 0.01);
+    if (open) {
+      m.sheet(GLASS, [E.at(a, top - 0.05, e), E.at(b, top - 0.05, e), E.at(b, top - 0.05, c), E.at(a, top - 0.05, c)]);
+      for (const d of [c, e]) {
+        const p: V3[] = [E.at(a, soffit(a, d), d), E.at(b, soffit(b, d), d), E.at(b, top, d), E.at(a, top, d)];
+        m.face(PALE, d === c ? p : [...p].reverse()); m.shade(d === c ? p : [...p].reverse());
       }
-      s = b;
+      for (const [s, first] of [[a, lights.some((l) => Math.abs(l[0] - a) < 0.01)], [b, lights.some((l) => Math.abs(l[1] - b) < 0.01)]] as [number, boolean][]) {
+        if (!first) continue;
+        const p: V3[] = [E.at(s, soffit(s, c), c), E.at(s, top, c), E.at(s, top, e), E.at(s, soffit(s, e), e)];
+        m.face(PALE, s === a ? p : [...p].reverse()); m.shade(s === a ? p : [...p].reverse());
+      }
+      continue;
     }
-    // Tapered beams under every joint.
-    for (let i = 0; i <= lights; i++) {
-      const c = Math.max(0.35, Math.min(E.len - 0.35, i * pitch)), a = c - 0.11, b = c + 0.11, y = top - slab, inn = -7.2, out = -0.45;
-      const p: V3[][] = [
-        [E.at(b, y - 0.62, inn), E.at(b, y - 0.18, out), E.at(b, y, out), E.at(b, y, inn)].reverse() as V3[],
-        [E.at(a, y - 0.62, inn), E.at(a, y - 0.18, out), E.at(a, y, out), E.at(a, y, inn)],
-        [E.at(a, y - 0.18, out), E.at(b, y - 0.18, out), E.at(b, y, out), E.at(a, y, out)],
-        [E.at(a, y - 0.62, inn), E.at(b, y - 0.62, inn), E.at(b, y - 0.18, out), E.at(a, y - 0.18, out)],
-      ];
-      for (const q of p) { m.face(PALE, q); m.shade(q); }
-    }
-    // Shorter ribs reach out over the south end, beyond the drum.
-    for (const d of [-1.9, -4.2, -6.5, -8.8, -11]) m.block(E, PALE, 0.4, 4.6, top - slab - 0.34, top - slab, d - 0.1, d + 0.1, { skip: 't', cast: true });
-  } else m.block(E, PALE, 0, E.len, top - slab, top, -deep, 0);
-  // Thin bright edge around the whole roof.
-  m.block(E, PALE, -0.06, E.len + 0.06, top - slab - 0.1, top + 0.06, -0.02, 0.08, { cast: fine });
-  m.block(E, PALE, -0.08, 0, top - slab - 0.1, top + 0.06, -deep, 0.08, { cast: fine });
-  m.block(E, PALE, E.len, E.len + 0.08, top - slab - 0.1, top + 0.06, -deep, 0.08, { cast: fine });
+    const lid: V3[] = [E.at(a, top, e), E.at(b, top, e), E.at(b, top, c), E.at(a, top, c)];
+    m.face(ROOF, lid); m.shade(lid);
+    const f = (s: number, d: number) => E.at(s, soffit(s, d), d);
+    for (const t of [[f(a, c), f(b, c), f(b, e)], [f(a, c), f(b, e), f(a, e)]] as V3[][]) { m.face(SOFFIT, t); m.shade(t); }
+  }
+  if (fine) {
+    // Exposed ribs: straight out to the front and to the south end, one across the corner.
+    const rib = (p: P2, q: P2) => {
+      const f = Frame.wall(E.flat(...p), E.flat(...q)), y0 = soffit(...p), y1 = soffit(...q), w = 0.09;
+      const side = (d: number): V3[] => [f.at(0, y0 - 0.36, d), f.at(f.len, y1 - 0.09, d), f.at(f.len, y1 + 0.03, d), f.at(0, y0 + 0.03, d)];
+      const faces: V3[][] = [side(w), side(-w).reverse(), [f.at(0, y0 - 0.36, -w), f.at(f.len, y1 - 0.09, -w), f.at(f.len, y1 - 0.09, w), f.at(0, y0 - 0.36, w)], [f.at(f.len, y1 - 0.09, w), f.at(f.len, y1 - 0.09, -w), f.at(f.len, y1 + 0.03, -w), f.at(f.len, y1 + 0.03, w)]];
+      for (const k of faces) { m.face(PALE, k); m.shade(k); }
+    };
+    const half = (k: number) => Math.sqrt(Math.max(0, DRUM.r ** 2 - k ** 2));
+    for (let i = 1; i < lights.length; i++) { const s = lights[i][0] - (pitch - 2.2) / 2; if (s > 5) rib([s, Math.abs(s - DRUM.s) < DRUM.r ? Math.max(hall, DRUM.d + half(s - DRUM.s)) : hall], [s, -0.3]); }
+    for (const d of [-5.2, -7.6, -10, -12]) rib([DRUM.s - half(d - DRUM.d), d], [0.3, d]);
+    rib([DRUM.s - DRUM.r * 0.72, DRUM.d + DRUM.r * 0.69], [0.35, -0.35]);
+  }
+  // Bright metal edge.
+  m.block(E, EDGE, -0.05, E.len + 0.05, top - thin - 0.03, top + 0.05, -0.02, 0.05, { cast: fine });
+  m.block(E, EDGE, -0.05, 0, top - thin - 0.03, top + 0.05, -deep, 0.05, { cast: fine });
+  m.block(E, EDGE, E.len, E.len + 0.05, top - slab, top + 0.05, -deep, 0.05, { cast: fine });
 
   // ---- glazed hall below the canopy
-  const w0 = 14.7, w1 = 40.6, wall = -6.6, front = -5.1, under = top - slab, bandLo = 3.35, bandHi = 5.15, leg0 = 33.6, leg1 = 35.4;
+  const w0 = 14.7, w1 = 40.6, wall = hall, front = -5.1, bandLo = 3.35, bandHi = 5.15, leg0 = 33.6, leg1 = 35.4;
   m.mass(box(w0, w1, -deep, wall), low, under);
   m.mass(box(leg0, w1, wall - 0.1, front), low, bandHi);
   if (fine) {
@@ -194,31 +208,34 @@ function shape(m: Model, { data, ground }: LandmarkContext, fine: boolean) {
   if (fine) sign(m, E, 35.2, 4.15, front);
 
   // ---- drum
-  const n = fine ? 48 : 16, step = (Math.PI * 2) / n, drumMid = E.flat(DRUM.s, DRUM.d);
+  const n = fine ? 36 : 18, step = (Math.PI * 2) / n, drumMid = E.flat(DRUM.s, DRUM.d);
   const rim2 = (p: P2) => 12.6 - 0.107 * (p[0] - drumMid[0] + p[1] - drumMid[1]);
   const at = (t: number, r: number): P2 => E.flat(DRUM.s + Math.cos(t) * r, DRUM.d + Math.sin(t) * r);
   const seg = (i: number, r = DRUM.r) => Frame.wall(at((i + 1) * step, r), at(i * step, r));
-  // Angles run from north (0) through east to south (half way). The bay of windows faces east round to south-west.
+  // Angles run from north (0) through east to south (half way). The bay of windows looks south-east, with brick on both sides.
   const round = (p: V3): V3 => { const x = p[0] - drumMid[0], z = p[2] - drumMid[1], l = Math.hypot(x, z); return [x / l, 0, z / l]; };
-  const g0 = Math.round((100 / 360) * n), g1 = Math.round((235 / 360) * n), side = [Math.round((52 / 360) * n), Math.round((67 / 360) * n)];
+  const g0 = Math.round((94 / 360) * n), g1 = Math.round((198 / 360) * n), side = [Math.round((62 / 360) * n)];
   m.prism(null, null, Array.from({ length: 24 }, (_, i) => at((i / 24) * Math.PI * 2, DRUM.r - 0.02)), low, (x, z) => rim2([x, z]), { cast: true, hit: 'brick' });
   for (let i = 0; i < n; i++) {
     const f = seg(i), glazed = i >= g0 && i < g1;
-    const o: Opening[] = glazed && fine ? [{ s0: 0, s1: f.len, y0: 0.62, y1: 3.95, cols: 1, bars: [2.55], deep: 0.12 }, { s0: 0, s1: f.len, y0: 6.05, y1: 8.45, cols: 1, deep: 0.12 }]
+    const o: Opening[] = glazed && fine ? [{ s0: 0, s1: f.len, y0: 0.95, y1: 4.25, cols: 1, bars: [2.7], deep: 0.12 }, { s0: 0, s1: f.len, y0: 6.75, y1: 8.6, cols: 1, deep: 0.12 }]
       : fine && side.includes(i) ? [{ s0: 0.05, s1: f.len - 0.05, y0: 0.7, y1: 3.4, cols: 1, bars: [1.6], deep: 0.15 }, { s0: 0.05, s1: f.len - 0.05, y0: 5.6, y1: 8.1, cols: 1, deep: 0.15 }] : [];
     if (glazed) {
       m.wall(f, STONE, 0, f.len, low, 0.62);
       if (fine) {
-        m.wall(f, PALE, 0, f.len, 0.62, 8.6, o, { d: -0.05, frame: PALE, bar: 0.09, reveal: PALE });
-        m.wall(f, BRICK, 0, f.len, 8.6, under);
+        m.wall(f, PALE, 0, f.len, 0.62, 8.72, o, { d: -0.05, frame: PALE, bar: 0.09, reveal: PALE });
+        m.wall(f, BRICK, 0, f.len, 8.72, under);
         // Sunshade: thin blades standing off the wall on small uprights.
-        for (let y = 0.95; y < 6; y += y < 4 ? 0.52 : 0.26) m.block(f, PALE, -0.02, f.len + 0.02, y, y + 0.05, 0.12, 0.4, { skip: 'blr', cast: true });
-        m.block(f, PALE, -0.025, 0.025, 0.55, 6.1, 0.05, 0.36, { skip: 'b', cast: true });
+        for (const y of [1.05, 1.95, 2.85, 3.75, 4.3, 4.6, 4.9, 5.2, 5.5, 5.8, 6.1, 6.4]) m.block(f, SLAT, -0.03, f.len + 0.03, y, y + 0.05, 0.1, 0.36, { skip: 'blr', cast: true });
+        m.block(f, SCREEN, 0, f.len, 4.25, 6.75, -0.05, -0.01, { skip: 'btulr' });
+        m.block(f, SLAT, -0.025, 0.025, 0.7, 6.65, 0.03, 0.33, { skip: 'b', cast: true });
       } else m.glazing(f, 0, f.len, 0.62, 8.5, 0, { cols: 1, frame: PALE });
     } else m.wall(f, BRICK, 0, f.len, low, under, o, { frame: PALE, round });
     const ya = rim2(f.flat(0, 0)), yb = rim2(f.flat(f.len, 0));
     m.wall(f, BRICK, 0, f.len, under, (s) => ya + ((yb - ya) * s) / f.len, [], { round });
     if (fine) {
+      m.face(DARK, [f.at(-0.02, ya - 0.02, 0.06), f.at(f.len + 0.02, yb - 0.02, 0.06), f.at(f.len + 0.02, yb + 0.07, 0.06), f.at(-0.02, ya + 0.07, 0.06)]);
+      m.face(EDGE, [f.at(-0.02, ya + 0.07, 0.06), f.at(f.len + 0.02, yb + 0.07, 0.06), f.at(f.len, yb + 0.07, -0.02), f.at(0, ya + 0.07, -0.02)]);
       const q = seg(i, DRUM.r - 0.32).turn(2).move(-f.len, 0), g = seg(i, DRUM.r - 0.32);
       m.face(PALE, [f.at(0, ya, 0), f.at(f.len, yb, 0), g.at(g.len, yb, 0), g.at(0, ya, 0)]);
       m.wall(q, BRICK, f.len - g.len, f.len, top, (s) => yb + ((ya - yb) * s) / f.len);
@@ -227,7 +244,7 @@ function shape(m: Model, { data, ground }: LandmarkContext, fine: boolean) {
   m.cap(ROOF, Array.from({ length: n }, (_, i) => at(i * step, DRUM.r)), fine ? top + 0.05 : (x, z) => rim2([x, z]), true);
 
   // ---- tall stone fin: a doorway at the south end, then a blade running over the roof and out past the north wall
-  const fin0 = -deep - 1.1, fin1 = -deep - 0.25, finTop = 11.85, head = 9.05;
+  const fin0 = -deep - 1.1, fin1 = -deep - 0.25, finTop = 11.85, head = 9.6;
   m.block(E, null, -4.6, -1.7, low, finTop, fin0, fin1, { cast: true, hit: 'concrete' });
   m.block(E, null, -1.7, 52, head, finTop, fin0, fin1, { cast: true });
   m.block(E, null, E.len - 0.6, 52, low, head, fin0, fin1, { cast: true, hit: 'concrete' });
@@ -240,6 +257,13 @@ function shape(m: Model, { data, ground }: LandmarkContext, fine: boolean) {
     const o = E.local(f.flat(0, 0))[0], at0 = f === E ? 0 : s === -4.6 ? -(s - o) : s - o;
     m.coursed(f, STONE, s === -4.6 ? fin0 : -fin1, s === -4.6 ? fin1 : -fin0, low, s === -1.7 ? head : finTop, at0);
   }
+  // Tie rods from the frame hold up the corner of the canopy.
+  if (fine) for (const [s, d] of [[1.6, -6.4], [2.4, -10.4]]) m.tube(EDGE, E.at(-0.4, 11.1, fin1), E.at(s, top + 0.05, d), 0.035, 5, { cast: true });
+  // Bicycle racks beside the frame.
+  if (fine) for (let k = 0; k < 4; k++) {
+    const hoop = E.move(-6.1, -11 + k * 0.85), g = ground.heightAt(...hoop.flat(0, 0)) - 0.05, pts: V3[] = [[0, 0], [0, 0.7], [0.1, 0.84], [0.65, 0.84], [0.75, 0.7], [0.75, 0]].map(([s, y]) => hoop.at(s, g + y, 0));
+    for (let i = 1; i < pts.length; i++) m.tube(['trim', '#a5a8aa'], pts[i - 1], pts[i], 0.024, 6, { cast: true, hit: 'concrete' });
+  }
   // Steel struts lean from the fin onto the canopy.
   if (fine) for (let s = 19; s < E.len; s += 5.2) m.tube(PALE, E.at(s, 11.2, fin1), E.at(s, top + 0.12, -4.4), 0.1, 6, { cast: true });
   // Under the canopy the hall's back wall and the main block meet behind this line.
@@ -250,11 +274,6 @@ function shape(m: Model, { data, ground }: LandmarkContext, fine: boolean) {
   if (fine) for (const [x, z, w, h, l] of data.spikes) m.block(new Frame(x, z, E.ux, E.uz), ['metalPanel', '#b8bab8'], -w, w, h - l - 0.2, h, -w * 0.7, w * 0.7, { cast: true, skip: 'u' });
 }
 
-/** Where wall `f` carried on meets the line at depth d on board `e`. */
-function joinWith(f: Frame, e: Frame, d: number): number {
-  const a = e.local(f.flat(0, 0))[1], b = e.local(f.flat(1, 0))[1];
-  return (d - a) / (b - a);
-}
 /** Whether a wall faces open air: nothing of the building stands just in front of it. */
 function outside(polys: P2[][], f: Frame, c: P2): boolean {
   const x = c[0] - f.uz * 0.4, z = c[1] + f.ux * 0.4;
