@@ -20,7 +20,7 @@ const solid = (r: LandmarkResult) => [...r.meshes].filter(([k]) => k !== 'caster
 /** Where the lidar shows more, or less, than the outline and roof planes in the map data. */
 const KNOWN: Record<string, { beyond?: number; share?: number; close?: number; middle?: number; why: string }> = {
   '214110965': { beyond: 3.8, share: 0.96, why: 'the stone fin runs out past both ends, and part of the outline beside the drum is open to the sky' },
-  '214110547': { beyond: 0.1, why: 'eaves of the generic Stetson Hall' },
+  '214110547': { beyond: 5.2, share: 0.93, why: 'the steps of Stetson Hall stand a storey above the ground of the library behind it' },
   '214110776': { close: 0.75, share: 0.92, why: 'the dining hall roof is one sloping plane here; the data has patches, with slivers between them at the height of the house' },
   '1026014847': { close: 0.5, middle: 0.4, share: 0.9, why: 'a true arch fitted to the lidar, where the data has flat planes; the machine room is lower than mapped' },
   '214110693': { beyond: 2.2, share: 0.91, why: 'the outline runs past the west side and the hipped east end; piers and pergola stand there' },

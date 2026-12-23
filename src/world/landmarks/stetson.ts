@@ -1,6 +1,5 @@
-import { addBuilding, BuildingMeshes } from '../buildings';
-import { addTo, arched, archCurve, between, Elevation, GLASS, Kit, mat, quad, type P, type SashOptions, type V } from './masonry';
-import type { Landmark, LandmarkContext, LandmarkResult } from './types';
+import { arched, archCurve, between, Elevation, GLASS, Kit, mat, quad, type P, type SashOptions, type V } from './masonry';
+import type { LandmarkContext, LandmarkResult } from './types';
 
 const BRICK = mat('brickWall', '#925144'), STONE = mat('trim', '#d3c9b8'), WHITE = mat('trim', '#efece5'), SLATE = mat('slateRoof', '#67666a'), LEAD = mat('flatRoof', '#77787a');
 const GREEN = mat('trim', '#3c5247'), OAK = mat('trim', '#6b4329'), IRON = mat('trim', '#1f2122'), DARK = mat('trim', '#2a2c2f');
@@ -21,22 +20,6 @@ export function buildStetson(ctx: LandmarkContext): LandmarkResult {
   k.block([[IN_W, S1], [IN_W, N1], [IN_E, N1], [IN_E, S1]], FOOT, EAVE);
   return k.finish();
 }
-
-/** The whole outline: old hall in detail, library as the plain building. */
-export const stetson: Landmark = {
-  osmId: '214110547', name: 'Stetson Hall',
-  build(ctx) {
-    const r = buildStetson(ctx), rest = new BuildingMeshes(ctx.far), d = ctx.data;
-    addBuilding(rest, { ...d, parts: d.parts.filter((_, i) => [3, 4, 5, 6, 11, 12, 13].includes(i)), spikes: d.spikes.filter((s) => s[0] > 95), look: d.look && { ...d.look, wallColour: '#8d8e90', features: d.look.features.filter((f) => f === 'glass wall') } }, ctx.ground);
-    if (ctx.far) addTo(r, 'stoneWall', rest.one);
-    else {
-      for (const [kind, b] of rest.parts) addTo(r, kind, b);
-      addTo(r, 'caster', rest.shell);
-      r.collision.push({ positions: new Float32Array(rest.shell.positions), indices: new Uint32Array(rest.shell.indices), surface: 'concrete' });
-    }
-    return r;
-  },
-};
 
 const plain: SashOptions = { frame: WHITE, reveal: WHITE, deep: 0.14, panes: [4, 4], casing: { mat: WHITE, wide: 0.08 }, sill: STONE };
 const win = (f: Elevation, c: number, y: number, w: number, h: number, panes: P = [4, 4], key = true) => { f.sash(c, y, w, h, { ...plain, panes, lintel: key ? { mat: BRICK, high: 0.36, splay: 0.14, proud: 0.03 } : undefined }); if (key && !f.kit.far) f.relief(STONE, [[c - 0.09, y + h + 0.08], [c + 0.09, y + h + 0.08], [c + 0.14, y + h + 0.46], [c - 0.14, y + h + 0.46]], 0, 0.09); };
