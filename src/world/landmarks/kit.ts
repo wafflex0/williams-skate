@@ -166,6 +166,23 @@ export class Model {
       if (o.hit) this.hit(o.hit, v);
     }
   }
+  /** Paving laid over the ground, following its slope in one-metre pieces, with a kerb round the edge. */
+  paved(paint: Paint, poly: P2[], f: Frame, h: Plane, surface: Surface = 'concrete') {
+    const local = poly.map((p) => f.local(p)), lo = (k: 0 | 1) => Math.min(...local.map((p) => p[k])), hi = (k: 0 | 1) => Math.max(...local.map((p) => p[k])), size = this.one ? 6 : 1;
+    for (let s = Math.floor(lo(0)); s < hi(0); s += size) for (let d = Math.floor(lo(1)); d < hi(1); d += size) {
+      let c = wound(poly);
+      for (const side of [(p: P2) => s - f.local(p)[0], (p: P2) => f.local(p)[0] - s - size, (p: P2) => d - f.local(p)[1], (p: P2) => f.local(p)[1] - d - size]) c = clip(c, side);
+      if (c.length > 2 && Math.abs(area(c)) > 1e-3) this.cap(paint, c, h, true, { hit: surface });
+    }
+    const p = wound(poly);
+    p.forEach((_, i) => {
+      const e = Frame.edge(p, i), n = Math.max(1, Math.ceil(e.len));
+      for (let k = 0; k < n; k++) {
+        const a = e.flat((e.len * k) / n, 0), b = e.flat((e.len * (k + 1)) / n, 0), q: V3[] = [[a[0], h(...a) - 0.7, a[1]], [b[0], h(...b) - 0.7, b[1]], [b[0], h(...b), b[1]], [a[0], h(...a), a[1]]];
+        this.face(paint, q); this.hit(surface, q);
+      }
+    });
+  }
   /** What stops the skater and throws the shadow, without being drawn. */
   mass(poly: P2[], lo: number, hi: Height, hit: Surface | null = 'concrete') { this.prism(null, null, poly, lo, hi, { cast: true, hit: hit ?? undefined }); }
 
