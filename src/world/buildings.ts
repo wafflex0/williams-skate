@@ -23,7 +23,7 @@ export class BuildingMeshes {
   get(kind: WorldKind): MeshBuilder {
     let b = this.parts.get(kind);
     if (!b) this.parts.set(kind, (b = this.far && kind !== 'trim' ? new MeshBuilder(this.one) : new MeshBuilder()));
-    if (this.far && kind === 'glass') b.tint = [0.03, 0.055, 0.08];
+    if (this.far && (kind === 'glass' || kind === 'sash')) b.tint = [0.03, 0.055, 0.08];
     return b;
   }
 }
@@ -107,7 +107,7 @@ export function addBuilding(out: BuildingMeshes, d: BuildingData, ground: Campus
   const c = palette(d);
   const paint = (kind: WorldKind, hex: string) => { const b = out.get(kind); b.tint = linear(hex); return b; };
   // Pale concrete buildings share the stone wall, painted: plain `concrete` belongs to the ground.
-  const walls = paint(d.wall === 'concrete' || d.wall === 'glass' ? 'stoneWall' : d.wall, c.wall), trim = paint('trim', c.trim), glass = out.get('glass');
+  const walls = paint(d.wall === 'concrete' || d.wall === 'glass' ? 'stoneWall' : d.wall, c.wall), trim = paint('trim', c.trim), glass = out.get('glass'), sash = out.get('sash');
   const slate = paint('slateRoof', c.roof), tar = paint('flatRoof', d.look && d.roof === 'flat' ? c.roof : '#a3a29d');
   const storeys = d.look?.storeys ? Math.max(1, Math.floor(d.look.storeys)) : 0;
   const buried = (self: RoofPart, x: number, z: number, y: number) => parts.some((q) => q !== self && inside(q.p, x, z) && roofAt(q, x, z) > y);
@@ -271,9 +271,9 @@ export function addBuilding(out: BuildingMeshes, d: BuildingData, ground: Campus
         if (door && y < foot + 2.4 && Math.hypot(x - door.x, z - door.z) < door.half + w) continue;
         if (buried(part, x + o[0] * 0.4, z + o[1] * 0.4, y)) continue;
         const quad = (m: MeshBuilder, half: number, lo: number, hi: number, d0: number) =>
-          upright(m, [x - dx * half + o[0] * d0, z - dz * half + o[1] * d0], [x + dx * half + o[0] * d0, z + dz * half + o[1] * d0], lo, hi, lo, hi, 0, lo);
+          upright(m, [x - dx * half + o[0] * d0, z - dz * half + o[1] * d0], [x + dx * half + o[0] * d0, z + dz * half + o[1] * d0], lo, hi, lo, hi, -half, (lo + hi) / 2);
         quad(trim, w / 2 + 0.11, y - 0.14, y + h + 0.11, 0.03);
-        quad(glass, w / 2, y, y + h, 0.06);
+        quad(w < 2 && !pointed ? sash : glass, w / 2, y, y + h, 0.06);
         if (pointed) for (const [m, half, lo, hi, d0] of [[trim, w / 2 + 0.11, y + h, y + h + 1.15, 0.03], [glass, w / 2, y + h, y + h + 0.95, 0.06]] as const)
           flatFace(m, [[x - dx * half + o[0] * d0, lo, z - dz * half + o[1] * d0], [x + dx * half + o[0] * d0, lo, z + dz * half + o[1] * d0], [x + o[0] * d0, hi, z + o[1] * d0]], [o[0], 0, o[1]]);
       }
@@ -287,7 +287,7 @@ const houseRoofs = ['#4b4f56', '#5a5048', '#3c3e43', '#5f5a55'];
 /** Colours from the evidence file, or for ordinary houses an assumed one that never changes between visits. */
 function palette(d: BuildingData) {
   // Tan brick, as photographed (loc.gov/item/2019690369); the map drawing shows it too red.
-  if (d.name === 'Hopkins Hall') return { wall: '#b5834f', roof: '#50565c', trim: '#c9c0ae' };
+  if (d.name === 'Hopkins Hall') return { wall: '#ae7447', roof: '#50565c', trim: '#c9c0ae' };
   if (d.look) return { wall: d.look.wallColour, roof: d.look.roofColour, trim: d.look.trimColour };
   const k = Math.abs(Math.round(d.x * 7 + d.z * 13));
   return { wall: d.wall === 'clapboard' ? houseWalls[k % 8] : '#9a5240', roof: houseRoofs[k % 4], trim: '#ece8de' };

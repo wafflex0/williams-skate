@@ -455,6 +455,41 @@ export type Finish = keyof typeof finishes;
 export const finishNames = Object.keys(finishes) as Finish[];
 export const finish = (name: Finish): THREE.MeshStandardMaterial => finishes[name]();
 
+/**
+ * Panes of an ordinary window in one quad: sash bars, a room behind, and blinds let down to different heights.
+ * UVs in metres from the middle of the window.
+ */
+export function sashWindow(): THREE.MeshStandardMaterial {
+  const key = 'sash', old = cache.get(key);
+  if (old) return old;
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.06, envMapIntensity: 3 });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.tNoise = { value: noiseTexture() };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${VERT_HEAD}`).replace('#include <project_vertex>', VERT);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec3 vArtPos, vArtN; varying vec2 vArtUv; uniform sampler2D tNoise; float sashBar;`)
+      .replace('#include <map_fragment>', `{
+        vec2 e = abs(vArtUv), fw = max(fwidth(vArtUv), vec2(1e-4));
+        float line = max(1.0 - smoothstep(0.018, 0.018 + fw.x, e.x), 1.0 - smoothstep(0.026, 0.026 + fw.y, e.y));
+        sashBar = line * min(1.0, 0.03 / max(fw.x, fw.y));
+        vec3 mid = vArtPos + normalize(vec3(vArtN.z, 0.0, -vArtN.x)) * vArtUv.x; mid.y -= vArtUv.y;   // same for the whole window
+        float r = fract(sin(dot(floor(mid * 2.0 + 0.25), vec3(12.9, 78.2, 37.7))) * 43758.5453);
+        float blind = smoothstep(0.0, fw.y + 0.01, vArtUv.y - (0.85 - r * 1.5)) * step(0.35, r);
+        vec3 room = mix(vec3(0.012, 0.014, 0.016), vec3(0.030, 0.026, 0.020), r);
+        diffuseColor.rgb = mix(mix(room, vec3(0.20, 0.19, 0.165), blind), vec3(0.42, 0.40, 0.36), sashBar);
+      }`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, 0.75, sashBar);')
+      .replace('#include <normal_fragment_maps>', `{
+        vec4 w = texture2D(tNoise, vec2(vArtPos.x + vArtPos.z, vArtPos.y) / 9.0);
+        normal = normalize(normal + (w.xyz - 0.5) * 0.05);
+      }`);
+  };
+  m.customProgramCacheKey = () => 'art:sash';
+  cache.set(key, m);
+  return m;
+}
+
 /** Window glass: dark room behind, sky reflection in front, each pane very slightly out of true. */
 export function glass(tint: THREE.ColorRepresentation = 0x1a2024): THREE.MeshStandardMaterial {
   const key = `glass${new THREE.Color(tint).getHexString()}`;

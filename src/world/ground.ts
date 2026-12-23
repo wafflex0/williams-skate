@@ -17,13 +17,12 @@ export class CampusGround implements Ground {
   readonly rows: number;
   readonly heights: Float32Array;
   private readonly tile: number;
-  /** The same half-metre kinds as `fine`, by tile number, for lookups that must not make strings. */
+  /** Half-metre surface kinds and one-metre green classes, by tile number. */
   private readonly kindsOf: (Uint8Array | undefined)[];
+  private readonly greensOf: (Uint8Array | undefined)[] = [];
   private readonly across: number;
   /** For each 2 m square with a surface edge: 256 bits, one per 1/8 m, set where it is green. */
   private readonly edges: { at: Int32Array; bits: Uint8Array; across: number }[] = [];
-  private readonly fine = new Map<string, Uint8Array>();
-  private readonly green = new Map<string, Uint8Array>();
   private readonly cover = new Map<number, number[][]>();
   private readonly greens: Green[];
   private readonly surfaces: Surface[];
@@ -46,11 +45,10 @@ export class CampusGround implements Ground {
     for (const t of world.tiles) {
       const id = (t.tz - Math.min(...zs)) * this.across + t.tx - Math.min(...xs);
       this.kindsOf[id] = t.fine;
+      this.greensOf[id] = t.green;
       this.edges[id] = edgeBits(t, tile / world.campus.square);
       const c0 = (t.tx * tile - this.x0) / cell, r0 = (t.tz * tile - this.z0) / cell;
       for (let r = 0; r <= n; r++) this.heights.set(t.heights.subarray(r * (n + 1), (r + 1) * (n + 1)), (r0 + r) * this.cols + c0);
-      this.fine.set(`${t.tx},${t.tz}`, t.fine);
-      this.green.set(`${t.tx},${t.tz}`, t.green);
     }
     // Squares drawn as two triangles must also be rolled on as two triangles: put their inner corners on them.
     const h = this.heights, w = this.cols, m = tile / world.campus.square;
@@ -70,17 +68,16 @@ export class CampusGround implements Ground {
     }
   }
 
-  has(x: number, z: number): boolean {
-    return this.fine.has(`${Math.floor(x / this.tile)},${Math.floor(z / this.tile)}`);
+  /** Which tile a point is on: a place in the tile lists, or -1 off the map. Makes no strings, as it is called millions of times. */
+  private tileAt(x: number, z: number): number {
+    const c = Math.floor((x - this.x0) / this.tile), r = Math.floor((z - this.z0) / this.tile);
+    return c < 0 || r < 0 || c >= this.across ? -1 : r * this.across + c;
   }
 
+  has(x: number, z: number): boolean { return this.kindsOf[this.tileAt(x, z)] !== undefined; }
+
   /** Quick test for grass and other green ground, true only on the map. */
-  isGreen(x: number, z: number): boolean {
-    const u = (x - this.x0) / this.tile, v = (z - this.z0) / this.tile, c = Math.floor(u), r = Math.floor(v);
-    if (c < 0 || r < 0 || c >= this.across) return false;
-    const f = this.kindsOf[r * this.across + c], n = this.tile * 2;
-    return !!f && f[Math.floor((v - r) * n) * n + Math.floor((u - c) * n)] === 0;
-  }
+  isGreen(x: number, z: number): boolean { return this.has(x, z) && this.kindAt(x, z) === 0; }
 
   /** Like isGreen, but exact to an eighth of a metre: true to the drawn edges of paths and streets. */
   isGreenExact(x: number, z: number): boolean {
@@ -96,23 +93,24 @@ export class CampusGround implements Ground {
 
   /** Hands over each tile's half-metre surface kinds and one-metre green classes. */
   eachTile(f: (tx: number, tz: number, fine: Uint8Array, green: Uint8Array) => void) {
-    for (const [k, fine] of this.fine) { const [tx, tz] = k.split(',').map(Number); f(tx, tz, fine, this.green.get(k)!); }
+    const c0 = Math.round(this.x0 / this.tile), r0 = Math.round(this.z0 / this.tile);
+    this.kindsOf.forEach((fine, i) => { if (fine) f(c0 + (i % this.across), r0 + Math.floor(i / this.across), fine, this.greensOf[i]!); });
   }
 
   kindAt(x: number, z: number): number {
-    const tx = Math.floor(x / this.tile), tz = Math.floor(z / this.tile);
-    const f = this.fine.get(`${tx},${tz}`);
+    const f = this.kindsOf[this.tileAt(x, z)];
     if (!f) return 0;
-    const n = this.tile * 2;
-    return f[Math.min(n - 1, Math.floor((z - tz * this.tile) * 2)) * n + Math.min(n - 1, Math.floor((x - tx * this.tile) * 2))];
+    const n = this.tile * 2, u = (x - this.x0) / this.tile, v = (z - this.z0) / this.tile;
+    return f[Math.min(n - 1, Math.floor((v - Math.floor(v)) * n)) * n + Math.min(n - 1, Math.floor((u - Math.floor(u)) * n))];
   }
 
   /** The kind of green at a point, or null on pavement, gravel, water and off the map. */
   greenAt(x: number, z: number): Green | null {
     if (this.kindAt(x, z) !== 0) return null;
-    const tx = Math.floor(x / this.tile), tz = Math.floor(z / this.tile);
-    const g = this.green.get(`${tx},${tz}`);
-    return g ? this.greens[g[Math.floor(z - tz * this.tile) * this.tile + Math.floor(x - tx * this.tile)]] : null;
+    const g = this.greensOf[this.tileAt(x, z)];
+    if (!g) return null;
+    const n = this.tile, u = (x - this.x0) / n, v = (z - this.z0) / n;
+    return this.greens[g[Math.floor((v - Math.floor(v)) * n) * n + Math.floor((u - Math.floor(u)) * n)]];
   }
 
   surfaceAt(x: number, z: number): Surface { return this.surfaces[this.kindAt(x, z)]; }
