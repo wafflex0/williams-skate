@@ -16,7 +16,7 @@ import { Places } from './places';
 import { clock, Run } from './run';
 import { SafeStart, type Start } from './safe';
 import { howSheet, icon, settingSheet, slider, toggle, trickSheet, type SettingRow } from './sheets';
-import { CAMERA, DEFAULTS, loadSettings, recall, remember, saveSettings, sound, type Settings } from './store';
+import { CAMERA, DEFAULTS, loadSettings, recall, remember, saveSettings, sound } from './store';
 
 /** The parts of the running game the home screen needs. */
 export interface Game {
