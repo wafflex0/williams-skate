@@ -55,8 +55,10 @@ class Field {
   private n: number;
   private last = new THREE.Vector3(1e9, 0, 0);
   private heading = 1e9;
+  /** Cells still to be planted after a jump. */
+  private pending = false;
 
-  constructor(private ring: Ring, private at: GroundAt, mat: THREE.Material, base: THREE.BufferGeometry) {
+  constructor(private ring: Ring, private at: GroundAt, private mat: THREE.Material, base: THREE.BufferGeometry) {
     this.n = Math.ceil((ring.outer * 2) / ring.spacing) + 2;
     const N = this.n * this.n, g = new THREE.InstancedBufferGeometry();
     g.setIndex(base.index);
@@ -81,27 +83,37 @@ class Field {
     L[o + 3] = 0;
     if (!g) return;
     const wild = g.verge ?? 0;
-    const density = kind === 'grass' ? g.grass : kind === 'leaves' ? g.leaves : g.flowers ?? g.grass * Math.max(0, wild - 0.25) * 0.9;
+    const density = kind === 'grass' ? g.grass : kind === 'leaves' ? g.leaves * (1 - 0.75 * wild) : (g.flowers ?? g.grass * Math.max(0, wild - 0.25) * 0.9) * 0.55;
     if (hash(wi, wj, 3) >= density) return;
     L[o] = x; L[o + 1] = g.y; L[o + 2] = z; L[o + 3] = 0.75 + hash(wi, wj, 4) * 0.5;
     L[o + 4] = hash(wi, wj, 5); L[o + 5] = kind === 'leaves' ? hash(wi, wj, 6) : wild; L[o + 6] = g.sx ?? 0; L[o + 7] = g.sz ?? 0;
   }
 
-  update(eye: THREE.Vector3, yaw: number, halfView: number) {
-    const { spacing: s, inner, outer } = this.ring, n = this.n;
+  /** Shorten or restore the ring; costs nothing. */
+  reach(share: number) {
+    const v = (this.mat.userData.ring as THREE.Vector2), want = Math.max(this.ring.inner + 0.1, this.ring.outer * share);
+    if (v.y !== want) { v.y = want; this.heading = 1e9; }
+  }
+  /** Returns how many cells were planted, or -1 if there was nothing to do. */
+  update(eye: THREE.Vector3, yaw: number, halfView: number, budget: number): number {
+    const { spacing: s, inner } = this.ring, n = this.n, outer = (this.mat.userData.ring as THREE.Vector2).y, given = budget;
     const turned = Math.abs(Math.atan2(Math.sin(yaw - this.heading), Math.cos(yaw - this.heading)));
-    if (this.last.distanceTo(eye) < Math.max(s, outer * 0.02) && turned < 0.06) return;
+    if (!this.pending && this.last.distanceToSquared(eye) < Math.max(s, outer * 0.02) ** 2 && turned < 0.06) return -1;
+    this.pending = false;
     this.last.copy(eye);
     this.heading = yaw;
     const i0 = Math.floor(eye.x / s) - (n >> 1), j0 = Math.floor(eye.z / s) - (n >> 1);
     const mod = (v: number) => ((v % n) + n) % n;
     const L = this.live, A = this.a.array as Float32Array, B = this.b.array as Float32Array;
     // a wedge a little wider than the view, starting behind the camera
-    const fx = -Math.sin(yaw), fz = -Math.cos(yaw), wide = Math.cos(Math.min(Math.PI, halfView + 0.14)), back = 0.6;
+    const fx = -Math.sin(yaw), fz = -Math.cos(yaw), wide = Math.cos(Math.min(Math.PI, halfView + 0.24)), back = 0.6;
     let k = 0;
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const c = j * n + i, wi = i0 + mod(i - i0), wj = j0 + mod(j - j0), o = c * 8;
+      const cx = (wi + 0.5) * s - eye.x, cz = (wj + 0.5) * s - eye.z;
+      if (cx * cx + cz * cz > (outer + s) * (outer + s)) continue;
       if (this.cells[c * 2] !== wi || this.cells[c * 2 + 1] !== wj) {
+        if (budget-- <= 0) { this.pending = true; continue; }
         this.cells[c * 2] = wi; this.cells[c * 2 + 1] = wj;
         this.plant(wi, wj, o);
       }
@@ -115,7 +127,9 @@ class Field {
     }
     (this.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount = k;
     this.mesh.visible = k > 0;
-    for (const at of [this.a, this.b]) { at.clearUpdateRanges(); at.addUpdateRange(0, k * 4); at.needsUpdate = true; }
+    this.a.clearUpdateRanges(); this.a.addUpdateRange(0, k * 4); this.a.needsUpdate = true;
+    this.b.clearUpdateRanges(); this.b.addUpdateRange(0, k * 4); this.b.needsUpdate = true;
+    return given - Math.max(0, budget);
   }
 }
 
@@ -196,36 +210,40 @@ const BLADES = /* glsl */`
   vTint = mix(green * mix(0.92, 0.44, close), tip, t * (1.46 - 0.46 * t)) * (0.90 + 0.20 * blade.w) * (0.86 + 0.28 * patchy.g);`;
 const LEAVES = /* glsl */`
   float a0 = aB.x * 6.2831853, c0 = cos(a0), s0 = sin(a0), r1 = fract(aB.x * 57.31), r2 = fract(aB.x * 91.7);
-  float fade = aA.w * smoothstep(uRing.y, uRing.y * 0.75, distance(cameraPosition.xz, aA.xz));
+  float fade = aA.w * (0.65 + 0.6 * r2) * smoothstep(uRing.y, uRing.y * 0.75, distance(cameraPosition.xz, aA.xz));
   vec3 q = position; q.y += (abs(q.x) * (0.25 + r1 * 0.6) + q.z * (r2 - 0.5) * 0.6) + 0.004;
   vec3 transformed = vec3(c0 * q.x + s0 * q.z, q.y, c0 * q.z - s0 * q.x) * fade + aA.xyz;
   vSuv = (uv + vec2(floor(aB.y * 2.0), floor(fract(aB.y * 2.0) * 2.0))) * 0.5;
-  vec3 fall = mix(vec3(0.62, 0.15, 0.05), vec3(0.85, 0.50, 0.10), r1);
+  vec3 fall = mix(vec3(0.62, 0.15, 0.05), vec3(0.80, 0.42, 0.10), r1);
   vTint = mix(fall, vec3(0.45, 0.24, 0.10), step(0.72, r2)) * 1.6; vThrough = 0.35;`;
 const FLOWERS = /* glsl */`
+  // three stems to a plant, each with its own head size
+  float sprig = floor(position.z * 0.5), kind01 = position.z - sprig * 2.0, own = fract(aB.x * 13.7 + sprig * 0.377);
+  vec2 apart = sprig < 0.5 ? vec2(0.0) : vec2(cos(own * 6.283), sin(own * 6.283)) * (0.05 + 0.07 * own);
   float dist = distance(cameraPosition.xz, aA.xz), r1 = fract(aB.x * 57.31), r2 = fract(aB.x * 91.7);
-  float tall = step(0.58, r1), size = (tall > 0.5 ? 0.19 : 0.068) * aA.w;
-  float h = mix(0.18, 0.46, aB.y) * (0.8 + 0.5 * r2) * aA.w * smoothstep(uRing.y, uRing.y * 0.75, dist);
-  vec3 root = vec3(aA.x, aA.y, aA.z);
+  float tall = step(0.70, r1), size = (tall > 0.5 ? 0.13 : 0.050) * aA.w * (0.62 + 0.75 * own) * (1.0 + 0.5 * smoothstep(4.0, 16.0, dist));
+  float h = mix(0.18, 0.46, aB.y) * (0.62 + 0.3 * r2 + 0.36 * own) * aA.w * smoothstep(uRing.y, uRing.y * 0.75, dist);
+  vec3 root = vec3(aA.x + apart.x, aA.y, aA.z + apart.y);
   vec2 toCam = normalize(cameraPosition.xz - aA.xz); vec3 side = vec3(toCam.y, 0.0, -toCam.x);
   vec3 up = tall > 0.5 ? vec3(0.0, 1.0, 0.0) : normalize(vec3(-toCam.x * 0.75, 0.66, -toCam.y * 0.75));
-  float head = position.z, lift = head > 0.5 ? h : h * position.y;
-  vec3 local = head > 0.5 ? side * position.x * size + up * (position.y - (tall > 0.5 ? 0.35 : 0.5)) * size : side * position.x * 0.004;
+  float head = kind01, lift = head > 0.5 ? h : h * position.y;
+  vec3 local = head > 0.5 ? side * position.x * size + up * (position.y - (tall > 0.5 ? 0.35 : 0.5)) * size : side * position.x * (0.0028 + 0.0007 * dist) * (1.0 - 0.4 * position.y);
   vec3 pushed = part(root, lift);
   #define BLOW(T) vec3(wind(aA.xz, T) * lift * 0.8, lift).xzy
   vec3 transformed = root + local + BLOW(uTime) + pushed;
   #define MOTION_POS root + local + BLOW(uTimeWas) + pushed
-  vSuv = head > 0.5 ? vec2((uv.x + floor(tall > 0.5 ? 4.0 + r2 * 3.99 : r2 * 3.99)) / 8.0, uv.y) : vec2(-1.0);
+  vSuv = head > 0.5 ? vec2((uv.x + floor(tall > 0.5 ? 4.0 + r2 * 2.2 : r2 * 3.4)) / 8.0, uv.y) : vec2(-1.0);
   vNormal = normalMatrix * normalize(vec3(toCam.x, 1.2, toCam.y));
   vTint = vec3(1.0); vThrough = 0.4;`;
 
 function material(r: Ring, broad: number) {
-  const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
+  const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), ring = new THREE.Vector2(r.spacing, r.outer);
+  m.userData.ring = ring;
   m.defines = { FOLIAGE: '', BROAD: broad.toFixed(3), ...(r.inner ? { INNER: r.inner.toFixed(2) } : {}) };
   const body_ = r.kind === 'grass' ? BLADES : r.kind === 'leaves' ? LEAVES : FLOWERS, sprite = r.kind !== 'grass';
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, {
-      uTime: time, uTimeWas: timeWas, uBody: body, uSunDir: { value: sunDirection }, uRing: { value: new THREE.Vector2(r.spacing, r.outer) },
+      uTime: time, uTimeWas: timeWas, uBody: body, uSunDir: { value: sunDirection }, uRing: { value: ring },
       tNoise: { value: noiseTexture() }, tMap: { value: r.kind === 'leaves' ? leafMap : flowerMap },
     });
     sh.vertexShader = sh.vertexShader
@@ -234,9 +252,9 @@ function material(r: Ring, broad: number) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vTint; varying float vThrough; ${sprite ? 'varying vec2 vSuv; uniform sampler2D tMap;' : ''}`)
       .replace('#include <map_fragment>', sprite ? /* glsl */`
-        vec4 tx = vSuv.x < 0.0 ? vec4(0.05, 0.11, 0.02, 1.0) : texture2D(tMap, vSuv);
+        vec4 tx = vSuv.x < 0.0 ? vec4(0.10, 0.21, 0.04, 1.0) : texture2D(tMap, vSuv);
         vec2 fw = fwidth(vSuv) * vec2(${r.kind === 'leaves' ? '512.0, 512.0' : '1024.0, 128.0'});
-        if (tx.a * (1.0 + 0.35 * clamp(log2(max(fw.x, fw.y)), 0.0, 4.0)) < 0.42) discard;
+        if (tx.a * (1.0 + ${r.kind === 'leaves' ? '0.35' : '(vSuv.x > 0.5 ? 0.12 : 0.35)'} * clamp(log2(max(fw.x, fw.y)), 0.0, 4.0)) < 0.42) discard;
         diffuseColor.rgb = tx.rgb * vTint;` : 'diffuseColor.rgb = vTint;')
       .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1.0 + vec3(1.55, 1.35, 0.55) * vThrough;');
@@ -260,10 +278,17 @@ export class Scatter {
     // A leaf folded along its midrib; a stem and a head
     const leaf = new THREE.PlaneGeometry(0.09, 0.09, 2, 1).rotateX(-Math.PI / 2);
     const flower = new THREE.BufferGeometry();
-    flower.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0, 1, 0.5, 0, 1, 0.5, 1, 1, -0.5, 1, 1], 3));
-    flower.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: 21 }, (_, i) => +(i % 3 === 1)), 3));
-    flower.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 0, 1], 2));
-    flower.setIndex([0, 1, 2, 3, 4, 5, 3, 5, 6]);
+    const fp: number[] = [], fu: number[] = [], fi: number[] = [];
+    for (let k = 0; k < 3; k++) { // z = 2 * sprig, + 1 on the head
+      const o = k * 8, s = k * 2, h = s + 1;
+      fp.push(-1, 0, s, 1, 0, s, 1, 1, s, -1, 1, s, -0.5, 0, h, 0.5, 0, h, 0.5, 1, h, -0.5, 1, h);
+      fu.push(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 0, 1);
+      fi.push(o, o + 1, o + 2, o, o + 2, o + 3, o + 4, o + 5, o + 6, o + 4, o + 6, o + 7);
+    }
+    flower.setAttribute('position', new THREE.Float32BufferAttribute(fp, 3));
+    flower.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: fp.length }, (_, i) => +(i % 3 === 1)), 3));
+    flower.setAttribute('uv', new THREE.Float32BufferAttribute(fu, 2));
+    flower.setIndex(fi);
     const list: [Ring, number, THREE.BufferGeometry][] = [
       [{ kind: 'grass', inner: 0, outer: r0, spacing: s0 }, 1, fan(q.grassBlades, true)],
       [{ kind: 'grass', inner: r0, outer: r1, spacing: s1 }, (s1 / s0) * 0.95, fan(q.grassBlades, false)],
@@ -274,14 +299,30 @@ export class Scatter {
     this.fields = list.filter(([r]) => r.outer > r.inner).map(([r, broad, geo]) => new Field(r, this.at, material(r, broad), geo));
     for (const f of this.fields) this.group.add(f.mesh);
   }
+  /** Cells planted by the last update, for the hitch log. */
+  planted = 0;
+  private turn = 0;
+  private lastEye = new THREE.Vector3(1e9, 0, 0);
+  private look = new THREE.Vector3();
+
   update(camera: THREE.PerspectiveCamera, now = performance.now() / 1000, skater?: THREE.Vector3) {
     const t = now % 1000;
     timeWas.value = Math.abs(t - time.value) < 0.2 ? time.value : t;
     time.value = t;
     if (skater) body.value.copy(skater);
-    const f = camera.getWorldDirection(new THREE.Vector3());
+    const f = camera.getWorldDirection(this.look);
     const half = f.y < -0.75 ? Math.PI : Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect / Math.max(0.3, Math.sqrt(1 - f.y * f.y)));
     const yaw = Math.atan2(-f.x, -f.z);
-    for (const p of this.fields) p.update(camera.position, yaw, half);
+    const eye = camera.position, jumped = this.lastEye.distanceToSquared(eye) > 36;
+    this.lastEye.copy(eye);
+    this.planted = 0;
+    this.fields[2]?.reach(quality.now.grassFar);
+    const run = (i: number) => { const k = this.fields[i].update(eye, yaw, half, jumped ? 1e9 : 2500); this.planted += Math.max(0, k); return k >= 0; };
+    // After a jump everything at once. Otherwise the nearest ring every frame and one of the others, by turns.
+    if (jumped) for (let i = 0; i < this.fields.length; i++) run(i);
+    else {
+      run(0);
+      for (let k = 1; k < this.fields.length; k++) { this.turn = (this.turn % (this.fields.length - 1)) + 1; if (run(this.turn)) break; }
+    }
   }
 }

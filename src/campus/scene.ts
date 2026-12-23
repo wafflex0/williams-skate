@@ -27,7 +27,10 @@ export function buildCampus(renderer: THREE.WebGLRenderer, level: CampusLevel): 
   return {
     scene,
     sky,
-    dressing: [planting.group, forest.group, scatter.group, furniture.group],
+    // through Hopkins Hall Drive and past the chapel
+    tour: ([[34, 72], [39, 46], [45, 20], [53, -8], [58, -20]] as const).map(([x, z]) => [x, level.ground.heightAt(x, z) + 1.7, z]),
+    layers: [['grass, leaves and flowers', scatter.group], ['planting', planting.group], ['trees and bushes', forest.group], ['furniture', furniture.group]],
+    busy: () => (scatter.planted > 1200 ? `planted ${scatter.planted} grass cells` : ''),
     frame(focus, camera, time) {
       sky.follow(focus, camera);
       planting.update(camera, time);

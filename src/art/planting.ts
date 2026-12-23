@@ -91,6 +91,7 @@ export class Planting {
   private q: THREE.InstancedBufferAttribute;
   private last = new THREE.Vector3(1e9, 0, 0);
   private look = new THREE.Vector3();
+  private dir = new THREE.Vector3();
   private seed = 97;
   private rnd = () => ((this.seed = (this.seed * 16807) % 2147483647) / 2147483647);
 
@@ -195,7 +196,7 @@ export class Planting {
     const t = now % 1000;
     clockWas.value = Math.abs(t - clock.value) < 0.2 ? clock.value : t;
     clock.value = t;
-    const f = camera.getWorldDirection(new THREE.Vector3());
+    const f = camera.getWorldDirection(this.dir);
     if (camera.position.distanceToSquared(this.last) < 0.25 && f.dot(this.look) > 0.998) return;
     this.last.copy(camera.position);
     this.look.copy(f);

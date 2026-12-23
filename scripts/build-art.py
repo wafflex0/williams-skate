@@ -41,13 +41,13 @@ def arr(im): return np.asarray(im).astype(np.float32) / 255
 def img(a): return Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8))
 
 
-def save(name, color, nra, q=82, alpha=None):
+def save(name, color, nra, q=68, alpha=None):
     """alpha: occlusion in the texture's own crevices, or for metal how metallic each spot is."""
     im = img(color)
     if alpha is not None:
         im.putalpha(img(np.maximum(alpha, 0.08)))
-    im.save(f'{OUT}/{name}.webp', quality=q, alpha_quality=55, method=6, exact=True)
-    img(nra).save(f'{OUT}/{name}_n.jpg', quality=78, subsampling=0, optimize=True)
+    im.save(f'{OUT}/{name}.webp', quality=q, alpha_quality=30, method=6, exact=True)
+    img(nra).save(f'{OUT}/{name}_n.jpg', quality=66, subsampling=0, optimize=True)
 
 
 def blur_wrap(a, r):
@@ -65,6 +65,7 @@ MATERIALS = {
     'paving':   ('short_bricks_floor', 1024, (134, 98, 84), 0.85, 1.0, 0.2),
     'brick':    ('red_brick', 1024, (132, 78, 64), 0.9, 0.95, 0.4),
     'stone':    ('marble_01', 1024, (193, 184, 166), 0.65, 1.0, 0.2),
+    'roughstone': ('stone_brick_wall_001', 1024, (140, 136, 128), 0.45, 1.1, 0.5),
     'slate':    ('grey_roof_tiles_02', 1024, (104, 108, 114), 0.9, 1.0, 0.3),
     'shingle':  ('grey_roof_01', 1024, (100, 97, 94), 0.8, 1.0, 0.4),
     'wood':     ('plywood', 1024, (176, 141, 99), 0.85, 1.1, 0.3),
@@ -299,25 +300,6 @@ def conifer():
     img(bleed(c, np.array([.2, .24, .14]))).save(f'{OUT}/conifer.webp', quality=84, method=6)
 
 
-def grass():
-    d = tex('grass_medium_01', 'Diffuse', 1024)
-    a = tex('grass_medium_01', 'Alpha', 1024, 'png').convert('L')
-    d.putalpha(a)
-    # photographed tufts along the bottom of the atlas
-    cuts = [(205, 765, 510, 905), (590, 770, 800, 880), (235, 910, 505, 1015), (585, 895, 800, 1015)]
-    out = np.zeros((128, 1024, 4), np.float32)
-    for i, box in enumerate(cuts):
-        im = d.crop(box)
-        k = min(250 / im.width, 126 / im.height)
-        im = im.resize((int(im.width * k), int(im.height * k)), Image.LANCZOS)
-        cell = Image.new('RGBA', (256, 128))
-        cell.paste(im, ((256 - im.width) // 2, 128 - im.height))
-        out[:, i * 256:(i + 1) * 256] = arr(cell)
-    al = out[..., 3:]; mean = (out[..., :3] * al).sum((0, 1)) / al.sum()
-    out[..., :3] = out[..., :3] * al + mean * (1 - al)
-    img(out).save(f'{OUT}/grasstuft.webp', quality=86, method=6)
-
-
 # ---- sky
 
 def read_hdr(path):
@@ -375,7 +357,7 @@ def skater():
 
 
 jobs = {**{k: (lambda k=k: material(k)) for k in MATERIALS}, 'clapboard': clapboard, 'metal': metal, 'leafcards': leaves_atlas,
-        'conifer': conifer, 'grasstuft': grass, 'sky': sky, 'skater': skater}
+        'conifer': conifer, 'sky': sky, 'skater': skater}
 for name, job in jobs.items():
     if not ONLY or name in ONLY:
         job(); print(name, flush=True)

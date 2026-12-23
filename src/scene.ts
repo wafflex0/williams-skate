@@ -8,15 +8,19 @@ import { Planting, type Zone } from './art/planting';
 import { Scatter, type Ground } from './art/scatter';
 import { buildSky, type SkyRig } from './art/sky';
 import { Props } from './art/props';
-import { crownRadius, Forest, type TreeKind, type TreeSpec } from './art/trees';
+import { canopy, Forest, type TreeKind, type TreeSpec } from './art/trees';
 
 export interface World {
   scene: THREE.Scene;
   sky: SkyRig;
-  /** Trees, grass and furniture, which the level's own warm-up leaves out. */
-  dressing: THREE.Object3D[];
   /** Call once per frame before drawing. */
   frame(focus: THREE.Vector3, camera: THREE.PerspectiveCamera, time?: number): void;
+  /** Camera route of the benchmark, eye height, about 100 m. */
+  tour: [number, number, number][];
+  /** Things the benchmark hides one by one to time them. */
+  layers: [string, THREE.Object3D][];
+  /** What the last frame call did, for the hitch log. */
+  busy(): string;
 }
 
 const PATH: [number, number] = [26.2, 29.0]; // the walk through the lawn
@@ -69,13 +73,7 @@ function buildParkScene(renderer: THREE.WebGLRenderer): World {
   const forest = new Forest(renderer, trees);
   scene.add(forest.group);
 
-  const near = trees.filter((t) => t.height > 4 && Math.hypot(t.x, t.z) < 90);
-  const under = (x: number, z: number) => {
-    let k = 0;
-    for (const t of near) k = Math.max(k, 1 - Math.hypot(t.x - x, t.z - z) / (crownRadius(t.kind ?? 'maple', t.height) * 1.8));
-    return t0(k);
-  };
-  const t0 = (k: number) => Math.max(0, k);
+  const under = canopy(trees);
   const ground = (x: number, z: number): Ground | null => {
     if (x > PATH[0] - 0.1 && x < PATH[1] + 0.1 && Math.abs(z) < 39) return { y: 0.012, grass: 0, leaves: 0.05 + 0.3 * Math.exp(-Math.min(x - PATH[0], PATH[1] - x) * 3) };
     if (x > 22.2 && x < 33.9 && Math.abs(z) < 39.9) {
@@ -98,7 +96,9 @@ function buildParkScene(renderer: THREE.WebGLRenderer): World {
   return {
     scene,
     sky,
-    dressing: [forest.group, planting.group, scatter.group],
+    tour: [[27.6, 1.7, 34], [27.6, 1.7, 14], [27.6, 1.7, -8], [26, 1.8, -24], [16, 2, -30], [4, 2.2, -22], [-10, 2, -6], [-4, 2, 4]],
+    layers: [['grass, leaves and flowers', scatter.group], ['planting', planting.group], ['trees and bushes', forest.group]],
+    busy: () => (scatter.planted > 1200 ? `planted ${scatter.planted} grass cells` : ''),
     frame(focus, camera, time) {
       sky.follow(focus, camera);
       planting.update(camera, time);

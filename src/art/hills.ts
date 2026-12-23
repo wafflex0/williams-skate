@@ -8,12 +8,12 @@ export function hillMaterial(side: THREE.Side = THREE.FrontSide) {
   return new THREE.ShaderMaterial({
     side,
     uniforms: { ...motionUniforms, tNoise: { value: noiseTexture() }, uSun: { value: sunDirection }, uSunCol: { value: sunColor }, uHaze: { value: hazeColor } },
-    vertexShader: `varying highp vec4 vClipNow, vClipOld; uniform mat4 uViewProj, uPrevViewProj; varying vec3 vP; varying vec3 vN; varying float vDist;
-      void main() { vP = (modelMatrix * vec4(position, 1.0)).xyz; vN = normal; vec4 m = viewMatrix * vec4(vP, 1.0); vDist = length(m.xyz); gl_Position = projectionMatrix * m; vClipNow = uViewProj * vec4(vP, 1.0); vClipOld = uPrevViewProj * vec4(vP, 1.0); }`,
-    fragmentShader: `${GBUFFER_OUT} uniform sampler2D tNoise; uniform vec3 uSun, uSunCol, uHaze; varying vec3 vP; varying vec3 vN; varying float vDist;
+    vertexShader: `varying highp vec4 vClipNow, vClipOld; uniform mat4 uViewProj, uPrevViewProj; varying vec3 vP, vO; varying vec3 vN; varying float vDist;
+      void main() { vO = position; vP = (modelMatrix * vec4(position, 1.0)).xyz; vN = normal; vec4 m = viewMatrix * vec4(vP, 1.0); vDist = length(m.xyz); gl_Position = projectionMatrix * m; vClipNow = uViewProj * vec4(vP, 1.0); vClipOld = uPrevViewProj * vec4(vP, 1.0); }`,
+    fragmentShader: `${GBUFFER_OUT} uniform sampler2D tNoise; uniform vec3 uSun, uSunCol, uHaze; varying vec3 vP, vO; varying vec3 vN; varying float vDist;
       vec4 n(vec2 p) { return texture2D(tNoise, p); }
       void main() {
-        vec2 p = vP.xz * mat2(0.8, 0.6, -0.6, 0.8);
+        vec2 p = vO.xz * mat2(0.8, 0.6, -0.6, 0.8);
         vec4 a = n(p / 2600.0), b = n(p / 610.0 + 0.3), c = n(p / 170.0), d = n(p / 74.0);
         // whole stands lean to one species, single crowns differ
         float t = a.r * 0.22 + b.g * 0.25 + c.b * 0.38 + d.r * 0.42;

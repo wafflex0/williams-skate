@@ -10,7 +10,7 @@ import { quality } from './quality';
  * Fall afternoon light: photographed sky, image-based light from the same sky,
  * one shadowed sun that follows the player, haze, and wooded hills on the horizon.
  */
-const SUN_POWER = 13.5;
+const SUN_POWER = 15;
 
 let skyMap: THREE.Texture, envData: Uint16Array;
 export async function loadSky() {
@@ -33,6 +33,8 @@ export interface SkyOptions {
   /** Distant hills; pass false if real terrain reaches the horizon. */
   hills?: boolean;
   hillBase?: number; // y of the valley floor
+  /** Size of the hill ring, default 1 (nearest slope 470 m off). It moves with the camera, so any site fits inside; use 1.8 or so if the ground itself reaches that far. */
+  hillScale?: number;
 }
 
 export function buildSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, o: SkyOptions = {}): SkyRig {
@@ -45,6 +47,8 @@ export function buildSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, o: S
     const e = 1 - (y + 0.5) / (H / 2), sy = Math.min(H / 2 - 1, Math.floor((1 - e) ** LOWER * (H / 2)));
     const sx = (((x + Math.round((TURN / (2 * Math.PI)) * W)) % W) + W) % W;
     for (let c = 0; c < 4; c++) px[(y * W + x) * 4 + c] = envData[(sy * W + sx) * 4 + c];
+    const b = (y * W + x) * 4 + 2; // a little less blue, so open shade stays neutral
+    px[b] = THREE.DataUtils.toHalfFloat(THREE.DataUtils.fromHalfFloat(px[b]) * 0.84);
   }
   const toHalf = THREE.DataUtils.toHalfFloat;
   for (let y = H / 2; y < H; y++) for (let x = 0; x < W; x++) {
@@ -85,10 +89,10 @@ export function buildSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, o: S
         dx.x -= floor(dx.x + 0.5); dy.x -= floor(dy.x + 0.5);
         vec3 c = textureGrad(tSky, vec2(u, v), dx, dy).rgb;
         float l = dot(c, vec3(0.3, 0.6, 0.1));
-        c = max(vec3(0.0), mix(vec3(l), c, 1.08)) * vec3(0.96, 1.08, 1.12);
+        c = max(vec3(0.0), mix(vec3(l), c, 1.16)) * vec3(0.93, 1.06, 1.14);
         c *= 2.25 + 1.2 * l;                                 // clouds were clipped by the photo's own tone curve
         float s = max(0.0, dot(d, uSun));
-        c += vec3(1.0, 0.84, 0.58) * (pow(s, 8.0) * 0.07 + pow(s, 120.0) * 0.8);
+        c += vec3(1.0, 0.84, 0.58) * (pow(s, 8.0) * 0.16 + pow(s, 90.0) * 1.1);
         c += vec3(1.0, 0.93, 0.80) * 46.0 * smoothstep(0.99986, 0.99993, s);
         c = mix(uHaze * 1.5, c, smoothstep(-0.02, 0.20, d.y));
         gl_FragColor = vec4(c, 0.5);
@@ -118,7 +122,8 @@ export function buildSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, o: S
   shape();
   quality.onChange(shape);
   group.add(sun, sun.target);
-  if (o.hills !== false) group.add(hills(o.hillBase ?? 0));
+  const ring = o.hills !== false ? hills(o.hillBase ?? 0) : null;
+  if (ring) { ring.scale.set(o.hillScale ?? 1, Math.sqrt(o.hillScale ?? 1), o.hillScale ?? 1); group.add(ring); }
   scene.add(group);
 
   // Move the shadow window in whole shadow texels, in light space, so edges never crawl.
@@ -127,6 +132,7 @@ export function buildSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, o: S
   const look = new THREE.Vector3(), c = new THREE.Vector3();
   const follow = (p: THREE.Vector3, camera: THREE.Camera) => {
     const q = quality.now;
+    ring?.position.set(camera.position.x, 0, camera.position.z);
     camera.getWorldDirection(look).setY(0).normalize();
     c.copy(p).addScaledVector(look, q.shadowRadius * 0.45);
     const texel = (2 * q.shadowRadius) / q.shadowSize;

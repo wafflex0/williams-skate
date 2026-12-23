@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { noiseSeed, prevViewProj, rememberMotion, viewProj } from './gbuffer';
 import { gradeTexture } from './grade';
 import { hazeColor, sunColor, sunDirection } from './sky';
-import { quality } from './quality';
+import { quality, RUNGS, type Quality } from './quality';
 
 /**
  * THE RENDER PIPELINE, shared by every level
@@ -41,29 +41,36 @@ float ign(vec2 p) { p += 5.588238 * mod(uFrame, 64.0); return fract(52.9829189 *
 float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 `;
 
+interface Buffers {
+  w: number; h: number; scene: THREE.WebGLRenderTarget; occ: THREE.WebGLRenderTarget; haze: THREE.WebGLRenderTarget; refl: THREE.WebGLRenderTarget;
+  work: THREE.WebGLRenderTarget; blur: THREE.WebGLRenderTarget; hist: THREE.WebGLRenderTarget[]; blooms: THREE.WebGLRenderTarget[];
+}
+export type Pass = 'occlusion' | 'haze' | 'reflections' | 'taa' | 'motionBlur' | 'bloom';
+const SIZES = [1, 0.83, 0.68]; // Auto's render sizes, per side
+const V = new THREE.Vector3(), M4 = new THREE.Matrix4();
+
 export class Pipeline {
   sun: THREE.DirectionalLight | null = null;
   sky: THREE.CubeTexture | null = null;
   /** Scene pass only, shadows included. */
   stats = { calls: 0, triangles: 0 };
-  scale = 1;
+  /** Passes the benchmark leaves out for a moment, to time them. Uses no new shaders. */
+  readonly skip = new Set<Pass>();
   private probes: Probe[] = [];
-  private scene!: THREE.WebGLRenderTarget;
-  private occ!: THREE.WebGLRenderTarget;
-  private haze!: THREE.WebGLRenderTarget;
-  private refl!: THREE.WebGLRenderTarget;
-  private work!: THREE.WebGLRenderTarget;     // composed picture
-  private hist: THREE.WebGLRenderTarget[] = [];
-  private blur!: THREE.WebGLRenderTarget;
-  private blooms: THREE.WebGLRenderTarget[] = [];
+  private sets: Buffers[] = [];
+  private b!: Buffers;                         // the set in use
+  private wiped = new WeakSet<THREE.WebGLRenderTarget>();
+  private hdr: THREE.TextureDataType;
+  private tint = new THREE.Color();
+  private one = new Uint8Array(4);
   private m: Record<'occ' | 'haze' | 'refl' | 'compose' | 'taa' | 'blur' | 'down' | 'up' | 'final' | 'copy', THREE.ShaderMaterial>;
   private quad: THREE.Mesh;
   private sunView = new THREE.Vector4();
   private stage = new THREE.Scene();
   private flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private css = new THREE.Vector2(2, 2);
-  private size = new THREE.Vector2(2, 2);     // pixels actually shaded
   private frame = 0;
+  private pace = 0;                           // how fast the camera travels, m/s
   private fresh = true;
   private lastEye = new THREE.Vector3();
   private lastLook = new THREE.Vector3();
@@ -73,6 +80,8 @@ export class Pipeline {
 
   constructor(private renderer: THREE.WebGLRenderer) {
     renderer.toneMapping = THREE.NoToneMapping;
+    const ext = renderer.extensions;
+    this.hdr = ext.has('EXT_color_buffer_float') || ext.has('EXT_color_buffer_half_float') ? THREE.HalfFloatType : THREE.UnsignedByteType; // Safari and Chrome both have one
     renderer.info.autoReset = false;
     this.black.needsUpdate = true;
     this.noCube.needsUpdate = true;
@@ -84,19 +93,19 @@ export class Pipeline {
     const mat = (body: string, own: Record<string, THREE.IUniform> = {}, defines: Record<string, unknown> = {}) =>
       new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: COMMON + body, uniforms: { ...this.shared, ...own }, defines, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
     this.m = {
-      occ: mat(OCC, {}, { RAYS: 0, STEPS: 0 }),
-      haze: mat(HAZE, { tShadow: u(), uShadow: u(new THREE.Matrix4()), uSunW: u(sunDirection) }, { STEPS: 1 }),
-      refl: mat(REFL, { tScene: u() }, { STEPS: 1 }),
+      occ: mat(OCC, { uN: u(new THREE.Vector2()) }),
+      haze: mat(HAZE, { tShadow: u(), uShadow: u(new THREE.Matrix4()), uSunW: u(sunDirection), uN: u(1) }),
+      refl: mat(REFL, { tScene: u(), uN: u(1) }),
       compose: mat(COMPOSE, {
         tScene: u(), tOcc: u(), tHaze: u(), tRefl: u(), tSky: u(), tProbe0: u(), tProbe1: u(), uHalf: u(new THREE.Vector2()), uHazeRes: u(new THREE.Vector2()),
         uAt: u([new THREE.Vector3(), new THREE.Vector3()]), uMin: u([new THREE.Vector3(), new THREE.Vector3()]), uMax: u([new THREE.Vector3(), new THREE.Vector3()]),
         uSunCol: u(sunColor), uHazeCol: u(hazeColor),
       }, { PROBES: 0 }),
       taa: mat(TAA, { tNow: u(), tHist: u(), uKeep: u(0) }),
-      blur: mat(BLUR, { tNow: u(), uShutter: u(0) }, { SAMPLES: 1 }),
+      blur: mat(BLUR, { tNow: u(), uShutter: u(0), uN: u(1) }),
       down: mat(DOWN, { tNow: u(), uPx: u(new THREE.Vector2()), uFirst: u(0) }),
       up: mat(UP, { tNow: u(), uPx: u(new THREE.Vector2()) }),
-      final: mat(FINAL, { tNow: u(), tBloom: u(), tLut: u(gradeTexture()), uBloom: u(0), uExposure: u(0.9), uSunAt: u(this.sunView) }),
+      final: mat(FINAL, { tNow: u(), tBloom: u(), tLut: u(gradeTexture()), uBloom: u(0), uExposure: u(0.97), uSunAt: u(this.sunView) }),
       copy: mat('uniform sampler2D tNow; void main() { gl_FragColor = texture2D(tNow, vUv); }', { tNow: u() }),
     };
     this.m.final.vertexShader = GLARE_VERT;
@@ -106,16 +115,13 @@ export class Pipeline {
     this.quad.frustumCulled = false;
     this.stage.add(this.quad);
     this.configure();
-    quality.onChange(() => { this.scale = 1; this.configure(); });
+    quality.onChange(() => this.configure());
   }
 
   private configure() {
-    const q = quality.now;
+    const q = quality.most;
     const def = (m: THREE.ShaderMaterial, d: Record<string, unknown>) => { m.defines = d; m.needsUpdate = true; };
-    def(this.m.occ, { RAYS: q.ao, STEPS: q.contact });
-    def(this.m.haze, { STEPS: Math.max(1, q.haze) });
-    def(this.m.refl, { STEPS: Math.max(1, q.ssr) });
-    def(this.m.blur, { SAMPLES: Math.max(1, q.motionBlur) });
+    def(this.m.occ, { ...(q.ao ? { RAYS: '' } : {}), ...(q.contact ? { STEPS: '' } : {}) });
     def(this.m.compose, { PROBES: q.probes ? Math.min(2, this.probes.length) : 0, ...(q.ao || q.contact ? { OCC: '' } : {}), ...(q.haze ? { HAZE: '' } : {}), ...(q.ssr ? { REFL: '' } : {}), ...(q.ssr || q.probes ? { MIRROR: '' } : {}) });
     def(this.m.final, { ...(q.lut ? { LUT: '' } : {}), ...(q.bloom ? { BLOOM: '' } : {}), ...(q.taa ? { SHARPEN: '' } : { EDGES: '' }) });
     this.allocate();
@@ -124,36 +130,97 @@ export class Pipeline {
   /** CSS pixels. */
   resize(w: number, h: number) { this.css.set(Math.max(2, w), Math.max(2, h)); this.allocate(); }
 
+  /** Every buffer for every size Auto may use is made here, never while playing. */
   private allocate() {
-    const r = this.renderer, q = quality.now;
+    const r = this.renderer, q = quality.most;
     const want = this.css.x * this.css.y * Math.min(devicePixelRatio, 2) ** 2;
-    const ratio = Math.min(devicePixelRatio, 2) * Math.min(1, Math.sqrt(q.maxPixels / want));
-    r.setPixelRatio(ratio);
+    r.setPixelRatio(Math.min(devicePixelRatio, 2) * Math.min(1, Math.sqrt(q.maxPixels / want)));
     r.setSize(this.css.x, this.css.y, false);
-    const W = Math.max(2, Math.round(r.domElement.width * this.scale)), H = Math.max(2, Math.round(r.domElement.height * this.scale));
-    const old = this.hist;
-    for (const t of [this.scene, this.occ, this.haze, this.refl, this.work, this.blur, ...this.blooms]) t?.dispose();
-    this.size.set(W, H);
-    const half = { type: THREE.HalfFloatType, depthBuffer: false } as const;
+    for (const b of this.sets) for (const t of [b.scene, b.occ, b.haze, b.refl, b.work, b.blur, ...b.blooms, ...b.hist]) t.dispose();
+    this.wiped = new WeakSet();
+    this.sets = (quality.name === 'auto' ? SIZES : [1]).map((k) => this.buffers(Math.max(2, Math.round(r.domElement.width * k)), Math.max(2, Math.round(r.domElement.height * k)), q));
+    this.b = this.sets[Math.min(quality.now.size, this.sets.length - 1)];
+    this.fresh = true;
+  }
+
+  private buffers(W: number, H: number, q: Quality): Buffers {
+    const half = { type: this.hdr, depthBuffer: false } as const;
     const make = (d: number, o: THREE.RenderTargetOptions = half) => new THREE.WebGLRenderTarget(Math.max(2, Math.ceil(W / d)), Math.max(2, Math.ceil(H / d)), o);
     // Only the light target is needed when nothing reads the others.
     const full = q.taa || q.motionBlur || q.ao || q.contact || q.ssr || q.probes;
-    this.scene = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, count: full ? 3 : 1, depthTexture: new THREE.DepthTexture(W, H, THREE.UnsignedIntType) });
-    for (const t of this.scene.textures.slice(1)) t.minFilter = t.magFilter = THREE.NearestFilter;
-    if (full) this.scene.textures[2].type = THREE.UnsignedByteType;
+    const scene = new THREE.WebGLRenderTarget(W, H, { type: this.hdr, count: full ? 3 : 1, depthTexture: new THREE.DepthTexture(W, H, THREE.UnsignedIntType) });
+    for (const t of scene.textures.slice(1)) t.minFilter = t.magFilter = THREE.NearestFilter;
+    if (full) scene.textures[2].type = THREE.UnsignedByteType;
     const on = (use: unknown, d: number, o?: THREE.RenderTargetOptions) => (use ? make(d, o) : make(1e6, o));
-    this.occ = on(q.ao || q.contact, 2, { depthBuffer: false });
-    this.haze = on(q.haze, q.hazeScale);
-    this.refl = on(q.ssr, 2);
-    this.work = make(1);
-    this.blur = on(q.motionBlur, 1);
-    this.blooms = q.bloom ? [2, 4, 8, 16, 32].map((d) => make(d)) : [];
-    this.hist = q.taa ? [make(1), make(1)] : [];
-    if (old.length && this.hist.length && !this.fresh) { // keep the past when only the resolution moved
-      this.m.copy.uniforms.tNow.value = old[0].texture;
-      this.pass(this.m.copy, this.hist[0]);
-    } else this.fresh = true;
-    old.forEach((t) => t.dispose());
+    return {
+      w: W, h: H, scene, work: make(1),
+      occ: on(q.ao || q.contact, 2, { depthBuffer: false }), haze: on(q.haze, q.hazeScale), refl: on(q.ssr, 2), blur: on(q.motionBlur, 1),
+      blooms: q.bloom ? [2, 4, 8, 16, 32].map((d) => make(d)) : [], hist: q.taa ? [make(1), make(1)] : [],
+    };
+  }
+
+  /** Move to another ready-made size, keeping the temporal history. */
+  private resizeTo(i: number) {
+    const next = this.sets[Math.min(i, this.sets.length - 1)], old = this.b;
+    if (next === old) return;
+    this.b = next;
+    if (next.hist.length && !this.fresh) { this.m.copy.uniforms.tNow.value = old.hist[0].texture; this.pass(this.m.copy, next.hist[0]); }
+  }
+
+  /** Empties a buffer whose pass is not run, once. */
+  private wipe(t: THREE.WebGLRenderTarget, white: boolean) {
+    if (this.wiped.has(t)) return;
+    this.wiped.add(t);
+    const r = this.renderer;
+    r.getClearColor(this.tint);
+    const a = r.getClearAlpha();
+    r.setClearColor(white ? 0xffffff : 0, white ? 1 : 0);
+    r.setRenderTarget(t);
+    r.clear(true, false, false);
+    r.setClearColor(this.tint, a);
+  }
+
+  /**
+   * Build every shader and send every texture and mesh to the graphics card, so that nothing
+   * is left to do during play. Call after the level, skater and probes are in the scene, and
+   * again after a preset change. Shows hidden and out-of-view things once, off screen,
+   * except under `done`, which has been through this already.
+   */
+  async warm(scene: THREE.Scene, camera: THREE.PerspectiveCamera, done?: THREE.Object3D) {
+    const r = this.renderer, undo: (() => void)[] = [];
+    const show = (o: THREE.Object3D) => {
+      if (o === done) return;
+      const m = o as THREE.InstancedMesh, v = o.visible, f = o.frustumCulled;
+      undo.push(() => { o.visible = v; o.frustumCulled = f; });
+      if (!(o as THREE.Light).isLight) o.visible = true;
+      o.frustumCulled = false;
+      if (m.isInstancedMesh && m.count === 0) { m.count = 1; undo.push(() => { m.count = 0; }); }
+      const g = m.geometry as unknown as THREE.InstancedBufferGeometry | undefined;
+      if (g?.isInstancedBufferGeometry && g.instanceCount === 0) { g.instanceCount = 1; undo.push(() => { g.instanceCount = 0; }); }
+      o.children.forEach(show);
+    };
+    show(scene);
+    r.setRenderTarget(this.b.scene);
+    await r.compileAsync(scene, camera); // in the background where the browser can
+    const at = quality.rung, was = this.pace;
+    for (let i = this.sets.length - 1; i >= 0; i--) {
+      this.b = this.sets[i];
+      for (let k = 0; k < 3; k++) { this.pace = 20; this.fresh = false; this.render(scene, camera, 1e-3, true); }
+    }
+    this.pass(this.m.copy, this.b.blur);
+    undo.forEach((f) => f());
+    quality.rung = at;
+    this.pace = was;
+    this.b = this.sets[Math.min(quality.now.size, this.sets.length - 1)];
+    this.finish();
+    this.cut();
+  }
+
+  /** Waits until the graphics card has really finished. */
+  finish() {
+    const gl = this.renderer.getContext();
+    this.renderer.setRenderTarget(null);
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, this.one);
   }
 
   /** Forget the past: the next frame is unrelated to the last one. */
@@ -176,16 +243,18 @@ export class Pipeline {
     this.renderer.render(this.stage, this.flat);
   }
 
-  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, dt = 1 / 60) {
-    const r = this.renderer, q = quality.now, W = this.size.x, H = this.size.y;
+  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, dt = 1 / 60, warming = false) {
+    if (!warming) this.resizeTo(quality.now.size);
+    const r = this.renderer, q = quality.now, b = this.b, W = b.w, H = b.h, skip = this.skip;
     camera.updateMatrixWorld();
-    const look = camera.getWorldDirection(new THREE.Vector3());
-    if (camera.position.distanceTo(this.lastEye) > 2.5 || look.dot(this.lastLook) < 0.8) this.fresh = true;
+    const look = camera.getWorldDirection(V);
+    if (dt > 0 && !this.fresh && !warming) this.pace += (Math.min(40, camera.position.distanceTo(this.lastEye) / dt) - this.pace) * Math.min(1, dt * 6);
+    if (camera.position.distanceTo(this.lastEye) > 2.5 || look.dot(this.lastLook) < 0.8) this.fresh = !warming;
     this.lastEye.copy(camera.position);
     this.lastLook.copy(look);
 
     // ---- motion is measured with the steady camera, the picture is drawn with a jittered one
-    new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).toArray(viewProj);
+    M4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).toArray(viewProj);
     if (this.fresh) { prevViewProj.set(viewProj); rememberMotion(); }
     const e = camera.projectionMatrix.elements;
     const j = HALTON[this.frame % 8], jx = q.taa ? ((j[0] - 0.5) * 2) / W : 0, jy = q.taa ? ((j[1] - 0.5) * 2) / H : 0;
@@ -206,74 +275,81 @@ export class Pipeline {
     }
     s.uFrame.value = q.taa ? this.frame : 0;
     noiseSeed[0] = q.taa ? this.frame % 64 : 0;
-    s.tDepth.value = this.scene.depthTexture;
-    s.tMotion.value = this.scene.textures[1] ?? this.black;
-    s.tSurface.value = this.scene.textures[2] ?? this.black;
+    s.tDepth.value = b.scene.depthTexture;
+    s.tMotion.value = b.scene.textures[1] ?? this.black;
+    s.tSurface.value = b.scene.textures[2] ?? this.black;
 
     r.info.reset();
-    r.setRenderTarget(this.scene);
+    r.setRenderTarget(b.scene);
     r.render(scene, camera);
-    this.stats = { calls: r.info.render.calls, triangles: r.info.render.triangles };
+    this.stats.calls = r.info.render.calls; this.stats.triangles = r.info.render.triangles;
     const auto = r.autoClear;
     r.autoClear = false;
 
-    const lit = this.scene.textures[0];
-    if (q.ao || q.contact) this.pass(this.m.occ, this.occ);
+    const lit = b.scene.textures[0];
+    if ((q.ao || q.contact) && !skip.has('occlusion')) { this.m.occ.uniforms.uN.value.set(q.ao, q.contact); this.pass(this.m.occ, b.occ); this.wiped.delete(b.occ); } else this.wipe(b.occ, true);
     const shadow = this.sun?.shadow;
-    if (q.haze && shadow?.map?.depthTexture) {
+    if (q.haze && shadow?.map?.depthTexture && !skip.has('haze')) {
+      this.m.haze.uniforms.uN.value = q.haze; this.wiped.delete(b.haze);
       this.m.haze.uniforms.tShadow.value = shadow.map.depthTexture;
       this.m.haze.uniforms.uShadow.value = shadow.matrix;
-      this.pass(this.m.haze, this.haze);
-    }
-    if (q.ssr) { this.m.refl.uniforms.tScene.value = lit; this.pass(this.m.refl, this.refl); }
+      this.pass(this.m.haze, b.haze);
+    } else this.wipe(b.haze, false);
+    if (q.ssr && !skip.has('reflections')) { this.wiped.delete(b.refl); this.m.refl.uniforms.uN.value = q.ssr; this.m.refl.uniforms.tScene.value = lit; this.pass(this.m.refl, b.refl); } else this.wipe(b.refl, false);
 
     const c = this.m.compose.uniforms;
-    c.tScene.value = lit; c.tOcc.value = this.occ.texture; c.tHaze.value = this.haze.texture; c.tRefl.value = this.refl.texture;
+    c.tScene.value = lit; c.tOcc.value = b.occ.texture; c.tHaze.value = b.haze.texture; c.tRefl.value = b.refl.texture;
     c.tSky.value = this.sky ?? this.noCube;
-    c.uHalf.value.set(1 / this.occ.width, 1 / this.occ.height);
-    c.uHazeRes.value.set(1 / this.haze.width, 1 / this.haze.height);
+    c.uHalf.value.set(1 / b.occ.width, 1 / b.occ.height);
+    c.uHazeRes.value.set(1 / b.haze.width, 1 / b.haze.height);
     if (q.probes && this.probes.length) {
       const mid = camera.position;
-      const near = [...this.probes].sort((a, b) => a.at.distanceToSquared(mid) - b.at.distanceToSquared(mid));
-      [0, 1].forEach((i) => {
-        const p = near[Math.min(i, near.length - 1)];
-        c[`tProbe${i}`].value = p.cube; c.uAt.value[i].copy(p.at); c.uMin.value[i].copy(p.min); c.uMax.value[i].copy(p.max);
-      });
+      let one = this.probes[0], two = one, d1 = Infinity, d2 = Infinity; // nearest two
+      for (const p of this.probes) {
+        const d = p.at.distanceToSquared(mid);
+        if (d < d1) { two = one; d2 = d1; one = p; d1 = d; } else if (d < d2) { two = p; d2 = d; }
+      }
+      for (let i = 0; i < 2; i++) {
+        const p = i ? two : one;
+        c[i ? 'tProbe1' : 'tProbe0'].value = p.cube; c.uAt.value[i].copy(p.at); c.uMin.value[i].copy(p.min); c.uMax.value[i].copy(p.max);
+      }
     }
-    this.pass(this.m.compose, this.work);
+    this.pass(this.m.compose, b.work);
 
-    let out = this.work;
-    if (q.taa) {
+    let out = b.work;
+    if (q.taa && !skip.has('taa')) {
       const t = this.m.taa.uniforms;
-      t.tNow.value = out.texture; t.tHist.value = this.hist[0].texture; t.uKeep.value = this.fresh ? 0 : 1;
-      this.pass(this.m.taa, this.hist[1]);
-      this.hist.reverse();
-      out = this.hist[0];
+      t.tNow.value = out.texture; t.tHist.value = b.hist[0].texture; t.uKeep.value = this.fresh ? 0 : 1;
+      this.pass(this.m.taa, b.hist[1]);
+      b.hist.reverse();
+      out = b.hist[0];
     }
-    if (q.motionBlur && !this.fresh && dt > 0) {
-      const b = this.m.blur.uniforms;
-      b.tNow.value = out.texture;
-      b.uShutter.value = 0.45 * Math.min(1.5, (1 / 60) / Math.max(dt, 1 / 240)); // same trail length at any frame rate
-      this.pass(this.m.blur, this.blur);
-      out = this.blur;
+    const shutter = 0.45 * THREE.MathUtils.smoothstep(this.pace, 4.8, 11); // nothing under about 11 mph
+    if (q.motionBlur && !skip.has('motionBlur') && shutter > 0.01 && !this.fresh && dt > 0) {
+      const v = this.m.blur.uniforms;
+      v.tNow.value = out.texture; v.uN.value = q.motionBlur;
+      v.uShutter.value = shutter * Math.min(1.5, (1 / 60) / Math.max(dt, 1 / 240)); // same trail length at any frame rate
+      this.pass(this.m.blur, b.blur);
+      out = b.blur;
     }
-    if (q.bloom) {
+    const bloom = q.bloom && !skip.has('bloom');
+    if (bloom) {
       let from = out;
       const d = this.m.down.uniforms, up = this.m.up.uniforms;
-      this.blooms.forEach((b, i) => {
+      b.blooms.forEach((x, i) => {
         d.tNow.value = from.texture; d.uPx.value.set(1 / from.width, 1 / from.height); d.uFirst.value = i ? 0 : 1;
-        this.pass(this.m.down, b);
-        from = b;
+        this.pass(this.m.down, x);
+        from = x;
       });
-      for (let i = this.blooms.length - 1; i > 0; i--) {
-        up.tNow.value = this.blooms[i].texture; up.uPx.value.set(1 / this.blooms[i].width, 1 / this.blooms[i].height);
-        this.pass(this.m.up, this.blooms[i - 1]);
+      for (let i = b.blooms.length - 1; i > 0; i--) {
+        up.tNow.value = b.blooms[i].texture; up.uPx.value.set(1 / b.blooms[i].width, 1 / b.blooms[i].height);
+        this.pass(this.m.up, b.blooms[i - 1]);
       }
     }
     const f = this.m.final.uniforms;
     f.tNow.value = out.texture;
-    f.tBloom.value = q.bloom ? this.blooms[0].texture : this.black;
-    f.uBloom.value = q.bloom ? 0.045 : 0;
+    f.tBloom.value = bloom ? b.blooms[0].texture : this.black;
+    f.uBloom.value = bloom ? 0.045 : 0;
     this.pass(this.m.final, null);
 
     r.autoClear = auto;
@@ -285,37 +361,46 @@ export class Pipeline {
     this.frame++;
   }
 
-  // ---- automatic resolution
+  // ---- Auto: up and down the ladder of quality.ts
 
-  private slow = 0;
-  private quick = 0;
-  private wait = 0;
-  private hold = 4;
-  /** Feed real frame times; changes the shading resolution in small steps. */
-  tune(seconds: number) {
-    if (!quality.now.autoScale || seconds > 0.25) return;
-    this.wait += seconds;
-    this.slow = this.slow * 0.95 + (seconds > 1 / 52 ? 0.05 : 0);
-    this.quick = this.quick * 0.97 + (seconds < 1 / 57 ? 0.03 : 0);
-    if (this.wait > 1.2 && this.slow > 0.6 && this.scale > 0.55) {
-      this.scale = Math.max(0.55, this.scale - 0.1); this.hold = Math.min(60, this.hold * 2);
-    } else if (this.wait > this.hold && this.quick > 0.85 && this.scale < 1) this.scale = Math.min(1, this.scale + 0.05);
-    else return;
-    this.wait = this.slow = this.quick = 0;
-    this.allocate();
+  private bad = 0;
+  private good = 0;
+  private sinceUp = 99;
+  private patience = 1.5; // seconds of steady frames before trying a better rung
+  /** Feed real frame times. Steps down within about a third of a second, up after steady running. Returns what it did. */
+  tune(seconds: number): string {
+    if (quality.name !== 'auto' || seconds > 0.25) return '';
+    this.sinceUp += seconds;
+    const slow = seconds > 1 / 50;
+    this.bad = this.bad * 0.93 + (slow ? 0.07 : 0);
+    this.good = slow ? Math.max(0, this.good - 0.5) : this.good + seconds;
+    if (this.bad > 0.55 && quality.rung > 0) {
+      if (this.sinceUp < 6) this.patience = Math.min(90, this.patience * 3); // that rung was too much: wait longer next time
+      quality.rung--;
+      this.bad = this.good = 0;
+      return `quality down to rung ${quality.rung}`;
+    }
+    if (this.good > this.patience && quality.rung < RUNGS - 1) {
+      quality.rung++;
+      this.sinceUp = this.bad = this.good = 0;
+      return `quality up to rung ${quality.rung}`;
+    }
+    return '';
   }
 
   /** Size of the shaded picture. */
-  get pixels() { return { width: this.size.x, height: this.size.y }; }
+  get pixels() { return { width: this.b.w, height: this.b.h }; }
 
   /** For the readout and the report. */
   describe() {
     const seen = new Map<string, number>();
     const bytes = (t: THREE.Texture) => (t.type === THREE.HalfFloatType ? 8 : 4);
     const add = (n: string, t: THREE.WebGLRenderTarget) => { if (t.width > 2) for (const [i, x] of t.textures.entries()) seen.set(`${n}${t.textures.length > 1 ? i : ''} ${t.width}x${t.height} ${x.type === THREE.HalfFloatType ? 'RGBA16F' : 'RGBA8'}`, t.width * t.height * bytes(x)); };
-    add('scene', this.scene); seen.set(`depth ${this.scene.width}x${this.scene.height}`, this.scene.width * this.scene.height * 4);
-    add('occlusion', this.occ); add('haze', this.haze); add('reflections', this.refl); add('composed', this.work);
-    this.hist.forEach((h, i) => add(`history-${i}-`, h)); add('blur', this.blur); this.blooms.forEach((b) => add('bloom', b));
+    for (const b of this.sets) {
+      add('scene', b.scene); seen.set(`depth ${b.w}x${b.h}`, b.w * b.h * 4);
+      add('occlusion', b.occ); add('haze', b.haze); add('reflections', b.refl); add('composed', b.work);
+      b.hist.forEach((h, i) => add(`history-${i}-`, h)); add('blur', b.blur); b.blooms.forEach((x) => add('bloom', x));
+    }
     const s = quality.now.shadowSize;
     seen.set(`shadow ${s}x${s} (colour + depth)`, s * s * 8);
     return { targets: [...seen.keys()], megabytes: Math.round([...seen.values()].reduce((a, b) => a + b, 0) / 1e5) / 10 };
@@ -325,39 +410,40 @@ export class Pipeline {
 // ------------------------------------------------------------------ shaders
 
 const OCC = /* glsl */`
+uniform vec2 uN; // rays, steps
 void main() {
   float z = viewZ(vUv);
   if (z > 90.0) { gl_FragColor = vec4(1.0); return; }
   vec3 p = viewAt(vUv, z), n = oct(textureLod(tSurface, vUv, 0.0).rg);
   float rnd = ign(gl_FragCoord.xy), occ = 1.0, sun = 1.0;
-  #if RAYS > 0
+  #ifdef RAYS
   {
     // Horizon-style occlusion on a rotating spiral
     const float R = 0.6;
     float rad = min(0.18, R * uProj.w / z * 0.5), sum = 0.0;
     float spin = rnd * 6.2831853, jitter = fract(rnd * 7.31 + 0.5);
-    for (int i = 0; i < RAYS; i++) {
-      float k = (float(i) + jitter) / float(RAYS), a = spin + float(i) * 2.39996;
+    for (int i = 0; i < int(uN.x); i++) {
+      float k = (float(i) + jitter) / max(1.0, uN.x), a = spin + float(i) * 2.39996;
       vec2 o = vec2(cos(a), sin(a)) * rad * k * vec2(uProj.z / uProj.w, 1.0);
       vec3 v = viewPos(vUv + o) - p;
       float d2 = dot(v, v), c = dot(v, n) / sqrt(d2 + 1e-5);
       sum += max(0.0, c - 0.09 - 0.0025 * z) * smoothstep(R * R * 1.8, 0.0, d2);
     }
-    occ = clamp(1.0 - sum * 1.9 / float(RAYS), 0.0, 1.0);
+    occ = clamp(1.0 - sum * 1.9 / max(1.0, uN.x), 0.0, 1.0);
     occ = mix(occ, 1.0, smoothstep(50.0, 90.0, z));
   }
   #endif
-  #if STEPS > 0
+  #ifdef STEPS
   if (z < 30.0) {
     // Short march toward the sun: catches wheels, shoes, leaves, rail feet the shadow map misses
     float len = clamp(z * 0.045, 0.10, 0.5);
-    vec3 d = uSunV * len / float(STEPS), q = p + n * (0.004 + z * 0.0016) + d * (0.2 + rnd * 0.8);
+    vec3 d = uSunV * len / max(1.0, uN.y), q = p + n * (0.004 + z * 0.0016) + d * (0.2 + rnd * 0.8);
     float thick = 0.03 + len * 0.22;
-    for (int i = 0; i < STEPS; i++) {
+    for (int i = 0; i < int(uN.y); i++) {
       vec2 s = screen(q);
       if (s.x < 0.0 || s.x > 1.0 || s.y < 0.0 || s.y > 1.0) break;
       float gap = -q.z - viewZ(s);
-      if (gap > 0.002 + z * 0.0008 && gap < thick) { sun = float(i) / float(STEPS) * 0.6; break; }
+      if (gap > 0.002 + z * 0.0008 && gap < thick) { sun = float(i) / max(1.0, uN.y) * 0.6; break; }
       q += d;
     }
     sun = mix(sun, 1.0, smoothstep(20.0, 30.0, z));
@@ -367,18 +453,18 @@ void main() {
 }`;
 
 const HAZE = /* glsl */`
-uniform sampler2DShadow tShadow; uniform mat4 uShadow; uniform vec3 uSunW;
+uniform sampler2DShadow tShadow; uniform mat4 uShadow; uniform vec3 uSunW; uniform float uN;
 void main() {
   float z = min(viewZ(vUv), 90.0);
   vec3 v = viewAt(vUv, z);
   float far = length(v), reach = min(far, 65.0);
   vec3 dir = mat3(uViewInv) * (v / far);
   float t0 = ign(gl_FragCoord.xy), lit = 0.0, depth = 0.0;
-  for (int i = 0; i < STEPS; i++) {
+  for (int i = 0; i < int(uN); i++) {
     // samples crowd toward the camera, where shafts are read
-    float a = (float(i) + t0) / float(STEPS), t = a * a * reach, w = 2.0 * a * reach / float(STEPS);
+    float a = (float(i) + t0) / uN, t = a * a * reach, w = 2.0 * a * reach / uN;
     vec3 p = uEye + dir * t;
-    float density = exp(-max(0.0, p.y - uEye.y + 0.8) / 14.0);
+    float density = exp(-max(0.0, p.y - uEye.y) / 14.0);
     vec4 s = uShadow * vec4(p, 1.0);
     vec2 e = min(s.xy, 1.0 - s.xy);
     float near = smoothstep(4.0, 45.0, t);
@@ -391,7 +477,7 @@ void main() {
 }`;
 
 const REFL = /* glsl */`
-uniform sampler2D tScene;
+uniform sampler2D tScene; uniform float uN;
 void main() {
   gl_FragColor = vec4(0.0);
   float mirror = textureLod(tMotion, vUv, 0.0).b;
@@ -405,7 +491,7 @@ void main() {
   if (dot(r, n) < 0.02) return;
   float t = 0.03 + z * 0.004, dt = 0.05 + z * 0.012, last = 0.0;
   t += dt * rnd;
-  for (int i = 0; i < STEPS; i++) {
+  for (int i = 0; i < int(uN); i++) {
     vec3 q = p + r * t;
     if (q.z > -0.06) return;
     vec2 s = screen(q);
@@ -417,7 +503,7 @@ void main() {
       s = screen(p + r * hi);
       vec2 e = smoothstep(vec2(0.0), vec2(0.12), min(s, 1.0 - s));
       vec3 c = min(textureLod(tScene, s, 0.0).rgb, vec3(8.0));
-      float ok = e.x * e.y * (1.0 - smoothstep(0.75, 1.0, float(i) / float(STEPS))) * smoothstep(0.6, 0.35, surf.b);
+      float ok = e.x * e.y * (1.0 - smoothstep(0.75, 1.0, float(i) / uN)) * smoothstep(0.6, 0.35, surf.b);
       gl_FragColor = vec4(c, ok);
       return;
     }
@@ -484,7 +570,7 @@ void main() {
   {
     vec4 h = soft(tHaze, uHazeRes, min(z, 90.0));
     c *= exp(-h.g * 0.0007);
-    c += uSunCol * 0.0040 * h.r + uHazeCol * 0.0004 * h.g;
+    c += uSunCol * 0.0062 * h.r + uHazeCol * 0.0004 * h.g;
   }
   #endif
   gl_FragColor = vec4(min(c, vec3(60.0)), 1.0);
@@ -537,7 +623,7 @@ void main() {
 }`;
 
 const BLUR = /* glsl */`
-uniform sampler2D tNow; uniform float uShutter;
+uniform sampler2D tNow; uniform float uShutter, uN;
 void main() {
   // follow the fastest neighbour a little way, so trails leave the edges of moving things
   vec2 mv = textureLod(tMotion, vUv, 0.0).rg; vec2 px = 1.0 / uRes;
@@ -553,8 +639,8 @@ void main() {
   float cap = uRes.y * 0.022;                            // never longer than about 2% of the picture
   mv *= min(1.0, cap / len);
   float z = viewZ(vUv), w = 1.0, r = ign(gl_FragCoord.xy);
-  for (int i = 0; i < SAMPLES; i++) {
-    vec2 q = vUv + mv * ((float(i) + r) / float(SAMPLES) - 0.5);
+  for (int i = 0; i < int(uN); i++) {
+    vec2 q = vUv + mv * ((float(i) + r) / uN - 0.5);
     float zq = viewZ(q);
     vec2 mq = textureLod(tMotion, q, 0.0).rg * uRes * uShutter;
     // the near skater never smears over the background unless it is itself moving that fast

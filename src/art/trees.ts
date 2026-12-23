@@ -350,7 +350,7 @@ function treeMaterial(needles: boolean, barkTint: number) {
         if (leaf) {
           // light coming through the leaves when looking toward the sun
           vec3 s = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz);
-          float through = pow(clamp(dot(-geometryViewDir, s) * 0.5 + 0.5, 0.0, 1.0), 3.0) * 0.95 + 0.14;
+          float through = pow(clamp(dot(-geometryViewDir, s) * 0.5 + 0.5, 0.0, 1.0), 3.0) * 1.7 + 0.16;
           reflectedLight.directDiffuse += diffuseColor.rgb * uSunCol * 3.0 * through * (vTree.y - 0.2);
         }`);
   };
@@ -363,7 +363,7 @@ function treeMaterial(needles: boolean, barkTint: number) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${TREE_VERT_HEAD}`).replace('#include <begin_vertex>', TREE_VERT);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vTree; varying vec4 vInst; varying vec2 vTuv; uniform sampler2D tLeaf; uniform float uLeafPx;\n${DITHER}`)
-      .replace('#include <map_fragment>', TREE_CUT);
+      .replace('#include <map_fragment>', `${TREE_CUT}\n  { vec2 g = floor(vTree.xz * 1.4 + vTree.y * 0.9); if (vTuv.x >= 0.0 && fract(sin(dot(g, vec2(12.9898, 78.233))) * 43758.5453) < 0.46) discard; } // gaps in the crown: flecks of sun on the ground`);
   };
   depth.customProgramCacheKey = () => 'tree-depth';
   return { m, depth };
@@ -487,7 +487,7 @@ function pictureMaterial(tex: { colour: THREE.Texture; extra: THREE.Texture }, r
         // no shadow map this far out: let crown depth darken the sunlight instead
         reflectedLight.directDiffuse *= 0.22 + 0.62 * shade * shade;
         vec3 s = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz);
-        reflectedLight.directDiffuse += diffuseColor.rgb * uSunCol * 3.0 * (pow(clamp(dot(-geometryViewDir, s) * 0.5 + 0.5, 0.0, 1.0), 3.0) * 0.80 + 0.12) * (shade - 0.2) * ext.b;`);
+        reflectedLight.directDiffuse += diffuseColor.rgb * uSunCol * 3.0 * (pow(clamp(dot(-geometryViewDir, s) * 0.5 + 0.5, 0.0, 1.0), 3.0) * 1.35 + 0.13) * (shade - 0.2) * ext.b;`);
   };
   m.customProgramCacheKey = () => 'tree-picture';
   return m;
@@ -528,6 +528,11 @@ export class Forest {
   private lastPos = new THREE.Vector3(1e9, 0, 0);
   private lastDir = new THREE.Vector3();
   private models: Model[];
+  private all: Batch[] = [];
+  private dir = new THREE.Vector3();
+  private frustum = new THREE.Frustum();
+  private m4 = new THREE.Matrix4();
+  private ball = new THREE.Sphere();
 
   constructor(renderer: THREE.WebGLRenderer, specs: TreeSpec[]) {
     const { models, mats, picture } = prepare(renderer);
@@ -573,6 +578,7 @@ export class Forest {
     this.pic = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, specs.length) * 3), 3).setUsage(THREE.DynamicDrawUsage);
     this.far.mesh.geometry.setAttribute('aPic', this.pic);
     this.group.name = 'forest';
+    this.all = [...this.near, ...this.mid, this.far];
     quality.onChange(() => this.lastPos.set(1e9, 0, 0));
   }
 
@@ -580,15 +586,14 @@ export class Forest {
     const t = time % 1000;
     clockWas.value = Math.abs(t - clock.value) < 0.2 ? clock.value : t;
     clock.value = t;
-    const dir = camera.getWorldDirection(new THREE.Vector3());
-    if (camera.position.distanceToSquared(this.lastPos) < 0.16 && dir.dot(this.lastDir) > 0.9995) return;
+    const dir = camera.getWorldDirection(this.dir);
+    if (camera.position.distanceToSquared(this.lastPos) < 0.25 && dir.dot(this.lastDir) > 0.9995) return;
     this.lastPos.copy(camera.position);
     this.lastDir.copy(dir);
     camera.updateMatrixWorld();
     const q = quality.now;
-    const frustum = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    const ball = new THREE.Sphere();
-    const all = [...this.near, ...this.mid, this.far];
+    const frustum = this.frustum.setFromProjectionMatrix(this.m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    const ball = this.ball, all = this.all;
     for (const b of all) b.n = 0;
     const put = (b: Batch, t: Tree, fade: number) => {
       t.m.toArray(b.mesh.instanceMatrix.array, b.n * 16);
@@ -596,12 +601,13 @@ export class Forest {
     };
     const BAND = 4;
     for (const t of this.trees) {
-      const d = Math.hypot(t.x - camera.position.x, t.z - camera.position.z);
+      const ex = t.x - camera.position.x, ez = t.z - camera.position.z, d2 = ex * ex + ez * ez;
+      if (t.h < 3 && d2 > 130 * 130) continue; // bushes are lost in the grass from here
+      const d = Math.sqrt(d2);
       ball.center.set(t.x, t.y + t.h * 0.5, t.z);
       ball.radius = t.h * 0.62 + 1.5;
-      const shades = d < q.shadowRadius * 1.45 + t.h * 2;
-      if (!shades && !frustum.intersectsSphere(ball)) continue;
-      const seen = frustum.intersectsSphere(ball);
+      const shades = d < q.shadowRadius * 1.45 + t.h * 2, seen = frustum.intersectsSphere(ball);
+      if (!shades && !seen) continue;
       const scale = t.h < 3 ? 0.3 : Math.max(0.6, t.h / 13); // big trees keep detail farther out
       const n0 = q.treeNear * scale, n1 = q.treeMid * scale;
       const f0 = THREE.MathUtils.clamp((d - n0) / BAND, 0, 1), f1 = THREE.MathUtils.clamp((d - n1) / BAND, 0, 1);
@@ -626,4 +632,25 @@ export class Forest {
       b.inst.clearUpdateRanges(); b.inst.addUpdateRange(0, b.n * 4); b.inst.needsUpdate = true;
     }
   }
+}
+
+/**
+ * How deep in the shade of the nearest trees a point is, 0..1: use it for fallen leaves.
+ * Quick for any number of trees.
+ */
+export function canopy(trees: TreeSpec[]): (x: number, z: number) => number {
+  const S = 16, cells = new Map<number, [number, number, number][]>(), key = (i: number, j: number) => i * 73856 + j;
+  for (const t of trees) {
+    if (t.height < 4) continue;
+    const r = crownRadius(t.kind ?? 'maple', t.height) * 1.8;
+    for (let i = Math.floor((t.x - r) / S); i <= Math.floor((t.x + r) / S); i++) for (let j = Math.floor((t.z - r) / S); j <= Math.floor((t.z + r) / S); j++) {
+      const k = key(i, j), list = cells.get(k);
+      if (list) list.push([t.x, t.z, r]); else cells.set(k, [[t.x, t.z, r]]);
+    }
+  }
+  return (x, z) => {
+    let k = 0;
+    for (const [tx, tz, r] of cells.get(key(Math.floor(x / S), Math.floor(z / S))) ?? []) k = Math.max(k, 1 - Math.hypot(tx - x, tz - z) / r);
+    return k;
+  };
 }
