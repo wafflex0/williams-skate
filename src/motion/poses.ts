@@ -69,7 +69,7 @@ export const SQUAT = pose({ hx: -0.10, hy: 0.36, pPitch: 0.55, cPitch: 0.55, lPi
 
 /** Corrections added in a carve, for a full lean toward the heels (chest open, hips sit back) or the toes. */
 const change = (o: Parameters<typeof pose>[0]) => pose(o);
-export const HEELSIDE = change({ hx: -0.045, hy: -0.10, pPitch: 0.14, cPitch: 0.08, pYaw: 0.08, cYaw: 0.22, abF: 0.36, flF: -0.18, abB: 0.42, flB: 0.45, elF: -0.1, twB: -0.2 });
+export const HEELSIDE = change({ hx: -0.015, hy: -0.045, pPitch: 0.17, cPitch: 0.11, pYaw: 0.08, cYaw: 0.22, abF: 0.36, flF: -0.18, abB: 0.42, flB: 0.45, elF: -0.1, twB: -0.2 });
 export const TOESIDE = change({ hx: 0.02, hy: 0.015, pPitch: -0.10, cPitch: 0.02, lPitch: -0.08, pYaw: -0.10, cYaw: -0.24, abF: 0.30, flF: 0.38, abB: 0.42, flB: -0.35, elB: -0.1 });
 /** Added in proportion to how far the legs are giving way: a hinge at hips, waist and arms. */
 export const ABSORB = change({ hx: -0.20, pPitch: 1.25, cPitch: 1.15, lPitch: 0.5, abF: 1.1, abB: 1.2, flF: 0.9, flB: 0.5, elF: 0.4, elB: 0.4 });
