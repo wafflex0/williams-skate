@@ -74,6 +74,9 @@ export class Person {
   fade = 1;
   /** Position last frame, for motion blur and checks. */
   px = 0; py = 0; pz = 0; pyaw = 0;
+  /** The drawn pose of the last picture and its number, kept by the view. */
+  readonly was = new Float32Array(4);
+  seen = -1;
 
   play(c: Clip, at = 0) {
     if (c === this.clip) return;
