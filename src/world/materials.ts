@@ -1,10 +1,10 @@
 import { Color, DoubleSide, FrontSide, MeshStandardMaterial, type Material } from 'three';
 import { hillMaterial } from '../art/hills';
-import { glass, materialsReady, sashWindow, surface, type MaterialKind, type SurfaceOptions } from '../art/materials';
+import { glass, materialsReady, sashWindow, shopWindow, surface, type MaterialKind, type SurfaceOptions } from '../art/materials';
 
 export type WorldKind =
   | 'asphalt' | 'concrete' | 'brickPaving' | 'grass' | 'gravel' | 'water' | 'curb' | 'track' | 'court' | 'courtInner' | 'mulch' | 'paint'
-  | 'brickWall' | 'stoneWall' | 'clapboard' | 'glass' | 'sash'
+  | 'brickWall' | 'stoneWall' | 'clapboard' | 'glass' | 'sash' | 'shopGlass'
   | 'slateRoof' | 'flatRoof' | 'trim' | 'bark' | 'leaf' | 'needle' | 'hills' | 'farBuilding' | 'caster'
   /** Modern buildings: planed wood, board-marked concrete, flat metal cladding, standing-seam roofing, smooth sawn stone in courses,
    *  small coursed grey blocks (0.2 by 0.6 m), and glass that carries its own tint. */
@@ -29,6 +29,7 @@ const plain: Record<WorldKind, { color: number; roughness?: number; metalness?: 
   clapboard: { color: 0xffffff },
   glass: { color: 0x35434e, roughness: 0.15, metalness: 0.3 },
   sash: { color: 0x35434e, roughness: 0.15, metalness: 0.3 },
+  shopGlass: { color: 0x3a3a38, roughness: 0.15, metalness: 0.2 },
   slateRoof: { color: 0xffffff },
   flatRoof: { color: 0xffffff },
   trim: { color: 0xffffff },
@@ -55,7 +56,7 @@ export const painted: ReadonlySet<WorldKind> = new Set<WorldKind>(['brickWall', 
  */
 const level = (r: number, g: number, b: number, dim: number) => new Color(dim / r, dim / g, dim / b);
 /** Window frames, panes and road paint sit a few centimetres off; this stops them flickering far away. */
-const pull: Partial<Record<WorldKind, number>> = { trim: -1, paint: -1, glass: -2, tintGlass: -2, sash: -2 };
+const pull: Partial<Record<WorldKind, number>> = { trim: -1, paint: -1, glass: -2, tintGlass: -2, sash: -2, shopGlass: -2 };
 
 const art: Partial<Record<WorldKind, [MaterialKind, SurfaceOptions]>> = {
   asphalt: ['asphalt', { litter: 0.02, tint: 0xdadade }],
@@ -96,6 +97,7 @@ export function worldMaterial(kind: WorldKind): Material {
     else if (materialsReady() && kind === 'glass') m = glass();
     else if (materialsReady() && kind === 'tintGlass') m = glass(0x9a9a9a, true);
     else if (materialsReady() && kind === 'sash') m = sashWindow();
+    else if (materialsReady() && kind === 'shopGlass') m = shopWindow();
     else if (materialsReady() && kind === 'hills') m = hillMaterial(DoubleSide);
     else {
       m = new MeshStandardMaterial({ roughness: 0.92, ...plain[kind], vertexColors: own, side: kind === 'hills' ? DoubleSide : FrontSide });

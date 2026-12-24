@@ -6,9 +6,10 @@ import type { MeshBuilder } from '../geometry';
 import type { CampusGround } from '../ground';
 import { historic } from './historic';
 import { modern } from './modern';
+import { spring } from './spring';
 import type { Landmark, LandmarkResult } from './types';
 
-const byId = new Map<string, Landmark>([...historic, ...modern].map((l) => [l.osmId, l]));
+const byId = new Map<string, Landmark>([...historic, ...modern, ...spring].map((l) => [l.osmId, l]));
 /** Models built ahead of their tile. */
 const ready = new Map<string, LandmarkResult>();
 

@@ -7,6 +7,7 @@ import { loadWorld, type BuildingData, type World } from '../src/world/data';
 import { CampusGround } from '../src/world/ground';
 import { landmarkCover } from '../src/world/landmarks';
 import { historic } from '../src/world/landmarks/historic';
+import { spring } from '../src/world/landmarks/spring';
 import { presidentsYard } from '../src/world/landmarks/presidents-yard';
 import type { LandmarkResult } from '../src/world/landmarks/types';
 import { treesOf } from '../src/world/trees';
@@ -40,7 +41,7 @@ function tops(r: LandmarkResult) {
   };
 }
 
-describe.each(historic.map((l) => [l.name, l] as const))('%s', (_, l) => {
+describe.each([...historic, ...spring].map((l) => [l.name, l] as const))('%s', (_, l) => {
   const lidar = (survey as Record<string, { roof: number[][]; open: number[][] }>)[l.osmId];
   let data: BuildingData, near: LandmarkResult, far: LandmarkResult;
   beforeAll(() => {
@@ -80,7 +81,7 @@ it('clears trees that were really towers, and keeps the ones beside the walls', 
   const gone = trees.filter((t) => cover(t.x, t.z));
   expect(cover(83.2, 34.8)).toBe(true); // the chapel tower, 38 m tall to the lidar
   expect(gone.length).toBeGreaterThan(5);
-  expect(gone.length).toBeLessThan(45);
+  expect(gone.length).toBeLessThan(60);
 });
 it('gives the chapel door a platform and steps to skate on', async () => {
   const l = historic[0], data = world.campus.buildings.find((b) => b.id === l.osmId)!, r = l.build({ data, ground, far: false });

@@ -523,3 +523,66 @@ export function glass(tint: THREE.ColorRepresentation = 0x1a2024, vertexColors =
   cache.set(key, m);
   return m;
 }
+
+/**
+ * Shop window in one quad: a lit room behind it with goods near the glass, found by following the view ray into the room.
+ * UVs in metres: along the wall, and up from the shop floor. Whole hundreds added to the first pick another shop.
+ */
+export function shopWindow(): THREE.MeshStandardMaterial {
+  const key = 'shop', old = cache.get(key);
+  if (old) return old;
+  const m = new THREE.MeshStandardMaterial({ color: 0x0b0d0e, roughness: 0.05 });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.tNoise = { value: noiseTexture() };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${VERT_HEAD}`).replace('#include <project_vertex>', VERT);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec3 vArtPos, vArtN; varying vec2 vArtUv; uniform sampler2D tNoise;
+        float shopHash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+        vec3 shopRoom(vec2 at, vec3 ray) {
+          float shop = floor(at.x / 100.0 + 0.5), h = shopHash(vec2(shop, 3.0));
+          at.x -= shop * 100.0;
+          vec3 light = mix(vec3(1.0, 0.78, 0.52), vec3(1.0, 0.92, 0.80), h);
+          // Goods on a low stand just behind the glass
+          vec2 p = at + ray.xy / ray.z * 0.45;
+          float slot = floor(p.x / 0.8), r = shopHash(vec2(slot, shop)), q = shopHash(vec2(shop, slot + 9.0));
+          float across = abs(fract(p.x / 0.8) - 0.5) * 0.8, tall = 0.75 + r * 0.85, wide = 0.13 + q * 0.17;
+          wide *= p.y > tall - 0.25 ? 0.55 : 1.0;
+          vec3 goods = mix(vec3(0.42, 0.30, 0.20), mix(vec3(0.20, 0.24, 0.30), vec3(0.50, 0.46, 0.40), r), q);
+          if (p.y < 0.55) return vec3(0.10, 0.075, 0.055);
+          if (r > 0.25 && p.y < tall && across < wide) return goods * (0.10 + 0.13 * smoothstep(0.4, 1.7, p.y));
+          // The room: 6 m wide, 5 m deep, 3 m high
+          float side = ray.x > 0.0 ? 6.0 : 0.0, x = mod(at.x, 6.0);
+          vec3 span = vec3((side - x) / (abs(ray.x) < 1e-3 ? 1e-3 : ray.x), ((ray.y > 0.0 ? 3.0 : 0.0) - at.y) / (abs(ray.y) < 1e-3 ? 1e-3 : ray.y), 5.0 / ray.z);
+          span = max(span, vec3(0.0));
+          float t = min(span.x, min(span.y, span.z));
+          vec3 hit = vec3(x, at.y, 0.0) + ray * t;
+          float fall = 0.35 + 0.65 * smoothstep(0.0, 3.0, hit.y);
+          if (t == span.y) {
+            if (ray.y < 0.0) return vec3(0.075, 0.050, 0.034);
+            vec2 g = abs(fract(vec2(hit.x / 2.0, hit.z / 1.7)) - 0.5);
+            return light * mix(0.07, 1.3, step(g.x, 0.16) * step(g.y, 0.07));
+          }
+          vec2 s = t == span.z ? hit.xy : hit.zy;
+          // Shelves with things on them, up to the height of a door
+          float row = fract(s.y / 0.42), cell = shopHash(floor(vec2(s.x / 0.23, s.y / 0.42)) + shop), item = step(0.1, row) * step(row, 0.45 + cell * 0.5) * step(s.y, 2.1);
+          vec3 wall = mix(vec3(0.15, 0.13, 0.10) * (s.y < 2.1 ? 0.45 : 1.0), mix(vec3(0.20, 0.13, 0.08), vec3(0.16, 0.17, 0.17), fract(cell * 7.0)) * (0.4 + cell), item);
+          return wall * light * fall * (t == span.z ? 1.0 : 0.75);
+        }`)
+      .replace('#include <normal_fragment_maps>', `{
+        vec4 w = texture2D(tNoise, vec2(vArtPos.x + vArtPos.z, vArtPos.y) / 9.0);
+        normal = normalize(normal + (w.xyz - 0.5) * 0.03);
+      }`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      {
+        vec3 d = normalize(vArtPos - cameraPosition), n = normalize(vec3(vArtN.x, 0.0, vArtN.z));
+        totalEmissiveRadiance += shopRoom(vArtUv, vec3(dot(d, vec3(n.z, 0.0, -n.x)), d.y, max(0.04, -dot(d, n)))) * 0.42;
+      }`)
+      // The far side of the street stands in the way of the low sky
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        { vec3 n = normalize(vArtN); reflectedLight.indirectSpecular *= mix(0.3, 3.0, smoothstep(0.1, 0.55, reflect(normalize(vArtPos - cameraPosition), n).y)); }`);
+  };
+  m.customProgramCacheKey = () => 'art:shop';
+  cache.set(key, m);
+  return m;
+}
