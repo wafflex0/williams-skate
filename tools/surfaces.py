@@ -15,9 +15,10 @@ from shapely.geometry import LineString, Polygon, box
 from shapely.ops import unary_union
 
 import basemap
+import ortho_edits
 from common import CACHE, E1, N1, OSM, S0, W0
 
-KINDS = ['grass', 'asphalt', 'concrete', 'brickPaving', 'gravel', 'water', 'curb']
+KINDS = ['grass', 'asphalt', 'concrete', 'brickPaving', 'gravel', 'water', 'curb', 'track', 'court']
 # Half-width limits and default half-width by class, metres.
 ROAD = {'trunk': (3.5, 7, 5), 'primary': (3, 7, 4.5), 'primary_link': (2.5, 5, 3), 'secondary': (3, 7, 4.5),
         'tertiary': (2.8, 6, 4), 'residential': (2.3, 5, 3.2), 'unclassified': (2.3, 5, 3), 'service': (1.4, 4.5, 2.2), 'track': (1.1, 2, 1.4)}
@@ -100,7 +101,8 @@ def ribbon(line, shift, half):
     return line.buffer(half, quad_segs=5, cap_style='round')
 
 
-def build(osm, area, footprints):
+def build(osm, area, footprints, edits=True):
+    """`edits=False` gives the ground before the corrections from the 2025 photo, for tools/ortho.py to compare with."""
     g = np.load(os.path.join(CACHE, 'grids.npz'))
     inten = g['inten']
     dark = float(g['dark'])      # intensity halfway between asphalt and grass
@@ -196,6 +198,10 @@ def build(osm, area, footprints):
             g = g.difference(unary_union(taken))
         res[k] = [p for p in polygons(g) if p.area > 0.5 and p.buffer(-.12).area > .1]
         taken.append(unary_union(res[k]))
+    if not edits:
+        return res, ways, steps, stats
+    stats['ortho'] = ortho_edits.apply(res, area.difference(keep_out))
+    taken = [unary_union(v) for v in res.values()]
     # Slivers of grass a few centimetres wide between two pavings are drawing noise: give them to the concrete.
     paved = unary_union([p for k in ('asphalt', 'brickPaving', 'concrete') for p in res[k]])
     noise = [p for p in polygons(paved.buffer(.15, quad_segs=2).buffer(-.15, quad_segs=2).difference(unary_union(taken))) if p.area > .01]
