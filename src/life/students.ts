@@ -402,7 +402,7 @@ export class Students {
         const t = i * TICK, gone = slow ? stepped(t) * size : carried(t, far, air, size);
         clear = Math.min(clear, Math.hypot(p.x + x * gone - this.trail[i * 2], p.z + z * gone - this.trail[i * 2 + 1]));
       }
-      const score = Math.min(clear, 1.2) * 2 - Math.max(0, 0.65 - clear) * 8 - Math.abs(slant) * 0.35 + r.range(0, 0.45) - (far < 1.2 ? 0.2 : 0) - (far < 0.8 ? 0.3 : 0);
+      const score = Math.min(clear, 1.2) * 2 - Math.max(0, 0.65 - clear) * 8 - Math.abs(slant) * 0.35 + r.range(0, 0.45) - (far < 1.2 ? 0.2 : 0) - (far < 0.8 ? 0.3 : 0) - (this.graph.road(ex, ez) ? 0.6 : 0);
       if (score > best) { best = score; bx = x; bz = z; bd = far; }
     }
     // A friend is in the way: the friend jumps first, then there is room.

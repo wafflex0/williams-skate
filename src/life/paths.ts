@@ -89,6 +89,8 @@ export interface Crossing {
 export interface WalkGraph { nodes: Node[]; walks: Walk[]; crossings: Crossing[]; crossingsOf: Crossing[][]; length: number;
   /** Room for a person here: on the map, clear of buildings, trunks, posts and water. */
   open(x: number, z: number): boolean;
+  /** Out in a road? */
+  road(x: number, z: number): boolean;
   /** Height of the ground people stand on, steps included. */
   heightAt(x: number, z: number): number;
   /** Is there a wall between two points? */
@@ -251,7 +253,7 @@ export function walkGraph(campus: CampusData, ground: CampusGround, posts: reado
     }
   }
   const open = (x: number, z: number) => free(x, z) && ground.kindAt(x, z) !== water;
-  return { open, heightAt: heightAt ?? ((x, z) => ground.heightAt(x, z)), walled: walled ?? (() => false), nodes: net.nodes, walks: kept, crossings, crossingsOf, length: kept.reduce((s, w) => s + (w.drive ? 0 : w.line.length), 0) };
+  return { open, road: (x, z) => inRoad(x, z) !== 0, heightAt: heightAt ?? ((x, z) => ground.heightAt(x, z)), walled: walled ?? (() => false), nodes: net.nodes, walks: kept, crossings, crossingsOf, length: kept.reduce((s, w) => s + (w.drive ? 0 : w.line.length), 0) };
 }
 
 /** Limits at distance s along a walk. */
