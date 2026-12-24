@@ -203,6 +203,7 @@ export async function loadCampus(read: Reader, onProgress?: (done: number) => vo
     if (lines) near.add(mesh(lines, 'paint', false));
     if (!full.shell.empty) meshes.push(tri(full.shell, 'concrete'));
     append(full.shell, shade);
+    append(full.shell, full.shade);
     if (!full.shell.empty) {
       // One bare shell throws the shadows, so shadow passes skip windows, trim and materials.
       const caster = mesh(full.shell, 'caster', true);
