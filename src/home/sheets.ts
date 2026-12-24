@@ -7,13 +7,13 @@ const pad = (...names: string[]) => el('span', { className: 'keys' }, ...names.m
 const keyboard = () => el('ul', { className: 'controls' },
   row(keys('W', 'S'), 'Push, brake'), row(keys('A', 'D'), 'Steer, spin in the air'),
   row(keys('Space'), 'Ollie', 'Hold, then let go'), row(keys('J', 'L', 'K'), 'Flip tricks', 'In the air'),
-  row(keys('U', 'O'), 'Grab', 'Hold in the air'), row(keys('Shift'), 'Grind', 'Hold near a rail or ledge'),
+  row(keys('U', 'O'), 'Grab', 'Hold in the air'), row(keys('Shift'), 'Boost', 'Hold while rolling'), row(keys('Shift'), 'Grind', 'Hold in the air near a rail'),
   row(keys('Q'), 'Manual', 'Balance with W and S'), row(keys('R', 'T'), 'Stand up here, back to start'),
   row(keys('N'), 'Map'), row(keys('Esc'), 'Pause'), row(keys('M'), 'Sound on or off'));
 const gamepad = () => el('ul', { className: 'controls' },
   row(pad('RT', 'LT'), 'Push, brake'), row(pad('Left stick'), 'Steer, spin in the air'),
   row(pad('A'), 'Ollie', 'Hold, then let go'), row(pad('X', 'B', 'Y'), 'Flip tricks', 'In the air'),
-  row(pad('LB'), 'Grab', 'Hold in the air'), row(pad('RB'), 'Grind', 'Hold near a rail or ledge'),
+  row(pad('LB'), 'Grab', 'Hold in the air'), row(pad('RB'), 'Boost', 'Hold while rolling'), row(pad('RB'), 'Grind', 'Hold in the air near a rail'),
   row(pad('Right stick'), 'Manual', 'Pull down and hold'), row(pad('Back'), 'Stand up here'),
   row(pad('Start'), 'Pause'));
 
@@ -29,7 +29,7 @@ export function howSheet() {
       sum('200', 'Kickflip'), el('i', {}, '+'), sum('130', 'Grind'), el('i', {}, '+'), sum('70', 'Manual'), el('i', {}, '×'), sum('3', 'Tricks'), el('i', {}, '='), sum('1,200', 'Points')),
     el('ul', { className: 'tips' },
       el('li', {}, 'Roll for a second to bank the combo. Fall and you lose it.'), el('li', {}, 'The same trick again pays less, so mix them.'),
-      el('li', {}, 'Paths and streets are fast. Grass is slow.'), el('li', {}, 'Keep the marker in the middle to stay on a grind.')),
+      el('li', {}, 'Paths and streets are fast. Grass is slow.'), el('li', {}, 'Use up the whole boost and it has to cool down first.'), el('li', {}, 'Keep the marker in the middle to stay on a grind.')),
     el('div', { className: 'head' }, el('h3', {}, 'Controls'), choice('Controls for', [['keys', 'Keyboard'], ['pad', 'Gamepad']], () => with_, (v) => { with_ = v; show(); }).box),
     k, g);
 }

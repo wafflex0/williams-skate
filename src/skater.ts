@@ -17,13 +17,14 @@ export interface SkateInput {
   lean: number;
   pop: boolean;
   grind: boolean;
+  boost: boolean;
   manual: boolean;
   grab: GrabName | null;
   /** Set for one step when a flip button goes down. */
   flip: FlipName | null;
 }
 export const idleInput = (): SkateInput => ({
-  push: false, brake: false, steer: 0, lean: 0, pop: false, grind: false, manual: false, grab: null, flip: null,
+  push: false, brake: false, steer: 0, lean: 0, pop: false, grind: false, boost: false, manual: false, grab: null, flip: null,
 });
 
 export type SkateEvent =
@@ -32,7 +33,8 @@ export type SkateEvent =
   | { type: 'hold'; name: string; points: number }
   | { type: 'land'; clean: boolean }
   | { type: 'bail'; reason: string }
-  | { type: 'respawn' };
+  | { type: 'respawn' }
+  | { type: 'boost' | 'boost-empty' | 'boost-ready' };
 
 const UP = new Vector3(0, 1, 0);
 const DEG = Math.PI / 180;
@@ -71,6 +73,11 @@ export class Skater {
   /** The foot stays off the board and goes straight into the next push. */
   pushChain = false;
   braking = false;
+  /** What is left in the boost, 1 full to 0 empty. */
+  boost = 1;
+  boosting = false;
+  /** Ran dry: no boost until it has cooled down and is full again. */
+  boostHot = false;
   /** Yaw rate of the carve, rad/s. */
   turnRate = 0;
   /** Lifting the nose round at a crawl: 0 when not, else progress to 1. */
@@ -124,6 +131,9 @@ export class Skater {
   private launch = new Vector3();
   private grabRelease = 0;
   private regrind = 0;
+  private boostRest = 0;
+  private boostWas = false;
+  private boostArmed = false;
   private safePos = new Vector3();
   private safeYaw = 0;
   private safeTimer = 0;
@@ -150,6 +160,7 @@ export class Skater {
     this.manual = this.popHeld = this.popped = this.resting = this.braking = this.fallen = this.runOut = false;
     this.stopPush();
     this.rail = this.flip = this.grab = this.queued = null;
+    this.boosting = this.boostArmed = false;
     this.airTricks = [];
     this.safePos.copy(pos);
     this.safeYaw = yaw;
@@ -178,6 +189,7 @@ export class Skater {
   step(dt: number, input: SkateInput) {
     if (this.level.contains && !this.level.contains(this.pos)) this.leaveMap();
     this.regrind = Math.max(0, this.regrind - dt);
+    this.stepBoost(dt, input);
     if (this.mode === 'ground') this.stepGround(dt, input);
     else if (this.mode === 'air') this.stepAir(dt, input);
     else if (this.mode === 'grind') this.stepGrind(dt, input);
@@ -218,6 +230,11 @@ export class Skater {
     this.vel.addScaledVector(side, -Math.min(1, T.sideGrip * dt));
     this.vel.addScaledVector(fwd, approach(along, 0, resist * dt) - along);
 
+    if (this.boosting && along * this.dir < T.boostTopSpeed) {
+      const room = 1 - (Math.max(0, along * this.dir) / T.boostTopSpeed) ** 4; // eases off towards the top
+      this.vel.addScaledVector(fwd, this.dir * T.boostAccel * room * dt);
+    }
+
     this.stepPush(dt, input, fwd, speed);
     this.stepManual(dt, input);
     if (this.mode !== 'ground') return;
@@ -243,6 +260,29 @@ export class Skater {
       this.safePos.copy(this.pos);
       this.safeYaw = this.dir === 1 ? this.yaw : this.yaw + Math.PI;
     }
+  }
+
+  /**
+   * Shift is also the grind button, so a boost only starts from a press made on the ground: holding on after a grind
+   * does not waste it. Once started it lasts through jumps, and costs nothing in the air.
+   */
+  private stepBoost(dt: number, input: SkateInput) {
+    if (!input.boost || this.mode === 'bail') this.boostArmed = false;
+    else if (!this.boostWas && this.mode === 'ground' && !this.boostHot && this.boost > 0) this.boostArmed = true;
+    this.boostWas = input.boost;
+    const was = this.boosting;
+    this.boosting = this.boostArmed && this.mode === 'ground' && !input.brake && !this.manual;
+    if (this.boosting) {
+      if (!was) this.events.push({ type: 'boost' });
+      this.boostRest = T.boostRest;
+      this.boost = Math.max(0, this.boost - dt / T.boostTime);
+      if (this.boost === 0) { this.boostHot = true; this.boosting = this.boostArmed = false; this.events.push({ type: 'boost-empty' }); }
+      return;
+    }
+    this.boostRest = Math.max(0, this.boostRest - dt);
+    if (this.boostRest > 0 || this.boost === 1) return;
+    this.boost = Math.min(1, this.boost + dt / T.boostRefill);
+    if (this.boost === 1) { if (this.boostHot) this.events.push({ type: 'boost-ready' }); this.boostHot = false; }
   }
 
   /** The lean chases the stick like a body does: quickly, but never in one jump. */
@@ -278,9 +318,10 @@ export class Skater {
   /** Reach, plant, sweep back, recover. Speed only comes while the foot is on the ground. */
   private stepPush(dt: number, input: SkateInput, fwd: Vector3, speed: number) {
     if (input.pop || input.manual || this.snapFor > 0 || this.braking) return this.stopPush();
+    const push = input.push || this.boosting; // a boost from standstill starts with a push
     if (speed > T.cruiseHigh) this.resting = true;
-    else if (speed < T.cruiseLow || !input.push) this.resting = false;
-    const again = input.push && !this.resting;
+    else if (speed < T.cruiseLow || !push) this.resting = false;
+    const again = push && !this.resting;
     if (!this.pushing) {
       if (!again || this.kickTurn > 0) return;
       this.pushing = true;

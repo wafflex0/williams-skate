@@ -136,6 +136,12 @@ async function start() {
     text('total', scoring.total.toLocaleString('en-US'));
     text('best', `Best combo ${scoring.best.toLocaleString('en-US')}`);
     text('speed', `${(skater.speed * 2.237).toFixed(0)} mph`);
+    const boost = $('boost'), left = Math.round(skater.boost * 100);
+    text('boostName', skater.boostHot ? 'Cooling down' : 'Boost');
+    ($('boostFill') as HTMLElement).style.transform = `scaleX(${skater.boost.toFixed(3)})`;
+    boost.classList.toggle('on', skater.boosting);
+    boost.classList.toggle('hot', skater.boostHot);
+    if (boost.getAttribute('aria-valuenow') !== String(left)) boost.setAttribute('aria-valuenow', String(left));
     text('comboPoints', scoring.combo.length ? `${scoring.base.toLocaleString('en-US')} × ${scoring.multiplier}` : '');
     text('comboNames', scoring.combo.slice(-6).map((c) => c.name).join('  +  '));
     if (scoring.message !== shown) { shown = scoring.message; messageTime = 0; }

@@ -20,7 +20,8 @@ Hills, streets, paths, steps, buildings and trees stand where they do in William
 | Space | A | Hold to crouch, release to ollie |
 | J / L / K | X / B / Y | Kickflip / heelflip / pop shove-it |
 | U / O | LB (Indy only) | Indy / melon grab, let go before landing |
-| Shift | RB | Hold in the air near a rail or ledge to grind |
+| Shift | RB | On the ground: boost, about 3 seconds, then it refills. Run it dry and it must cool down first |
+| Shift | RB | In the air: hold near a rail or ledge to grind |
 | Q | Right stick down | Manual, balance with W / S or the left stick |
 | R / T | Back / none | Reset here / back to start |
 | 1 to 8 | | Jump to another part of campus |
@@ -28,7 +29,6 @@ Hills, streets, paths, steps, buildings and trees stand where they do in William
 | Esc | Start | Pause |
 | M | | Sound on or off |
 | ` | | Tuning panel |
-| M | | Sound on or off |
 | P / C / B | | Frame time readout / copy it as text / 30 second benchmark |
 
 Approach a rail straight for a 50-50, or turn sideways before you touch it for a boardslide.

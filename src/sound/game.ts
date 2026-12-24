@@ -42,6 +42,9 @@ export class GameSounds {
     else if (name === 'menu' || name === 'click') m.play('tap', 'game', 0.16, { rank: 3 });
     else if (name === 'hover') m.play('tap', 'game', 0.05, { rate: 1.3, cut: 3000, rank: 2 });
     else if (name === 'back') m.play('tap', 'game', 0.13, { rate: 0.8, rank: 3 });
+    else if (name === 'boost') { this.pluck(3, 0.05, 0, 2200); this.pluck(5, 0.06, 0.06, 2600); }
+    else if (name === 'boost-empty') { this.pluck(2, 0.05, 0, 1100); this.pluck(0, 0.05, 0.1, 800); }
+    else if (name === 'boost-ready') this.pluck(7, 0.06, 0, 3000);
     else if (name === 'run-start') { // counted in
       for (let i = 0; i < 3; i++) m.play('block', 'game', 0.13, { at: now + i * 0.16, take: 0, rate: i === 2 ? 1.34 : 1, vary: 0, rank: 4 });
       this.pluck(5, 0.08, 0.34);

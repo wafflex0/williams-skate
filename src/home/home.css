@@ -181,14 +181,14 @@ kbd.A { background: #3f8f4f; } kbd.B { background: #b8371c; } kbd.X { background
 
 /* ---- in play */
 body { font-family: "Archivo Text", "Segoe UI", system-ui, sans-serif; }
-#score b, #speed, #comboPoints, #message { font-family: "Archivo Display", "Arial Black", sans-serif; font-style: italic; font-weight: 850; }
+#score b, #speed, #boost span, #comboPoints, #message { font-family: "Archivo Display", "Arial Black", sans-serif; font-style: italic; font-weight: 850; }
 #runclock { position: fixed; top: 14px; left: 0; right: 0; text-align: center; pointer-events: none; text-shadow: 0 1px 4px #000a; font-variant-numeric: tabular-nums; }
 #runclock b { display: block; font: var(--display); font-size: 46px; }
 #runclock span { font-weight: 650; font-size: 19px; }
 #runclock.short b { color: var(--gold); }
 #map { pointer-events: auto; cursor: pointer; }
 .no-speed #speed { visibility: hidden; }
-.home-open :is(#score, #speed, #where, #combo, #message, #balance) { visibility: hidden; }
+.home-open :is(#score, #speed, #boost, #where, #combo, #message, #balance) { visibility: hidden; }
 .home-open #runclock { display: none; }
 .home-open #credit { left: auto; right: clamp(12px, 1.6vw, 26px); bottom: 5px; z-index: 20; font-size: 13px; text-shadow: 0 0 3px #000c, 0 0 6px #000c; }
 .home-open:has(.home[data-view="map"]) #credit { color: #1e0f2b; text-shadow: 0 0 4px #fff8e6, 0 0 4px #fff8e6; font-weight: 600; }

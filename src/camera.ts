@@ -80,7 +80,7 @@ export class ChaseCamera {
 
     look.addScaledVector(UP, 0.20).addScaledVector(side, -Math.sin(this.lead) * this.dist); // a low camera with the skater under the horizon
     this.camera.lookAt(look);
-    const fov = 55 + Math.min(14, this.speed * 1.25);
+    const fov = 55 + Math.min(14, this.speed * 1.25) + (s.boosting ? 7 : 0);
     this.camera.fov = dt ? damp(this.camera.fov, fov, 3, dt) : fov;
     this.camera.updateProjectionMatrix();
   }

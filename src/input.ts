@@ -53,6 +53,7 @@ export class Input {
       if (on[9] && !this.padWas[9]) this.onKey.KeyH?.();
       this.padWas = on;
     }
+    i.boost = i.grind; // one button: boost on the ground, grind in the air
     i.flip = this.flip;
     return i;
   }

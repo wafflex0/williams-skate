@@ -223,3 +223,57 @@ describe('scoring', () => {
     expect(s.total).toBe(500);
   });
 });
+
+describe('boost', () => {
+  it('is much faster than pushing, up to its top speed', () => {
+    const plain = at(-20, 0, 30, 5.5), fast = at(-20, 0, 30, 5.5);
+    run(plain, 2, { push: true });
+    const e = run(fast, 2, { push: true, boost: true });
+    expect(fast.speed).toBeGreaterThan(plain.speed + 4);
+    expect(fast.speed).toBeLessThan(12.5);
+    expect(e.filter((x) => x.type === 'boost')).toHaveLength(1);
+  });
+  it('gets going from standstill', () => {
+    const s = at(-20, 0, 30, 0);
+    run(s, 1, { boost: true });
+    expect(s.speed).toBeGreaterThan(4);
+  });
+  it('runs dry, cools down fully, and only then works again', () => {
+    const s = at(-20, 0, 30, 0);
+    const drive = (t: number, boost: boolean) => { let out: SkateEvent[] = []; for (let k = 0; k < t; k += 0.1) { s.place(new Vector3(-20, 0, 30), 0); out = out.concat(run(s, 0.1, { boost })); } return out; };
+    s.step(DT, { ...idleInput(), boost: true });
+    let used = 0;
+    const saw: SkateEvent[] = [];
+    while (!s.boostHot && used < 6) { s.pos.set(-20, 0, 30); s.step(DT, { ...idleInput(), boost: true }); saw.push(...s.events.splice(0)); used += DT; }
+    expect(used).toBeCloseTo(3, 1);
+    expect(saw.some((x) => x.type === 'boost-empty')).toBe(true);
+    drive(3, false); // still cooling
+    expect(s.boostHot).toBe(true);
+    run(s, 0.2, { boost: true });
+    expect(s.boosting).toBe(false);
+    const ready = drive(3.2, false);
+    expect(ready.some((x) => x.type === 'boost-ready')).toBe(true);
+    expect(s.boost).toBe(1);
+    expect(s.boostHot).toBe(false);
+  });
+  it('refills after a short use without cooling down first', () => {
+    const s = at(-20, 0, 30, 3);
+    run(s, 0.5, { boost: true });
+    expect(s.boost).toBeCloseTo(1 - 0.5 / 3, 1);
+    run(s, 0.1);
+    run(s, 0.2, { boost: true });
+    expect(s.boosting).toBe(true);
+    run(s, 2.5, { brake: true });
+    expect(s.boost).toBe(1);
+  });
+  it('does not start by itself when Shift is still held after a grind or jump', () => {
+    const s = at(-20, 0, 30, 5);
+    run(s, 0.3, { pop: true });
+    for (let t = 0; t < 0.3 && s.mode !== 'air'; t += DT) s.step(DT, idleInput());
+    expect(s.mode).toBe('air');
+    run(s, 1.2, { grind: true, boost: true });
+    expect(s.mode).toBe('ground');
+    expect(s.boosting).toBe(false);
+    expect(s.boost).toBe(1);
+  });
+});

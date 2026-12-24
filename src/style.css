@@ -5,6 +5,13 @@ html, body { height: 100%; overflow: hidden; background: #a9c4d8; color: #fff; f
 #score { top: 18px; left: 22px; }
 #score b { display: block; font-size: 46px; font-style: italic; font-weight: 800; letter-spacing: -.02em; line-height: 1; font-variant-numeric: tabular-nums; }
 #speed { bottom: 16px; right: 24px; font-size: 34px; font-style: italic; font-weight: 800; letter-spacing: -.02em; border-bottom: 3px solid #ffb52e; font-variant-numeric: tabular-nums; }
+#boost { position: fixed; right: 24px; bottom: 74px; width: 150px; text-align: right; text-shadow: 0 1px 3px #0009; pointer-events: none; opacity: .85; transition: opacity .3s; }
+#boost.on { opacity: 1; }
+#boost span { display: block; font-size: 14px; font-weight: 800; font-style: italic; margin-bottom: 3px; }
+#boost b { display: block; height: 10px; background: #0007; transform: skewX(-14deg); overflow: hidden; }
+#boost i { display: block; height: 100%; width: 100%; background: #ffb52e; transform-origin: right; }
+#boost.on i { background: linear-gradient(90deg, #fff1b8, #ffb52e); }
+#boost.hot i { background: #b39ad6; }
 #combo { left: 0; right: 0; bottom: 40px; text-align: center; padding: 0 20px; }
 #comboPoints { font-size: 40px; font-style: italic; font-weight: 800; color: #ffc145; font-variant-numeric: tabular-nums; }
 #comboNames { font-size: 18px; }

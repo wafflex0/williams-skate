@@ -14,6 +14,13 @@ export const tuning = {
   carveDrag: 0.035,
   sideGrip: 14,
 
+  // Boost (hold Shift on the ground)
+  boostAccel: 6.5,
+  boostTopSpeed: 12.5,   // about 28 mph; hills can still go beyond it
+  boostTime: 3,          // seconds from full to empty
+  boostRest: 0.7,        // wait after use before it starts to refill
+  boostRefill: 5,        // seconds from empty to full; run dry and it must cool down all the way
+
   // Steering
   leanRate: 16,
   maxYawRate: 2.2,
