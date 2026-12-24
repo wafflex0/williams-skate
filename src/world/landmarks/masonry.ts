@@ -93,6 +93,15 @@ export class Kit {
     if (this.casts && !this.far && m.kind !== 'glass') put(this.mesh({ kind: 'caster', tint: null }));
   }
 
+  /** Convex face with its own texture coordinates, for windows that their material draws (`sash`, `shopGlass`). Give it counter-clockwise. */
+  decal(kind: WorldKind, pts: V[], uv: P[]) {
+    const b = this.mesh(this.far ? GLASS : { kind, tint: null }), w = pts.map((p) => this.world(p)), [p, q, r] = w;
+    const n: V = [(q[1] - p[1]) * (r[2] - p[2]) - (q[2] - p[2]) * (r[1] - p[1]), (q[2] - p[2]) * (r[0] - p[0]) - (q[0] - p[0]) * (r[2] - p[2]), (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])], l = Math.hypot(...n) || 1;
+    const first = b.positions.length / 3;
+    w.forEach((v, i) => b.vertex(...v, n[0] / l, n[1] / l, n[2] / l, ...uv[i]));
+    for (let i = 2; i < w.length; i++) b.indices.push(first, first + i - 1, first + i);
+  }
+
   /** Upright prism over a plan outline. */
   prism(m: Mat, outline: P[], y0: number, y1: number, opt: { top?: Mat | false; bottom?: boolean; solid?: Surface } = {}) {
     const out = turn(outline);

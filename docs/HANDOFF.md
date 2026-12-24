@@ -24,6 +24,11 @@ All the work branches (campus, art, landmarks-a, landmarks-b, motion, sound, hom
 - The lens is 46 to 57 degrees high (it was 55 to 76): wider ones make buildings look small and far away.
 - Brake: 12 mph to 0 in 1 s, 28 mph in 1.9 s, and he stays put. Doing nothing: 12 mph to a walk in 4.2 s on the flat. Numbers in `src/tuning.ts`.
 
+## Spring Street buildings
+- Hand-made models in `src/world/landmarks/spring-west.ts` and `spring-east.ts`, built from the parts in `shops.ts` (windows, shopfronts, awnings, cornices, roofs). Outlines and roofs are checked against lidar in `tests/landmarks.test.ts`, riding and triangle budgets in `tests/spring.test.ts`.
+- Shop windows use the `shopGlass` material: one quad that shows a room by following the view ray. Shop names are left out on purpose.
+- Fronts that no source shows (18 west side, 46 to 66, 69, 84, 100) are typical ones, not copies.
+
 ## Commands
 `npm ci`, `npm test`, `npm run build`, `npm run smoke` (needs Playwright). `npm run dev` to play locally.
 

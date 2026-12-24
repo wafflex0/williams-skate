@@ -1,7 +1,7 @@
 import { arched, Elevation, GLASS, Kit, mat, quad, type P } from './masonry';
 import type { Landmark } from './types';
 
-const STONE = mat('stoneWall', '#cfccc2'), DRESSED = mat('trim', '#c6c1b2'), SLATE = mat('slateRoof', '#6b737c'), WOOD = mat('trim', '#4d3b30'), DARK = mat('trim', '#33302c'), LEAD = mat('flatRoof', '#8f9396');
+const STONE = mat('stoneWall', '#cfccc2'), DRESSED = mat('trim', '#cbc8be'), SLATE = mat('slateRoof', '#6b737c'), WOOD = mat('trim', '#8d877b'), DARK = mat('trim', '#33302c'), LEAD = mat('flatRoof', '#8f9396');
 
 const FOOT = -5.2, EAVE = 11.65;
 /** Main range, and the outer walls of the two wings that reach towards Main Street. */
@@ -83,7 +83,7 @@ function north(k: Kit) {
     const west = a0 === W, f = k.wall([a1, NN], [a0, NN]), c = f.length / 2;
     if (west) { for (const y of ROWS) for (const q of [-1.75, 1.0]) lights(f, c + q, y, 1.55, 1.75, 3); lights(f, c, 12.0, 1.5, 1.35, 2); lights(f, c, 14.9, 0.3, 1.2, 1, false); }
     else {
-      for (const y of ROWS) for (const q of [-2.9, -2.0, 2.0, 2.9]) if (y > 8 || Math.abs(q) < 2.5) lights(f, c + q, y, 0.58, 1.7, 1, false);
+      for (const y of ROWS) for (const q of [-2.9, -2.0, 2.0, 2.9]) if (y > 8 || Math.abs(q) < 2.5) lights(f, c + q, y, y > 8 ? 0.6 : 0.8, 1.7, 1);
       for (const q of [-1.9, 1.9]) { lights(f, c + q, 12.0, 0.6, 1.35, 1, false); cellar(f, c + q); }
       // A chimney runs up the middle of this gable.
       k.prism(STONE, [f.plan(c - 0.75, 0.5), f.plan(c + 0.75, 0.5), f.plan(c + 0.75, -0.7), f.plan(c - 0.75, -0.7)], FOOT, 19.2);
@@ -132,18 +132,20 @@ function ends(k: Kit) {
   for (const west of [true, false]) {
     const f = west ? k.wall([W, NN], [W, S]) : k.wall([E, S], [E, NN]), at = (b: number) => (west ? b - NN : S - b), c = at(-0.1), half = 5.15;
     for (const y of ROWS) {
-      for (const b of [-7.9, -6.4]) lights(f, at(b), y, 0.62, 1.75, 1, false);
-      if (!west || y > 4) lights(f, at(-1.8), y, 0.68, 1.75, 1, false);
+      for (const b of [-7.9, -6.4]) lights(f, at(b), y, west ? 0.62 : 0.8, 1.75, 1, !west);
+      // Towards Spring Street: three lights, a broad window and a small one set higher.
+      if (!west) { lights(f, at(-1.5), y, 1.0, 1.75, 1); lights(f, at(-3.7), y + 0.45, 0.6, 1.15, 1, false); lights(f, at(1.9), y, 1.6, 1.75, 3); continue; }
+      if (y > 4) lights(f, at(-1.8), y, 0.68, 1.75, 1, false);
       lights(f, at(1.9), y, 1.1, 1.75, 2);
     }
     for (const b of [-1.8, 1.9]) lights(f, at(b), 11.7, 0.62, 1.45, 1, false);
-    if (west) { const g = k.ground(W - 0.3, -1.8) + 0.12; if (!k.far) { const h = quad(at(-1.8) - 0.5, g, at(-1.8) + 0.5, g + 2.5); f.holes.push(h); f.band(DRESSED, h, 0, -0.35); f.sheet(DARK, h, -0.35, []); } }
-    else for (const b of [-7.2, -1.8, 1.9]) cellar(f, at(b));
+    { const d = west ? -1.8 : -1.5, g = k.ground(west ? W - 0.3 : E + 0.3, d) + 0.12; if (!k.far) { const h = quad(at(d) - 0.5, g, at(d) + 0.5, Math.min(g + 2.3, 2.6)); f.holes.push(h); f.band(DRESSED, h, 0, -0.35); f.sheet(DARK, h, -0.35, []); } }
+    if (!west) for (const b of [-7.9, -6.4, 1.9]) cellar(f, at(b));
     const all = f.holes.splice(0), low = west ? [0, c - half] : [c + half, f.length];
     f.holes.push(...all.filter((h) => h[0][0] > low[0] && h[0][0] < low[1])); f.sheet(STONE, quad(low[0], FOOT, low[1], EAVE));
     f.holes.push(...all.filter((h) => !(h[0][0] > low[0] && h[0][0] < low[1]))); gable(f, c, half, 17);
     bands(f);
-    if (!k.far) { f.bar(DARK, low[0], low[1], EAVE - 0.12, EAVE + 0.05, 0, 0.32); k.lathe(DRESSED, ...f.plan(west ? low[1] - 0.05 : low[0] + 0.05, 0.1), [[0.06, 0], [0.06, 11.4]], 6); }
+    if (!k.far) { f.bar(DARK, low[0], low[1], EAVE - 0.12, EAVE + 0.05, 0, 0.32); k.lathe(west ? DRESSED : mat('trim', '#4a3029'), ...f.plan(west ? low[1] - 0.05 : low[0] + 0.05, 0.1), [[0.06, 0], [0.06, 11.4]], 6); }
   }
 }
 
