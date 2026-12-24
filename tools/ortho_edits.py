@@ -4,7 +4,7 @@ Two files, both one correction per line and in local metres [x, z]:
   raw/ortho_traced.json  drawn by tools/ortho.py wherever the photo and the older sources disagree
   raw/ortho_edits.json   drawn by hand from the photo; these come last and win
 Each correction: op (`add` a surface, or `remove` paving down to grass), kind, square (100 m, by its north-west corner),
-note, and p, the outline followed by any holes, or line and w, a strip w metres wide.
+note, `under` if the paving runs on into arcades, porches and recessed doors, and p, the outline followed by any holes, or line and w, a strip w metres wide.
 """
 import json
 import os
@@ -28,6 +28,10 @@ def shape(e):
     if 'line' in e:
         return LineString(un(e['line'])).buffer(e['w'] / 2, quad_segs=6)
     return Polygon(un(e['p'][0]), [un(h) for h in e['p'][1:]]).buffer(0)
+
+
+def under():
+    return unary_union([shape(e) for name in FILES for e in read(name).get('edits', []) if e.get('under')])
 
 
 def polygons(g):

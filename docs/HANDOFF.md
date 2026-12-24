@@ -29,6 +29,12 @@ All the work branches (campus, art, landmarks-a, landmarks-b, motion, sound, hom
 - Shop windows use the `shopGlass` material: one quad that shows a room by following the view ray. Shop names are left out on purpose.
 - Fronts that no source shows (18 west side, 46 to 66, 69, 84, 100) are typical ones, not copies.
 
+## Spring Street
+- `src/world/street/spring.json` lists its kerbs, lamps, benches, trees and walks, read off the 2025 photo; `src/life/parked.json` lists the parked cars there and in the lots behind. Both are plain lists.
+- Kerbs stand upright (`src/world/street/kerbs.ts`). To give another street some, add its lines to `kerbs` in the list: sidewalk on the right-hand side, `drops` for crosswalks and driveways. With easy riding he hops up by himself; off, he must ollie. The edge can be ground.
+- Paving marked `under` in `tools/raw/ortho_edits.json` runs on into arcades and recessed doors.
+- `build.py` reads `buildings.json` from the cache: run `buildings.py` first, or an old cache brings old houses back.
+
 ## Commands
 `npm ci`, `npm test`, `npm run build`, `npm run smoke` (needs Playwright). `npm run dev` to play locally.
 
@@ -68,7 +74,7 @@ The two PDFs and the owner's photos of Paresky and the Observatory are not in th
 ## Known problems
 - Nobody has judged the sound by ear yet; it is all synthesised. Voices, grinds and rolling are the weakest.
 - Step counts are estimated from height, and handrails are guesses. Another 78 possible stair flights are not built.
-- Street curbs are a soft slope. Some curb corners look jagged.
+- Street curbs are a soft slope, except on Spring Street. Some curb corners look jagged.
 - Keys pressed during the travel sweep are ignored until pressed again.
 - No touch controls. Never tested in Safari or with a gamepad.
 - Getting up after a fall is a simple blend.
