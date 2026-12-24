@@ -109,8 +109,9 @@ async function start() {
   };
   input.onKey = {
     ...home?.keys,
-    KeyR: () => respawn(false), KeyT: () => respawn(true), Backquote: togglePanel, KeyP: () => readout.toggle(), KeyC: copy, KeyB: () => benchmark(),
+    KeyR: () => respawn(false), KeyT: () => respawn(true), Backquote: togglePanel, KeyP: () => readout.toggle(), KeyC: copy, KeyB: () => benchmark(), KeyV: () => chase.recentre(),
   };
+  input.playing = () => ready && !paused && !home?.open;
 
   // ---- one physics step
   let messageTime = 0;
@@ -132,7 +133,7 @@ async function start() {
   const hud = (dt: number) => {
     placeTime += dt;
     if (level.placeAt && (placeTime > 0.25 || !dt)) { placeTime = 0; text('place', level.placeAt(skater.pos.x, skater.pos.z)); }
-    map?.draw(skater.pos.x, skater.pos.z, chase.heading);
+    map?.draw(skater.pos.x, skater.pos.z, chase.facing, chase.heading);
     text('total', scoring.total.toLocaleString('en-US'));
     text('best', `Best combo ${scoring.best.toLocaleString('en-US')}`);
     text('speed', `${(skater.speed * 2.237).toFixed(0)} mph`);
@@ -222,6 +223,8 @@ async function start() {
       input.consumeFlip();
       bank -= STEP;
     }
+    const turned = input.look(dt);
+    chase.turn(turned.left, turned.higher, turned.zoom);
     perf.frame(ms, work);               // the time up to this frame belongs to what the last one did
     draw(dt);
     home?.play(dt);
@@ -238,7 +241,7 @@ async function start() {
   Object.assign(window, {
     game: {
       level, life, home, sound,
-      skater, scoring, camera: chase.camera, renderer, view, scene, quality, perf, benchmark, finish, finishNames,
+      skater, scoring, chase, camera: chase.camera, renderer, view, scene, quality, perf, benchmark, finish, finishNames,
       /** Draw from any point, for screenshots. */
       shoot: (from: number[], to: number[], fov = 50, settle = 12) => {
         const c = chase.camera;

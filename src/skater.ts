@@ -73,6 +73,10 @@ export class Skater {
   /** The foot stays off the board and goes straight into the next push. */
   pushChain = false;
   braking = false;
+  /** Stopped with the brake: the foot stays down, so he does not roll away again until he sets off. */
+  private parked = false;
+  /** Seconds since he last did anything to keep his speed; below 0 just after landing. */
+  private idle = 0;
   /** Easy landings: tricks finish themselves and balance holds. Only a hard crash puts him down. */
   easy = true;
   /** What is left in the boost, 1 full to 0 empty. */
@@ -159,7 +163,8 @@ export class Skater {
     this.dir = 1;
     this.lean = this.leanVel = this.charge = this.balance = this.balanceVel = this.bailT = 0;
     this.snap = this.snapFor = this.turnRate = this.kickTurn = this.kickRest = this.airTime = this.rise = 0;
-    this.manual = this.popHeld = this.popped = this.resting = this.braking = this.fallen = this.runOut = false;
+    this.manual = this.popHeld = this.popped = this.resting = this.braking = this.fallen = this.runOut = this.parked = false;
+    this.idle = 0;
     this.stopPush();
     this.rail = this.flip = this.grab = this.queued = null;
     this.boosting = this.boostArmed = false;
@@ -224,8 +229,11 @@ export class Skater {
     const g = new Vector3(0, -T.gravity, 0);
     g.addScaledVector(n, -g.dot(n));
     this.vel.addScaledVector(g, dt);
-    this.braking = input.brake && !this.manual && this.snapFor === 0;
-    const resist = surfaceDrag[this.surface] * T.gravity + T.airDrag * speed * speed + T.carveDrag * Math.abs(rate) * speed + (this.braking ? T.brake : 0);
+    if (input.push || input.pop || input.manual || this.boosting || speed > 0.6) this.parked = false;
+    else if (input.brake && speed < 0.05) this.parked = true;
+    this.braking = (input.brake || this.parked) && !this.manual && this.snapFor === 0;
+    const resist = surfaceDrag[this.surface] * T.gravity + T.airDrag * speed * speed + T.carveDrag * Math.abs(rate) * speed
+      + (this.braking ? T.brake + T.brakeSpeed * speed : this.coasting(dt, input, g.dot(fwd) * this.dir, speed));
     along = this.vel.dot(fwd);
     const side = this.vel.clone().addScaledVector(fwd, -along);
     side.addScaledVector(n, -side.dot(n));
@@ -262,6 +270,19 @@ export class Skater {
       this.safePos.copy(this.pos);
       this.safeYaw = this.dir === 1 ? this.yaw : this.yaw + Math.PI;
     }
+  }
+
+  /**
+   * He scrubs speed when he stops trying. Not while winding up a trick, in a push, or just after a landing; a hill takes
+   * the place of it, up or down, so slopes roll as they should; and little of it above pushing speed, so a boost carries.
+   * Carving keeps more of it.
+   */
+  private coasting(dt: number, input: SkateInput, downhill: number, speed: number) {
+    if (input.push || input.pop || this.manual || this.boosting || this.pushing || this.snapFor > 0) { this.idle = Math.min(this.idle, 0); return 0; }
+    this.idle += dt;
+    const hill = downhill > 0 ? 1 - downhill / 0.15 : 1 + downhill / T.coast;
+    const fast = clamp((speed - T.pushTopSpeed) / 3, 0, 1);
+    return T.coast * clamp(this.idle / T.coastAfter - 1, 0, 1) * clamp(hill, 0, 1) * (1 - 0.6 * fast) * (1 - 0.6 * Math.abs(input.steer));
   }
 
   /**
@@ -553,6 +574,7 @@ export class Skater {
 
     this.mode = 'ground';
     this.landings++;
+    this.idle = -T.coastLanding;
     this.impact = impact;
     this.crooked = off;
     if (hit.surface !== 'rail') this.surface = hit.surface;

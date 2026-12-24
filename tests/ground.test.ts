@@ -17,7 +17,7 @@ describe('ground as in the 2025 aerial photo', () => {
       ['ring round the garden by Hopper', -190.5, 232, ['concrete']], ['garden inside that ring', -171, 214, ['grass', 'mulch']], ['white stone walk of the rock garden', -36.2, -129.6, ['concrete']],
       ['bark mulch in the rock garden', -38, -145, ['mulch']], ['lot behind the church', -30, -80, ['asphalt']], ['strip beside that lot', -53, -85, ['mulch', 'grass']],
       ['running track', 12, 675, ['track']], ['turf inside the track', -40, 680, ['grass']], ['tennis court', 179.4, -455.8, ['courtInner']], ['court surround', 182.2, -454, ['court']],
-      ['baseball infield', 860, -858, ['gravel']], ['bike path', 899.9, -950, ['asphalt', 'concrete']], ['woods where the old map drew it', 130, -1170, ['grass']], ['middle of Currier Quad', -100, -190, ['grass']],
+      ['baseball infield', 860, -858, ['gravel']], ['bike path', 902.3, -950, ['asphalt', 'concrete']], ['woods where the old map drew it', 130, -1170, ['grass']], ['middle of Currier Quad', -100, -190, ['grass']],
       ['pond south of Cole Field', 250, -845, ['water']],
     ] as [string, number, number, string[]][]) expect(want, `${what}: ${kind(x, z)}`).toContain(kind(x, z));
   });
@@ -43,6 +43,19 @@ describe('ground as in the 2025 aerial photo', () => {
     }
     const marble = level.rails.filter((r) => r.name === 'Marble block');
     expect(marble.length).toBeGreaterThan(20);
+    // From the ground beside it, with a run-up of some four metres: can he jump on and grind?
+    const done = new Set<number>(), last = new Skater(physics);
+    marble.forEach((r, i) => {
+      if (r.a.distanceTo(r.b) < 1.8) return;
+      for (const [a, b] of [[r.a, r.b], [r.b, r.a]]) for (const side of [0.35, -0.35]) {
+        if (done.has(i >> 1)) return;
+        const d = b.clone().sub(a).setY(0).normalize(), x = a.x - d.x * 4 - d.z * side, z = a.z - d.z * 4 + d.x * side;
+        last.place(new Vector3(x, level.ground.heightAt(x, z), z), Math.atan2(-d.x, -d.z));
+        last.vel.copy(last.forward()).multiplyScalar(5.5);
+        for (let t = 0; t < 1.5; t += 1 / 120) { last.step(1 / 120, { ...idleInput(), ...(t < 0.42 ? { pop: true } : { grind: true }) }); if (last.mode === 'grind') { done.add(i >> 1); break; } }
+      }
+    });
+    expect(done.size, `${[...done]}`).toBeGreaterThan(18);
     for (const r of marble) expect(r.a.y - level.ground.heightAt(r.a.x, r.a.z)).toBeGreaterThan(0.1);
   });
 });

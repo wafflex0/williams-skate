@@ -69,7 +69,7 @@ try {
   const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null');
   if (saved) { name = known(saved.name) ? saved.name : name; off = (saved.off as Effect[]).filter((e) => e in effects); meter = !!saved.meter; }
 } catch { /* storage blocked or old */ }
-const asked = new URLSearchParams(location.search).get('quality');
+const asked = new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('quality');
 if (asked && known(asked)) name = asked;
 
 let now = build();

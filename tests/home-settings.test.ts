@@ -11,12 +11,12 @@ beforeEach(() => { store.clear(); blocked = false; });
 
 describe('saved settings', () => {
   it('come back as they were left', () => {
-    saveSettings({ camera: 1.3, speed: false, easy: false });
-    expect(loadSettings()).toEqual({ camera: 1.3, speed: false, easy: false });
+    saveSettings({ camera: 1.3, look: 2, invert: true, speed: false, easy: false });
+    expect(loadSettings()).toEqual({ camera: 1.3, look: 2, invert: true, speed: false, easy: false });
   });
   it('fall back when missing, broken, out of range or blocked', () => {
     expect(loadSettings()).toEqual(DEFAULTS);
-    for (const bad of ['{', 'null', '7', '{"camera":99,"speed":"yes"}']) { store.set('williams-skate-settings', bad); expect(loadSettings(), bad).toEqual(DEFAULTS); }
+    for (const bad of ['{', 'null', '7', '{"camera":99,"speed":"yes","look":0,"invert":1}']) { store.set('williams-skate-settings', bad); expect(loadSettings(), bad).toEqual(DEFAULTS); }
     blocked = true;
     expect(() => saveSettings(DEFAULTS)).not.toThrow();
     expect(loadSettings()).toEqual(DEFAULTS);

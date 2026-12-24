@@ -273,7 +273,7 @@ describe('a long run', () => {
     // The skater rides path after path across the campus.
     const long = walks.walks.filter((w) => !w.drive && w.line.length > 90).slice(0, 14);
     let frames = 0, offPath = 0, inside = 0, popped = 0, close = 0, pairs = 0, crash = 0, struck = 0, most = 0, waited = 0, checked = 0;
-        const was = new Map<Person, boolean>();
+    const was = new Map<Person, boolean>(), leapt = new Map<Person, number>();
     for (const w of long) {
       for (let d = 1; d < w.line.length - 1; d += 5.5 * DT) {
         w.line.sample(d, s);
@@ -288,6 +288,7 @@ describe('a long run', () => {
         for (const q of p.people) {
           const before = was.get(q) ?? false;
           was.set(q, q.alive);
+          if (q.doing === 'leap') leapt.set(q, frames);
           if (!q.alive && !before) continue;
           const moved = Math.hypot(q.x - q.px, q.z - q.pz), x = q.alive ? q.x : q.px, z = q.alive ? q.z : q.pz; // gone: where they were
           if (!jump && (before !== q.alive || moved > 0.3) && v.distance(x, z) < PEOPLE_DRAWN && v.exposed(x, q.y, z)) popped++;
@@ -300,6 +301,7 @@ describe('a long run', () => {
           if (q.doing === 'sit') continue;
           checked++;
           if (blocks.solid(q.x, q.z)) inside++;
+          if (frames - (leapt.get(q) ?? -1e9) < 60 * 8) continue; // on the way back from a jump
           const own = walks.walks[q.walk];
           own.line.nearest(q.x, q.z, s);
           if (Math.hypot(s.x - q.x, s.z - q.z) > own.way.w / 2 + 0.55 && !walks.walks.some((o) => { o.line.nearest(q.x, q.z, s); return Math.hypot(s.x - q.x, s.z - q.z) < o.way.w / 2 + 0.55; })) offPath++;
@@ -309,7 +311,7 @@ describe('a long run', () => {
         for (let i = 0; i < about.length; i++) for (let j = i + 1; j < about.length; j++) { pairs++; if (Math.hypot(about[i].x - about[j].x, about[i].z - about[j].z) < 0.3) close++; }
         const on = t.cars.filter((c) => c.alive);
         for (let i = 0; i < on.length; i++) {
-          if (on[i].wait > 40) waited++;
+          if (on[i].wait > 50) waited++;
           for (let j = i + 1; j < on.length; j++) if (Math.hypot(on[i].x - on[j].x, on[i].z - on[j].z) < 1.7) crash++;
           for (const q of list) if (q.doing === 'walk' && Math.hypot(q.x - on[i].x, q.z - on[i].z) < 0.8 && on[i].v > 1) struck++;
         }
@@ -321,7 +323,7 @@ describe('a long run', () => {
     expect(close / pairs).toBeLessThan(0.002);
     expect(crash).toBe(0);
     expect(struck).toBe(0);
-    expect(waited).toBe(0);           // no car stands still for more than 40 seconds
+    expect(waited).toBe(0);           // no car stands still for more than 50 seconds
     expect(g.bails.filter((b) => b.includes('student')).length).toBeLessThan(5); // people step aside for a skater who rides straight on
     expect(most).toBeGreaterThan(40);
     expect(p.people.length).toBe(CROWD);

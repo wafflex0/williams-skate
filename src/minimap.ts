@@ -39,15 +39,17 @@ export class Minimap {
     }
   }
 
-  draw(x: number, z: number, heading: number) {
+  /** `facing` is up on the map; the arrow shows where he is going. */
+  draw(x: number, z: number, facing: number, heading: number) {
     const { g, canvas } = this, r = canvas.width / 2;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.fillStyle = '#5f7d45';
     g.fillRect(0, 0, canvas.width, canvas.height);
     g.translate(r, r);
-    g.rotate(heading);
+    g.rotate(facing);
     g.drawImage(this.sheet, -(x - this.x0) * SCALE, -(z - this.z0) * SCALE);
     g.setTransform(1, 0, 0, 1, r, r);
+    g.rotate(facing - heading);
     g.fillStyle = '#ffcf33';
     g.strokeStyle = '#231633';
     g.lineWidth = 2;

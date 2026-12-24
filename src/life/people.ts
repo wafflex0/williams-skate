@@ -3,7 +3,8 @@ import {
   InterleavedBufferAttribute, Mesh, MeshDepthMaterial, MeshStandardMaterial, Quaternion, RGBAFormat, Vector2, Vector3, type Material, type Texture,
 } from 'three';
 import { loadPacked, loadPicture } from './assets';
-import { CLIPS, PEOPLE_DRAWN, type Clip, type Person } from './students';
+import { framesOf, LEAP_FPS, LEAPS, pose } from './leap';
+import { CLIPS, FEMALE, PEOPLE_DRAWN, type Clip, type Person } from './students';
 import type { View } from './view';
 
 interface ClipInfo { name: Clip; first: number; count: number; fps: number; speed: number; loop: boolean }
@@ -23,15 +24,18 @@ const looks: Record<string, { top: number; bottom: number; hair: number; skin: [
 /** How many of each body fit in each level of detail, and where each level ends, in metres from the eye. */
 const ROOM = [7, 18, 40], FAR = [17, 55, PEOPLE_DRAWN];
 const FLOATS = 28, HEAD = 5;
+/** Bodies stand side by side in the table of bones, this many across, so it stays within 8192 rows. */
+const ACROSS = 2, COLUMN = 16384;
 
 const VERTEX_PARS = /* glsl */`
 attribute vec4 skinIndex, skinWeight, iPlace, iBefore, iAnim, iShape, iColour, iMore, iWas;
 uniform highp sampler2D tBones;
 uniform vec3 uHead;
+uniform float uAcross;
 varying vec3 vTop, vBottom, vSkin, vHair;
 varying vec2 vKeep;
 mat4 boneAt(float bone, float row) {
-  int x = int(bone) * 3, y = int(row);
+  int k = int(row), x = int(bone) * 3 + (k / ${COLUMN}) * int(uAcross), y = k % ${COLUMN};
   return transpose(mat4(texelFetch(tBones, ivec2(x, y), 0), texelFetch(tBones, ivec2(x + 1, y), 0), texelFetch(tBones, ivec2(x + 2, y), 0), vec4(0.0, 0.0, 0.0, 1.0)));
 }
 mat4 poseAt(float row) {
@@ -52,11 +56,13 @@ bool isBag = uv.x > 0.95 && uv.y < 0.06;
 vec3 local = (pose * vec4(position, 1.0)).xyz;
 if (ofHead > 0.0) { vec3 neck = (boneAt(${HEAD}.0, iAnim.x) * vec4(uHead, 1.0)).xyz; local = neck + look * (local - neck); }
 if (isBag && iMore.x < 0.0) local = vec3(0.0, 1.0, 0.0);
+if (isBag) local.y += iMore.z;
 local *= vec3(iShape.y, iShape.x, iShape.y);
 vec3 transformed = iPlace.xyz + facing * local;
 // Where this point was in the last picture: limbs swing much faster than the body moves.
 vec3 was = ((poseAt(iWas.x) * (1.0 - iWas.z) + poseAt(iWas.y) * iWas.z) * vec4(position, 1.0)).xyz;
 if (ofHead > 0.0) { vec3 neck = (boneAt(${HEAD}.0, iWas.x) * vec4(uHead, 1.0)).xyz; was = neck + turn(iWas.w * ofHead) * (was - neck); }
+if (isBag) was.y += iMore.w;
 was = iBefore.xyz + turn(iBefore.w) * (body * (was * vec3(iShape.y, iShape.x, iShape.y)));
 #define MOTION_POS was
 `;
@@ -90,7 +96,7 @@ export class PeopleView {
   readonly group = new Group();
   private readonly sets: { mesh: Mesh<InstancedBufferGeometry>; data: Float32Array; buffer: InstancedInterleavedBuffer; room: number }[][] = [];
   private readonly clips: Record<Clip, ClipInfo>;
-  private readonly frames: number;
+  private frames: number;
   private readonly owned: { dispose(): void }[] = [];
   private frame = 0;
   /** Drawn in the last frame. */
@@ -108,12 +114,17 @@ export class PeopleView {
     this.frames = head.frames;
     this.clips = Object.fromEntries(head.clips.map((c) => [c.name, c])) as Record<Clip, ClipInfo>;
     for (const c of CLIPS) if (!this.clips[c]) throw new Error(`Missing motion ${c}`);
+    for (const name of LEAPS) {
+      const count = framesOf(name);
+      this.clips[name] = { name, first: this.frames, count, fps: LEAP_FPS, speed: 0, loop: false };
+      this.frames += count;
+    }
     const bones = this.boneTexture(head, new Int16Array(bin, at + head.clipsAt, head.frames * (head.bones.length * 4 + 4)));
     this.group.name = 'students';
     head.bodies.forEach((b, i) => {
       const [map, normalMap, parts] = pictures.slice(i * 3, i * 3 + 3), look = looks[names[i]];
       const uniforms = {
-        tBones: { value: bones }, uHead: { value: new Vector3(...b.rest[HEAD]) }, tParts: { value: parts },
+        tBones: { value: bones }, uAcross: { value: head.bones.length * 3 }, uHead: { value: new Vector3(...b.rest[HEAD]) }, tParts: { value: parts },
         uBright: { value: new Vector3(look.top, look.bottom, look.hair) }, uSkin: { value: new Vector3(...look.skin.map((c) => c ** 2.2)) },
       };
       const material = new MeshStandardMaterial({ map, normalMap, normalScale: new Vector2(0.9, 0.9), roughness: 0.86, alphaTest: 0.45, side: DoubleSide });
@@ -139,38 +150,54 @@ export class PeopleView {
 
   /** Bone matrices of every frame for every body, three texels each, feet on the ground. */
   private boneTexture(head: Header, q: Int16Array): DataTexture {
-    const B = head.bones.length, step = B * 4 + 4, F = head.frames, W = B * 3;
-    const out = new Uint16Array(W * F * head.bodies.length * 4), half = DataUtils.toHalfFloat;
-    const Q = head.bones.map(() => new Quaternion()), P = head.bones.map(() => new Vector3()), o = new Vector3();
+    const B = head.bones.length, step = B * 4 + 4, F = this.frames, W = B * 3, wide = W * ACROSS, tall = F * Math.ceil(head.bodies.length / ACROSS);
+    const out = new Uint16Array(wide * tall * 4), half = DataUtils.toHalfFloat;
+    const list = () => head.bones.map(() => new Quaternion()), Q = list(), sat = list(), P = head.bones.map(() => new Vector3()), o = new Vector3(), seat = new Vector3();
     const id = (n: string) => head.bones.findIndex((b) => b[0] === n);
     const feet = [id('L_Foot'), id('R_Foot'), id('L_Toe0'), id('R_Toe0')];
     const sit = head.clips.filter((c) => c.name.startsWith('sit'));
     head.bodies.forEach((body, n) => {
       const rest = body.rest;
-      for (let f = 0; f < F; f++) {
+      const read = (f: number, into: Quaternion[]) => {
         const a = f * step;
-        for (let b = 0; b < B; b++) {
-          const i = a + 4 + b * 4;
-          Q[b].set(q[i] / 32767, q[i + 1] / 32767, q[i + 2] / 32767, q[i + 3] / 32767).normalize();
-          const p = head.bones[b][1];
-          if (p < 0) P[b].set(q[a] / 8192, q[a + 1] / 8192, q[a + 2] / 8192);
-          else P[b].set(rest[b][0] - rest[p][0], rest[b][1] - rest[p][1], rest[b][2] - rest[p][2]).applyQuaternion(Q[p]).add(P[p]);
-        }
-        let drop = Infinity;
-        for (const j of feet) drop = Math.min(drop, P[j].y - rest[j][1]);
-        const seated = sit.some((c) => f >= c.first && f < c.first + c.count);
-        const sx = seated ? P[0].x : 0, sz = seated ? P[0].z : 0; // sit with the hips over the seat
+        for (let b = 0; b < B; b++) { const i = a + 4 + b * 4; into[b].set(q[i] / 32767, q[i + 1] / 32767, q[i + 2] / 32767, q[i + 3] / 32767).normalize(); }
+        P[0].set(q[a] / 8192, q[a + 1] / 8192, q[a + 2] / 8192);
+      };
+      const chain = () => { for (let b = 1; b < B; b++) { const p = head.bones[b][1]; P[b].set(rest[b][0] - rest[p][0], rest[b][1] - rest[p][1], rest[b][2] - rest[p][2]).applyQuaternion(Q[p]).add(P[p]); } };
+      const lowest = () => { let drop = Infinity; for (const j of feet) drop = Math.min(drop, P[j].y - rest[j][1]); return drop; };
+      const write = (f: number, sx: number, drop: number, sz: number) => {
         for (let b = 0; b < B; b++) {
           const { x, y, z, w } = Q[b], r = rest[b];
           const m = [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w), 2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w), 2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)];
           o.set(P[b].x - sx, P[b].y - drop, P[b].z - sz);
           const t = [o.x - m[0] * r[0] - m[1] * r[1] - m[2] * r[2], o.y - m[3] * r[0] - m[4] * r[1] - m[5] * r[2], o.z - m[6] * r[0] - m[7] * r[1] - m[8] * r[2]];
-          const d = ((n * F + f) * W + b * 3) * 4;
+          const d = ((Math.floor(n / ACROSS) * F + f) * wide + (n % ACROSS) * W + b * 3) * 4;
           for (let k = 0; k < 3; k++) { for (let c = 0; c < 3; c++) out[d + k * 4 + c] = half(m[k * 3 + c]); out[d + k * 4 + 3] = half(t[k]); }
+        }
+      };
+      for (let f = 0; f < head.frames; f++) {
+        read(f, Q);
+        chain();
+        const seated = sit.some((c) => f >= c.first && f < c.first + c.count);
+        write(f, seated ? P[0].x : 0, lowest(), seated ? P[0].z : 0); // sit with the hips over the seat
+      }
+      // ---- the jumps, solved for this body; they know themselves where the ground is
+      read(this.clips[n < FEMALE ? 'sitF' : 'sitM'].first, Q);
+      chain();
+      seat.set(0, P[0].y - lowest(), 0);
+      Q.forEach((v, b) => sat[b].copy(v));
+      for (const name of LEAPS) {
+        const { first, count } = this.clips[name], bench = name === 'flinch';
+        for (let k = 0; k < count; k++) {
+          const t = k / LEAP_FPS;
+          pose(name, t, rest, Q, P[0], bench ? seat : undefined);
+          if (bench) { const w = Math.min(1, t / 0.13, Math.max(0, (1.85 - t) / 0.45)), u = w * w * (3 - 2 * w); Q.forEach((v, b) => v.slerp(sat[b], 1 - u)); }
+          chain();
+          write(first + k, 0, 0, 0);
         }
       }
     });
-    const t = new DataTexture(out, W, F * head.bodies.length, RGBAFormat, HalfFloatType);
+    const t = new DataTexture(out, wide, tall, RGBAFormat, HalfFloatType);
     t.needsUpdate = true;
     return t;
   }
@@ -201,7 +228,7 @@ export class PeopleView {
 
   private row(c: Clip, time: number, body: number): number {
     const k = this.clips[c], n = k.count - 1, f = time * k.fps;
-    return body * this.frames + k.first + (k.loop ? f - Math.floor(f / n) * n : Math.min(f, n - 0.001));
+    return (body % ACROSS) * COLUMN + Math.floor(body / ACROSS) * this.frames + k.first + (k.loop ? f - Math.floor(f / n) * n : Math.min(f, n - 0.001));
   }
 
   update(people: readonly Person[], view: View) {
@@ -220,7 +247,7 @@ export class PeopleView {
       const a = l.data;
       let i = g.instanceCount++ * FLOATS;
       a[i++] = p.x; a[i++] = p.y + p.hop; a[i++] = p.z; a[i++] = p.yaw;
-      a[i++] = p.px; a[i++] = p.py + p.hop; a[i++] = p.pz; a[i++] = p.pyaw;
+      a[i++] = p.px; a[i++] = p.py + p.phop; a[i++] = p.pz; a[i++] = p.pyaw;
       const row = this.row(p.clip, p.time, p.body), whole = Math.floor(row);
       if (p.fade < 1) { a[i++] = Math.floor(this.row(p.old, p.oldTime, p.body)); a[i++] = whole; a[i++] = p.fade * p.fade * (3 - 2 * p.fade); }
       else { a[i++] = whole; a[i++] = whole + 1; a[i++] = row - whole; }
@@ -229,7 +256,7 @@ export class PeopleView {
       a[i++] = p.scale; a[i++] = p.scale * p.girth; a[i++] = p.tiltX; a[i++] = p.tiltZ;
       a[i++] = p.top; a[i++] = p.bottom; a[i++] = p.skin; a[i++] = p.hair;
       a[i++] = p.doing === 'sit' ? -1 : p.bag; // the bag is off on a bench
-      a[i++] = d > PEOPLE_DRAWN - 25 ? (PEOPLE_DRAWN - d) / 25 : 1; i += 2;
+      a[i++] = d > PEOPLE_DRAWN - 25 ? (PEOPLE_DRAWN - d) / 25 : 1; a[i++] = p.jolt; a[i++] = p.pjolt;
       const known = p.seen === this.frame - 1;
       for (let k = 0; k < 4; k++) { a[i++] = known ? p.was[k] : a[now + k]; p.was[k] = a[now + k]; }
       p.seen = this.frame;

@@ -1,5 +1,6 @@
 import type { Ground as Cell } from '../art/scatter';
 import type { CampusLevel } from '../world/campus';
+import { blockCorners } from '../world/details';
 
 const RES = 0.5; // metres per cell
 type P = [number, number];
@@ -53,6 +54,7 @@ export class Cover {
     const bare = (x: number, z: number) => { const i = this.index(x, z); if (i >= 0) cells[i] = 0; };
     for (const b of campus.buildings) for (const q of b.parts) fill(q.p, 0.3, bare);
     for (const o of campus.islands) fill(o, 0.2, bare);
+    for (const b of campus.blocks ?? []) fill(blockCorners(b), 0.2, bare);
     for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) if (cells[r * w + c] && level.underSteps(this.x0 + (c + 0.5) * RES, this.z0 + (r + 0.5) * RES)) cells[r * w + c] = 0;
     // Leaves lie under the crowns, thickest by the trunk and downwind to the north-east.
     for (const t of trees) {

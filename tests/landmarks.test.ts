@@ -7,6 +7,7 @@ import { loadWorld, type BuildingData, type World } from '../src/world/data';
 import { CampusGround } from '../src/world/ground';
 import { landmarkCover } from '../src/world/landmarks';
 import { historic } from '../src/world/landmarks/historic';
+import { presidentsYard } from '../src/world/landmarks/presidents-yard';
 import type { LandmarkResult } from '../src/world/landmarks/types';
 import { treesOf } from '../src/world/trees';
 import survey from './landmark_survey.json';
@@ -77,7 +78,7 @@ describe.each(historic.map((l) => [l.name, l] as const))('%s', (_, l) => {
 it('clears trees that were really towers, and keeps the ones beside the walls', () => {
   const cover = landmarkCover(world.campus.buildings, ground), trees = world.tiles.flatMap((_, i) => treesOf(world, i));
   const gone = trees.filter((t) => cover(t.x, t.z));
-  expect(gone.some((t) => t.height > 35)).toBe(true); // the chapel tower
+  expect(cover(83.2, 34.8)).toBe(true); // the chapel tower, 38 m tall to the lidar
   expect(gone.length).toBeGreaterThan(5);
   expect(gone.length).toBeLessThan(45);
 });
@@ -91,4 +92,11 @@ it('gives the chapel door a platform and steps to skate on', async () => {
   expect(step.surface).toBe('stairs');
   expect(step.point.y).toBeLessThan(top.point.y - 0.1);
   expect(r.rails.some((q) => q.kind === 'rail') && r.rails.some((q) => q.kind === 'ledge')).toBe(true);
+});
+it("shows the President's House from Main Street", () => {
+  const height = (x: number, z: number) => ground.heightAt(x, z), all = world.tiles.flatMap((_, i) => treesOf(world, i));
+  const yard = (t: { x: number; z: number }) => t.x > -158 && t.x < -140 && t.z > -14 && t.z < 0;
+  const left = all.flatMap((t) => presidentsYard(t, height) ?? []);
+  expect(left.filter(yard).length).toBe(2); // one tree on each side of the front path
+  expect(all.length - left.length).toBeLessThan(8);
 });

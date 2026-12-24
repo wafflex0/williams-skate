@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { Props, type PropKind } from '../art/props';
 import type { CampusLevel } from '../world/campus';
+import { LAMPS } from '../world/objects';
 import type { Cover } from './cover';
 
 const REACH = 150; // metres; a lamp post is a few pixels tall beyond this
 
 /**
- * Lamp posts, benches, bins and bike racks beside the main paths. Their kinds are typical of the campus,
- * their places are ours: no source maps them. They stand on grass, never on paving, and lamps, bins and racks
+ * Lamp posts, benches, bins and bike racks beside the main paths. The lamp posts listed in world/objects stand where
+ * they really do; the rest are typical of the campus and their places are ours. They stand on grass, never on paving, and lamps, bins and racks
  * become posts one can run into.
  */
 export class Furniture {
@@ -23,12 +24,13 @@ export class Furniture {
       for (let a = 0; a < 8; a++) if (!cover.grows(x + Math.cos(a * 0.785) * r, z + Math.sin(a * 0.785) * r)) return false;
       return level.trees.every((t) => Math.hypot(t.x - x, t.z - z) > 1.6) && taken.every((t) => Math.hypot(t[0] - x, t[1] - z) > 9);
     };
-    const put = (kind: PropKind, x: number, z: number, yaw: number, radius: number, height: number) => {
+    const put = (kind: PropKind, x: number, z: number, yaw: number, radius: number, height: number, scale = 1) => {
       const y = ground.heightAt(x, z);
       if (kind === 'bench') this.benches.push({ x, y, z, yaw });
-      props.place(kind, { x, y: y - 0.02, z, yaw });
+      props.place(kind, { x, y: y - 0.02, z, yaw, scale });
       if (radius) level.posts!.push({ x, y: y - 0.3, z, radius, height: height + 0.3 });
     };
+    for (const [x, z, h] of LAMPS) if (ground.has(x, z) && ground.surfaceAt(x, z) !== 'asphalt') { put('lamp', x, z, 0, 0.09, h, h / 4.13); taken.push([x, z]); }
     const near = campus.buildings.filter((b) => b.campus && b.area > 200);
     let n = 0;
     for (const w of campus.ways) {

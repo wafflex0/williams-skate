@@ -96,14 +96,19 @@ export function islands(campus: CampusData, g: CampusGround): { stone: MeshBuild
   return { stone, turf, shell, rails };
 }
 
+/** The four corners of a marble block: along one side, then back along the other. */
+export function blockCorners({ line: [a, c], w }: CampusData['blocks'][number]): P[] {
+  const len = Math.hypot(c[0] - a[0], c[1] - a[1]), ox = (-(c[1] - a[1]) * w) / len / 2, oz = ((c[0] - a[0]) * w) / len / 2;
+  return [[a[0] - ox, a[1] - oz], [c[0] - ox, c[1] - oz], [c[0] + ox, c[1] + oz], [a[0] + ox, a[1] + oz]];
+}
+
 /** The white marble blocks of the rock garden by Chapin Hall: solid, low enough to ollie, with edges to grind. */
 export function marbleBlocks(campus: CampusData, g: CampusGround): { stone: MeshBuilder; shell: MeshBuilder; rails: Rail[] } {
   const stone = new MeshBuilder(), shell = new MeshBuilder(), rails: Rail[] = [];
   stone.tint = [0.86, 0.85, 0.82];
-  for (const { line: [a, c], w, h } of campus.blocks ?? []) {
+  for (const b of campus.blocks ?? []) {
+    const { line: [a, c], h } = b, p = blockCorners(b), len = Math.hypot(c[0] - a[0], c[1] - a[1]);
     if (!g.has(...a) || !g.has(...c)) continue;
-    const len = Math.hypot(c[0] - a[0], c[1] - a[1]), dx = (c[0] - a[0]) / len, dz = (c[1] - a[1]) / len, ox = (-dz * w) / 2, oz = (dx * w) / 2;
-    const p: P[] = [[a[0] - ox, a[1] - oz], [c[0] - ox, c[1] - oz], [c[0] + ox, c[1] + oz], [a[0] + ox, a[1] + oz]];
     const lie = p.map((q) => g.heightAt(...q)), low = Math.min(...lie) - 0.1;
     // The top follows the slope along the block and is level across it.
     const ends = [(lie[0] + lie[3]) / 2 + h, (lie[1] + lie[2]) / 2 + h], top = [ends[0], ends[1], ends[1], ends[0]];

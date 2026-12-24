@@ -9,7 +9,7 @@ import type { World } from '../scene';
 import type { CampusLevel } from '../world/campus';
 import { Cover } from './cover';
 import { Furniture } from './furniture';
-import { campusTrees } from './trees';
+import { clearShrubs, roomFor } from './clearance';
 
 /** Ground that gets far shadows: the campus and Spring Street, opposite corners. */
 const CORE: [number, number, number][] = [[-720, 0, -860], [520, 0, 680]];
@@ -36,8 +36,8 @@ export function buildCampus(renderer: THREE.WebGLRenderer, level: CampusLevel): 
   });
   // Bushes, beds, ferns and hedges in the areas set aside for them; the long grass comes with `cover`
   const zones = Object.values(level.planting?.tiles ?? {}).flatMap((t) => t.areas.map((a): Zone => ({ kind: a.class, outline: a.p, height: HEDGE, shade: 0.35 })));
-  const planting = new Planting(zones, (x, z) => level.ground.heightAt(x, z));
-  const forest = new Forest(renderer, [...campusTrees(level), ...planting.shrubs]);
+  const planting = new Planting(zones, (x, z) => level.ground.heightAt(x, z), (x, z, r) => roomFor(level.hard, x, z, r));
+  const forest = new Forest(renderer, [...level.treeModels, ...clearShrubs(planting.shrubs, level.hard)]);
   const scatter = new Scatter(cover.at);
   const furniture = new Furniture(level, cover);
   scene.add(planting.group, forest.group, scatter.group, furniture.group);

@@ -16,7 +16,7 @@ import { Places } from './places';
 import { clock, Run } from './run';
 import { SafeStart, type Start } from './safe';
 import { howSheet, icon, settingSheet, slider, toggle, trickSheet, type SettingRow } from './sheets';
-import { CAMERA, DEFAULTS, loadSettings, recall, remember, saveSettings, sound } from './store';
+import { CAMERA, DEFAULTS, loadSettings, LOOK, recall, remember, saveSettings, sound } from './store';
 
 /** The parts of the running game the home screen needs. */
 export interface Game {
@@ -342,7 +342,7 @@ export class Home {
   private apply() {
     const g = this.game, s = this.settings;
     document.body.classList.toggle('no-speed', !s.speed);
-    if (g) { g.skater.easy = s.easy; g.chase.distance = s.camera; if (this.playing) this.astray = true; }
+    if (g) { g.skater.easy = s.easy; g.chase.distance = s.camera; g.chase.lookSpeed = s.look; g.chase.invert = s.invert; if (this.playing) this.astray = true; }
   }
   private settingsSheet() {
     const s = this.settings, save = () => { saveSettings(s); this.apply(); };
@@ -357,15 +357,17 @@ export class Home {
     const switches = audio.switches.map((q) => ({ label: q.label, s: toggle(q.label, q.get, q.set) }));
     const bars = audio.volumes.map((v) => ({ v, s: slider(v.label, v.min, v.max, v.get, v.set, (n) => `${Math.round(((n - v.min) / (v.max - v.min)) * 100)}%`) }));
     const camera = slider('Camera distance', ...CAMERA, () => s.camera, (v) => { s.camera = v; save(); }, (v) => `${Math.round(v * 100)}%`);
+    const look = slider('Camera speed', ...LOOK, () => s.look, (v) => { s.look = v; save(); }, (v) => `${Math.round(v * 100)}%`);
+    const invert = toggle('Invert camera', () => s.invert, (v) => { s.invert = v; save(); });
     const stance = choice<'regular' | 'goofy'>('Stance', [['regular', 'Regular'], ['goofy', 'Goofy']], () => this.game?.rider.stance ?? 'regular', (v) => { if (this.game) this.game.rider.stance = v; save(); });
     const speed = toggle('Speed readout', () => s.speed, (v) => { s.speed = v; save(); });
     const easy = toggle('Easy landings', () => s.easy, (v) => { s.easy = v; save(); });
-    this.syncs.push(easy.sync, picture.sync, ...switches.map((q) => q.s.sync), ...bars.map((b) => b.s.sync), camera.sync, stance.sync, speed.sync, () => { const r = stance.box.closest<HTMLElement>('.setting'); if (r) r.hidden = !this.game; });
+    this.syncs.push(easy.sync, picture.sync, ...switches.map((q) => q.s.sync), ...bars.map((b) => b.s.sync), camera.sync, look.sync, invert.sync, stance.sync, speed.sync, () => { const r = stance.box.closest<HTMLElement>('.setting'); if (r) r.hidden = !this.game; });
     const rows: SettingRow[] = [
       { label: 'Easy landings', control: easy.box, note: 'Tricks land themselves. Turn off for a challenge' },
       { label: 'Picture quality', control: el('span', {}, picture.box, note), note: 'Auto follows your computer' },
       ...switches.map((q) => ({ label: q.label, control: q.s.box })), ...bars.map((b) => ({ label: b.v.label, control: b.s.box })),
-      { label: 'Camera distance', control: camera.box }, { label: 'Stance', control: stance.box }, { label: 'Speed readout', control: speed.box },
+      { label: 'Camera distance', control: camera.box }, { label: 'Camera speed', control: look.box, note: 'Two fingers or right stick' }, { label: 'Invert camera', control: invert.box, note: 'Turn it the other way' }, { label: 'Stance', control: stance.box }, { label: 'Speed readout', control: speed.box },
     ];
     // src/settings.ts fills these in
     const more = el('details', { className: 'more' }, el('summary', {}, 'More picture settings'), el('div', { id: 'effects' }), el('select', { id: 'quality', hidden: true }));

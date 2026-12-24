@@ -3,7 +3,7 @@ import type { Landmark } from './types';
 
 const BRICK = mat('brickWall', '#7d4a41'), STONE = mat('trim', '#d2c9b6'), SLATE = mat('slateRoof', '#5c5d5a'), LEAD = mat('flatRoof', '#93928c'), COPPER = mat('trim', '#789a8b');
 const SASH = mat('trim', '#9fb0a6'), OAK = mat('trim', '#a56a2e'), DARK = mat('trim', '#2b2b2a'), IRON = mat('trim', '#1d1f20'), GRANITE = mat('trim', '#c3bdb0');
-const CUT = mat('trim', '#978c78'), MARBLE = mat('trim', '#e4e4e0'), POLE = mat('trim', '#dcdedd'), GOLD = mat('trim', '#c99b3a'), RED = mat('trim', '#a02734'), BLUE = mat('trim', '#27315c'), CLOTH = mat('trim', '#ece9e4');
+const CUT = mat('trim', '#978c78'), POLE = mat('trim', '#dcdedd'), GOLD = mat('trim', '#c99b3a'), RED = mat('trim', '#a02734'), BLUE = mat('trim', '#27315c'), CLOTH = mat('trim', '#ece9e4');
 
 const FOOT = -2.4, FLOOR = 1.63, MID = -9.45;
 /** Half widths: hall, corner pavilions, portico columns. */
@@ -101,12 +101,7 @@ function carve(f: Elevation, text: string, y: number, high: number) {
   f.kit.casts = true;
 }
 
-/** Marble blocks south-east of the steps: middle of each end, taken from the lidar. */
-const BLOCKS: [number, number, number, number][] = [
-  [6.05, 7.2, 6.5, 9.9], [6.5, 10.3, 6.55, 14.2], [9.4, 10.2, 12.0, 9.4], [13.4, 8.7, 15.2, 9.0], [15.9, 8.4, 16.9, 12.4], [18.2, 15.1, 20.1, 14.0], [6.6, 16.9, 6.7, 21.0],
-  [17.9, 23.4, 18.6, 20.4], [20.3, 24.3, 21.0, 21.6], [23.5, 17.6, 24.1, 16.0], [27.1, 17.6, 30.6, 15.2], [31.2, 10.7, 31.4, 13.3], [10.9, 26.0, 11.9, 23.4],
-];
-/** Flagpole and marble block seats in front. Positions and the pole's height are measured. */
+/** Flagpole in front; its place and height are measured. The marble blocks round it are drawn by `marbleBlocks` in world/details.ts. */
 function forecourt(k: Kit) {
   const a = -25.95, b = 32, g = k.ground(a, b), top = 19.1;
   k.lathe(POLE, a, b, [[0.1, g - 0.3], [0.1, g + 1], [0.09, 8], [0.045, top]], 10);
@@ -118,15 +113,6 @@ function forecourt(k: Kit) {
   const n = 9, at = (s: number, v: number): V => { const q = 0.5 * Math.sin(s * 2.2) * (s / 4), d: P = [0.74, 0.67]; return [a + d[0] * s * 0.95 - d[1] * q, top - 0.5 - v - s * 0.3, b + d[1] * s * 0.95 + d[0] * q]; };
   const cloth = (m: Mat, s0: number, s1: number, v0: number, v1: number) => { for (const side of [-1, 1]) k.poly(m, [at(s0, v1), at(s1, v1), at(s1, v0), at(s0, v0)], [0.67 * side, 0, -0.74 * side]); };
   for (let i = 0; i < n; i++) for (let j = 0; j < 13; j++) { const w = 3.8 / n, h = 2.2 / 13, blue = j < 7 && i < 4; cloth(blue ? BLUE : j % 2 ? CLOTH : RED, i * w, (i + 1) * w, j * h, (j + 1) * h); }
-  for (const [x0, z0, x1, z1] of BLOCKS) {
-    const l = Math.hypot(x1 - x0, z1 - z0), d: P = [(x1 - x0) / l, (z1 - z0) / l], h = 0.38, count = Math.max(1, Math.round(l / 2));
-    for (let i = 0; i < count; i++) {
-      const p = (i / count) * l + 0.04, q = ((i + 1) / count) * l - 0.04, e = (s: number, w: number): P => [x0 + d[0] * s - d[1] * w, z0 + d[1] * s + d[0] * w];
-      const out = [e(p, h), e(q, h), e(q, -h), e(p, -h)], y = Math.max(...out.map((v) => k.ground(...v))) + 0.45;
-      k.prism(MARBLE, out, y - 1, y, { solid: 'concrete' });
-      for (const w of [h, -h]) k.ledge('Marble block', [e(p, w)[0], y, e(p, w)[1]], [e(q, w)[0], y, e(q, w)[1]]);
-    }
-  }
 }
 
 function dentils(k: Kit, path: P[]) {
