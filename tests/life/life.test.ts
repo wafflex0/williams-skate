@@ -218,9 +218,32 @@ describe('bumping into things', () => {
     expect(who.doing).toBe('walk');
     expect(who.tiltX).toBe(0);
   });
+  it('people get out of the way of a fast skater, and nobody is knocked over', () => {
+    let runs = 0, touched = 0;
+    const walksUsed = walks.walks.filter((q) => q.line.length > 90 && !q.drive).slice(0, 14);
+    for (const w of walksUsed) for (const speed of [5, 12]) {
+      const p = crowd(), g = Object.assign(new Ghost(), { easy: true }), v = new View(null), a = spot(), b = spot();
+      w.line.sample(2, a);
+      g.put(a.x, a.z);
+      p.update(DT, g, v);
+      const close = new Set<object>();
+      for (let s = 2; s < w.line.length - 2; s += speed * DT) { // rides along the middle of the path, where they walk
+        w.line.sample(s, b);
+        g.put(b.x, b.z, b.dx * speed, b.dz * speed);
+        p.update(DT, g, v);
+        for (const q of p.people) if (q.alive && q.doing !== 'sit' && Math.hypot(q.x - b.x, q.z - b.z) < 0.42) close.add(q);
+      }
+      expect(g.bails).toEqual([]);
+      expect(p.people.some((q) => q.alive && q.doing === 'stumble')).toBe(false);
+      runs++; touched += close.size;
+    }
+    console.log(`rides ${runs}, people brushed ${touched}`);
+    expect(touched).toBeLessThan(runs * 0.35);
+  }, 60000);
   it('a parked car makes a real skater bail at speed and only stops a slow one', () => {
     const run = (speed: number) => {
       const t = cars(), v = new View(null), c = t.parked[0], k = new Skater(physics);
+      k.easy = false;
       const x = c.x - Math.cos(c.yaw) * 3, z = c.z + Math.sin(c.yaw) * 3;
       const pos = k.pos.clone().set(x, level.ground.heightAt(x, z), z);
       k.place(pos, Math.atan2(-Math.cos(c.yaw), Math.sin(c.yaw)));

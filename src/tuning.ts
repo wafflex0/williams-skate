@@ -50,6 +50,11 @@ export const tuning = {
   maxImpact: 8.8,
   wallBailSpeed: 3.2,
 
+  // Easy landings: what the game does for you when they are on
+  easySquare: 11,        // turns the board straight just before it lands, rad/s
+  easyFlip: 4,           // a late flip may run this many times faster to finish in time
+  easyCrash: 6.5,        // only a crash into a wall or car faster than this puts him down
+
   // Grind and manual balance
   grindSnapSide: 0.6,
   grindSnapUp: 0.5,

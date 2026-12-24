@@ -332,7 +332,7 @@ export class Traffic {
     const into = -((k.vel.x - fx * c.v) * nx + (k.vel.z - fz * c.v) * nz);
     k.blocked(nx, nz, Math.min(outF, outR));
     if (!c.parked) c.hold = Math.max(c.hold, into > 2 ? 3 : 0.8);
-    if (into > 2) {
+    if (into > (k.easy ? 6.5 : 2)) {
       // a shove from the bumper, then the tumble
       if (!c.parked && c.v > 1) { k.vel.x += fx * c.v * 0.5; k.vel.z += fz * c.v * 0.5; }
       c.v = 0;

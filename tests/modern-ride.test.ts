@@ -18,6 +18,7 @@ function roll(a: [number, number], b: [number, number], seconds: number, speed =
   const s = new Skater(physics), y = floor(...a)!.point.y;
   s.place(new Vector3(a[0], y, a[1]), Math.atan2(-(b[0] - a[0]), -(b[1] - a[1])));
   s.vel.copy(s.forward()).multiplyScalar(speed);
+  s.easy = false;
   let low = Infinity;
   for (let t = 0; t < seconds; t += 1 / 120) { s.step(1 / 120, { ...idleInput(), pop: t > pop - 0.35 && t < pop }); low = Math.min(low, s.pos.y - level.ground.heightAt(s.pos.x, s.pos.z)); }
   return { s, low, start: y };

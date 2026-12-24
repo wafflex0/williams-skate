@@ -342,7 +342,7 @@ export class Home {
   private apply() {
     const g = this.game, s = this.settings;
     document.body.classList.toggle('no-speed', !s.speed);
-    if (g) { g.chase.distance = s.camera; if (this.playing) this.astray = true; }
+    if (g) { g.skater.easy = s.easy; g.chase.distance = s.camera; if (this.playing) this.astray = true; }
   }
   private settingsSheet() {
     const s = this.settings, save = () => { saveSettings(s); this.apply(); };
@@ -359,8 +359,10 @@ export class Home {
     const camera = slider('Camera distance', ...CAMERA, () => s.camera, (v) => { s.camera = v; save(); }, (v) => `${Math.round(v * 100)}%`);
     const stance = choice<'regular' | 'goofy'>('Stance', [['regular', 'Regular'], ['goofy', 'Goofy']], () => this.game?.rider.stance ?? 'regular', (v) => { if (this.game) this.game.rider.stance = v; save(); });
     const speed = toggle('Speed readout', () => s.speed, (v) => { s.speed = v; save(); });
-    this.syncs.push(picture.sync, ...switches.map((q) => q.s.sync), ...bars.map((b) => b.s.sync), camera.sync, stance.sync, speed.sync, () => { const r = stance.box.closest<HTMLElement>('.setting'); if (r) r.hidden = !this.game; });
+    const easy = toggle('Easy landings', () => s.easy, (v) => { s.easy = v; save(); });
+    this.syncs.push(easy.sync, picture.sync, ...switches.map((q) => q.s.sync), ...bars.map((b) => b.s.sync), camera.sync, stance.sync, speed.sync, () => { const r = stance.box.closest<HTMLElement>('.setting'); if (r) r.hidden = !this.game; });
     const rows: SettingRow[] = [
+      { label: 'Easy landings', control: easy.box, note: 'Tricks land themselves. Turn off for a challenge' },
       { label: 'Picture quality', control: el('span', {}, picture.box, note), note: 'Auto follows your computer' },
       ...switches.map((q) => ({ label: q.label, control: q.s.box })), ...bars.map((b) => ({ label: b.v.label, control: b.s.box })),
       { label: 'Camera distance', control: camera.box }, { label: 'Stance', control: stance.box }, { label: 'Speed readout', control: speed.box },

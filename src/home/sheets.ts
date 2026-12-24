@@ -28,7 +28,7 @@ export function howSheet() {
     el('div', { className: 'sum', role: 'img', 'aria-label': 'Kickflip 200 plus grind 130 plus manual 70, times 3 tricks, makes 1,200 points' },
       sum('200', 'Kickflip'), el('i', {}, '+'), sum('130', 'Grind'), el('i', {}, '+'), sum('70', 'Manual'), el('i', {}, '×'), sum('3', 'Tricks'), el('i', {}, '='), sum('1,200', 'Points')),
     el('ul', { className: 'tips' },
-      el('li', {}, 'Roll for a second to bank the combo. Fall and you lose it.'), el('li', {}, 'The same trick again pays less, so mix them.'),
+      el('li', {}, 'Roll for a second to bank the combo. A hard crash loses it.'), el('li', {}, 'The same trick again pays less, so mix them.'),
       el('li', {}, 'Paths and streets are fast. Grass is slow.'), el('li', {}, 'Use up the whole boost and it has to cool down first.'), el('li', {}, 'Keep the marker in the middle to stay on a grind.')),
     el('div', { className: 'head' }, el('h3', {}, 'Controls'), choice('Controls for', [['keys', 'Keyboard'], ['pad', 'Gamepad']], () => with_, (v) => { with_ = v; show(); }).box),
     k, g);

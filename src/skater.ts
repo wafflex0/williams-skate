@@ -73,6 +73,8 @@ export class Skater {
   /** The foot stays off the board and goes straight into the next push. */
   pushChain = false;
   braking = false;
+  /** Easy landings: tricks finish themselves and balance holds. Only a hard crash puts him down. */
+  easy = true;
   /** What is left in the boost, 1 full to 0 empty. */
   boost = 1;
   boosting = false;
@@ -371,7 +373,7 @@ export class Skater {
     this.up.lerp(next, Math.min(1, 18 * dt)).normalize();
     this.pos.copy(mid.point);
     if (mid.surface !== 'rail') this.surface = mid.surface;
-    if (this.surface === 'stairs' && this.speed > 1.5) this.bail('Ollie the stairs!');
+    if (this.surface === 'stairs' && this.speed > 1.5 && !this.easy) this.bail('Ollie the stairs!');
   }
 
   private leaveGround() {
@@ -441,6 +443,7 @@ export class Skater {
     const harder = 1 + this.holdTime * 0.25;
     this.balanceVel += (this.balance * T.balanceFall * harder + (this.random() - 0.5) * T.balanceNoise * 8 + control * T.balanceControl - this.balanceVel * T.balanceDamp) * dt;
     this.balance += this.balanceVel * dt;
+    if (this.easy && Math.abs(this.balance) > 0.8) { this.balance = clamp(this.balance, -0.8, 0.8); this.balanceVel *= 0.5; } // wobbles, never tips over
   }
 
   // ---------------------------------------------------------------- air
@@ -462,6 +465,13 @@ export class Skater {
       const off = this.misalignment();
       if (Math.abs(off) < 40 * DEG) turn += clamp(off, -T.landingAssist * dt, T.landingAssist * dt);
     }
+    if (this.easy && this.airLeft < 0.22 && this.vel.y < 0 && this.speed > 1) {
+      // About to land: stop spinning and square up, onwards rather than back if it is a close call.
+      let off = this.misalignment();
+      if (Math.abs(off) > 65 * DEG && this.spin * off < 0) off += Math.sign(this.spin) * Math.PI;
+      turn = clamp(off, -T.easySquare * dt, T.easySquare * dt);
+      this.spinRate = approach(this.spinRate, 0, 60 * dt);
+    }
     this.yaw += turn;
     this.spin += turn;
     this.settleLean(dt, input.steer * 0.5);
@@ -474,7 +484,9 @@ export class Skater {
     if (input.flip && !this.grab) this.startFlip(input.flip);
     if (this.flip) {
       const def = flips[this.flip.name];
-      this.flip.t += dt / def.time();
+      let rate = 1 / def.time();
+      if (this.easy && this.vel.y < 0) rate = clamp((1 - this.flip.t) / Math.max(this.airLeft - 0.04, 0.01), rate, rate * T.easyFlip); // hurry up, the ground is coming
+      this.flip.t += dt * rate;
       if (this.flip.t >= 1) {
         this.airTricks.push({ name: this.flip.name, points: def.points });
         this.flip = null;
@@ -525,18 +537,19 @@ export class Skater {
     const n = hit.normal;
     this.pos.copy(hit.point);
     const impact = -this.vel.dot(n);
-    if (hit.surface === 'stairs') return this.bail('Landed on the stairs');
-    if (impact > T.maxImpact) return this.bail('Too much impact');
-    if (this.flip && this.flip.t < 0.85) return this.bail(`${this.flip.name} not finished`);
+    if (hit.surface === 'stairs' && !this.easy) return this.bail('Landed on the stairs');
+    if (impact > T.maxImpact && !this.easy) return this.bail('Too much impact');
+    if (this.flip && this.flip.t < 0.85 && !this.easy) return this.bail(`${this.flip.name} not finished`);
     if (this.flip) this.airTricks.push({ name: this.flip.name, points: flips[this.flip.name].points });
     this.flip = null;
-    if (this.grab && input.grab && this.airTime > 0.3) return this.bail('Let go of the grab before landing');
+    if (this.grab && this.easy && this.grabTime > 0.12) this.airTricks.push({ name: this.grab, points: Math.round(80 + this.grabTime * 220) }); // lets go by himself
+    else if (this.grab && input.grab && this.airTime > 0.3 && !this.easy) return this.bail('Let go of the grab before landing');
     this.grab = null;
 
     this.vel.addScaledVector(n, impact);
     this.normal.copy(n);
     const off = this.speed > T.bailMinSpeed ? Math.abs(this.misalignment()) / DEG : 0;
-    if (off > T.bailAngle) return this.bail('Landed sideways');
+    if (off > T.bailAngle && !this.easy) return this.bail('Landed sideways');
 
     this.mode = 'ground';
     this.landings++;
@@ -544,9 +557,11 @@ export class Skater {
     this.crooked = off;
     if (hit.surface !== 'rail') this.surface = hit.surface;
     const clean = off <= T.cleanAngle;
-    if (!clean) this.vel.multiplyScalar(0.7);
+    if (!clean) this.vel.multiplyScalar(this.easy ? 0.9 : 0.7);
     if (this.speed > T.bailMinSpeed) {
-      this.yaw += this.misalignment();
+      const fix = this.misalignment();
+      this.yaw += fix;
+      if (this.easy) this.spin += fix;
       const along = this.vel.dot(this.forward());
       this.dir = along >= 0 ? 1 : -1;
       this.vel.copy(this.forward()).multiplyScalar(along);
@@ -657,7 +672,7 @@ export class Skater {
         if (!hit || hit.normal.dot(ground ? this.normal : UP) > 0.5 || hit.normal.y < -0.5) continue;
         const into = -this.vel.dot(hit.normal);
         if (into <= 0) continue;
-        if (into > T.wallBailSpeed) { this.bail(hit.surface === 'rail' ? 'Hit the rail' : 'Hit a wall'); return true; }
+        if (this.easy ? ground && hit.surface !== 'rail' && into > T.easyCrash : into > T.wallBailSpeed) { this.bail(hit.surface === 'rail' ? 'Hit the rail' : 'Hit a wall'); return true; }
         this.vel.addScaledVector(hit.normal, into * 1.1);
       }
     }

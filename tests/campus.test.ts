@@ -170,8 +170,9 @@ describe('riding the campus', () => {
     let bailed = 0, cleared = 0;
     for (const s of tried) {
       const { run, at, yaw } = along(s);
-      const go = (pop: boolean) => {
+      const go = (pop: boolean, easy = false) => {
         const [x, z] = at(run + 1.6), k = skater(x, s.hi + 0.02, z, yaw, pop ? 6 : 2.5), seen: string[] = [];
+        k.easy = easy;
         for (let t = 0; t < 2.4; t += DT) {
           k.step(DT, { ...idleInput(), pop: pop && t < 0.2 });
           for (const e of k.events.splice(0)) seen.push(e.type === 'bail' ? `bail ${e.reason}` : e.type === 'trick' ? e.name : e.type);
@@ -181,6 +182,7 @@ describe('riding the campus', () => {
       };
       if (go(false).some((e) => e.startsWith('bail'))) bailed++;
       if (go(true).some((e) => e.endsWith('Stair'))) cleared++;
+      expect([...go(false, true), ...go(true, true)].filter((e) => e.startsWith('bail') && !/wall/.test(e)), 'easy landings').toEqual([]);
     }
     expect(tried.length).toBeGreaterThan(5);
     expect(bailed).toBeGreaterThan(tried.length / 2);

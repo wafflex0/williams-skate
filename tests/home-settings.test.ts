@@ -11,8 +11,8 @@ beforeEach(() => { store.clear(); blocked = false; });
 
 describe('saved settings', () => {
   it('come back as they were left', () => {
-    saveSettings({ camera: 1.3, speed: false });
-    expect(loadSettings()).toEqual({ camera: 1.3, speed: false });
+    saveSettings({ camera: 1.3, speed: false, easy: false });
+    expect(loadSettings()).toEqual({ camera: 1.3, speed: false, easy: false });
   });
   it('fall back when missing, broken, out of range or blocked', () => {
     expect(loadSettings()).toEqual(DEFAULTS);

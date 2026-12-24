@@ -7,8 +7,10 @@ export interface Settings {
   camera: number;
   /** Show the speed while skating. */
   speed: boolean;
+  /** Tricks finish themselves and balance holds. */
+  easy: boolean;
 }
-export const DEFAULTS: Readonly<Settings> = { camera: 1, speed: true };
+export const DEFAULTS: Readonly<Settings> = { camera: 1, speed: true, easy: true };
 export const CAMERA: [number, number] = [0.75, 1.6];
 const KEY = 'williams-skate-settings';
 
@@ -19,6 +21,7 @@ export function loadSettings(): Settings {
   return {
     camera: typeof s.camera === 'number' && s.camera >= CAMERA[0] && s.camera <= CAMERA[1] ? s.camera : DEFAULTS.camera,
     speed: typeof s.speed === 'boolean' ? s.speed : DEFAULTS.speed,
+    easy: typeof s.easy === 'boolean' ? s.easy : DEFAULTS.easy,
   };
 }
 export const saveSettings = (s: Settings) => remember(KEY, JSON.stringify(s));

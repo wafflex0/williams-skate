@@ -19,6 +19,7 @@ function run(s: Skater, seconds: number, input: Partial<SkateInput> | ((t: numbe
 }
 function at(x: number, y: number, z: number, speed: number, yaw = 0) {
   const s = new Skater(physics);
+  s.easy = false; // the strict rules; easy landings have their own tests below
   s.place(new Vector3(x, y, z), yaw);
   s.vel.copy(s.forward()).multiplyScalar(speed);
   return s;
@@ -275,5 +276,60 @@ describe('boost', () => {
     expect(s.mode).toBe('ground');
     expect(s.boosting).toBe(false);
     expect(s.boost).toBe(1);
+  });
+});
+
+describe('easy landings', () => {
+  const easy = (...a: Parameters<typeof at>) => { const s = at(...a); s.easy = true; return s; };
+  it('saves a late flip, a sideways spin and a held grab, and still scores them', () => {
+    const late = run(easy(-20, 0, 30, 5), 1.8, popThen(0.5, (t) => ({ flip: Math.abs(t - 0.5) < DT ? 'Kickflip' : null })));
+    expect(bails(late)).toEqual([]);
+    expect(names(late)).toEqual(['Kickflip']);
+    const across = easy(-20, 0, 30, 5), e = run(across, 1.8, popThen(0.5, (t) => ({ steer: t < 0.22 ? 1 : 0 })));
+    expect(bails(e)).toEqual([]);
+    expect(across.speed).toBeGreaterThan(3.5);
+    const held = run(easy(-20, 0, 30, 5), 1.8, popThen(0.5, () => ({ grab: 'Indy' })));
+    expect(bails(held)).toEqual([]);
+    expect(names(held)).toEqual(['Indy']);
+  });
+  it('holds a manual and a grind without any balancing', () => {
+    const m = easy(-20, 0, 34, 6), e = run(m, 3, { manual: true });
+    expect(bails(e)).toEqual([]);
+    expect(m.manual).toBe(true);
+    const g = easy(-6, 0, 1.6, 5), f = run(g, 2.6, (t) => (t < 0.45 ? { pop: true } : { grind: true }));
+    expect(bails(f)).toEqual([]);
+    expect(names(f)).toEqual(['Ollie', '50-50']);
+    expect(g.pos.z).toBeLessThan(-9);
+  });
+  it('rolls down stairs and lands on them', () => {
+    const s = easy(-2, 0.9, 13, 3);
+    expect(bails(run(s, 3))).toEqual([]);
+    expect(s.pos.y).toBeLessThan(0.05);
+    expect(bails(run(easy(-2, 0.9, 13, 3), 3, (t) => ({ pop: t < 0.2 })))).toEqual([]);
+  });
+  it('still falls after a hard crash into a wall, and only then', () => {
+    expect(bails(run(at(-20, 0, 35, 6, Math.PI), 2))).toContain('Hit a wall');
+    expect(bails(run(easy(-20, 0, 35, 6, Math.PI), 2))).toEqual([]);
+    expect(bails(run(easy(-20, 0, 35, 11, Math.PI), 2))).toEqual(['Hit a wall']);
+  });
+  it('lands anything: 400 jumps with random buttons', () => {
+    let seed = 11;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const flipsOf = ['Kickflip', 'Heelflip', 'Pop Shove-it'] as const, bad: string[] = [];
+    let turned = 0;
+    for (let n = 0; n < 400; n++) {
+      const s = easy(-20, 0, 36, 2 + rnd() * 10), hold = 0.05 + rnd() * 0.45, steer = Math.round(rnd() * 2 - 1), stop = rnd() * 0.9;
+      const when = rnd() * 0.6, flip = flipsOf[Math.floor(rnd() * 3)], grab = rnd() < 0.3 ? 'Melon' as const : null, again = rnd() * 0.6;
+      let was = s.yaw;
+      const e = run(s, 1.9, (t) => {
+        const u = t - hold;
+        if (s.mode === 'ground' && t > hold + 0.3) turned = Math.max(turned, Math.abs(Math.sin(s.yaw - was)));
+        was = s.yaw;
+        return u < 0 ? { pop: true } : { steer: u < stop ? steer : 0, flip: Math.abs(u - when) < DT || Math.abs(u - again) < DT ? flip : null, grab: u > when ? grab : null };
+      });
+      if (bails(e).length || s.mode === 'bail' || !Number.isFinite(s.pos.y)) bad.push(`${n} ${bails(e)}`);
+    }
+    expect(bad).toEqual([]);
+    expect(turned).toBeLessThan(0.9); // never more than about 65 degrees of snap at touchdown
   });
 });
