@@ -93,7 +93,7 @@ export class Planting {
   private seed = 97;
   private rnd = () => ((this.seed = (this.seed * 16807) % 2147483647) / 2147483647);
 
-  constructor(zones: Zone[], private height: (x: number, z: number) => number) {
+  constructor(zones: Zone[], private height: (x: number, z: number) => number, private room: (x: number, z: number, r: number) => boolean = () => true) {
     this.zones = zones.map((z) => {
       const xs = z.outline.map((p) => p[0]), zs = z.outline.map((p) => p[1]);
       return { ...z, box: [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)] };
@@ -156,7 +156,10 @@ export class Planting {
       const px = x + r() * step, pz = z + r() * step;
       if (!this.inside(zone, px, pz)) continue;
       const y = this.height(px, pz), c = this.clump(px, pz, 1), d = this.clump(px, pz, 5), shade = zone.shade ?? 0.3;
-      const put = (cell: number, size: number) => this.plants.push({ x: px, y: y - 0.04, z: pz, size: size * (0.75 + r() * 0.5), cell, yaw: r(), tint: r(), lean: r() - 0.5 });
+      const put = (cell: number, size: number) => {
+        const plant = { x: px, y: y - 0.04, z: pz, size: size * (0.75 + r() * 0.5), cell, yaw: r(), tint: r(), lean: r() - 0.5 };
+        if (this.room(px, pz, plant.size * 0.55)) this.plants.push(plant);
+      };
       const bush = (h: number) => this.shrubs.push({ x: px, y: y - 0.05, z: pz, kind: 'shrub', height: h * (0.8 + r() * 0.45) });
       if (zone.kind === 'verge') {
         if (r() < 0.10) bush(0.8); else if (r() < 0.25) put(c > 0.6 && r() < 0.6 ? CUSHION : FERN, 0.4 + r() * 0.25);

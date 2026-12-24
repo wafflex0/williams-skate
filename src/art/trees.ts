@@ -22,7 +22,8 @@ import { sunColor, sunDirection } from './sky';
  *   kind      'maple' | 'oak' | 'elm' | 'birch' | 'conifer' (default 'maple'), or 'shrub'
  *             (heights 0.6..2.5: burning bush, evergreen and golden), 'street' (high arching crown
  *             for lining paths; two rows meet overhead) or 'hedge' (one clipped block, as long as
- *             tall and 0.7 as deep, running along `yaw`)
+ *             tall and 0.7 as deep, running along `yaw`); 'raised' and 'pine' are a leafy tree and a
+ *             conifer whose low branches are taken off, for beside paths
  *   color     optional leaf colour; otherwise a fall colour is picked from the position,
  *             so the same list always gives the same trees
  *
@@ -32,8 +33,9 @@ import { sunColor, sunDirection } from './sky';
  * A few thousand trees are fine. `forest.trunks` gives {x, z, radius} for collision.
  * crownRadius(kind, height) tells how much ground a tree shades.
  */
-export type TreeKind = 'maple' | 'oak' | 'elm' | 'birch' | 'conifer' | 'shrub' | 'hedge' | 'street';
-export interface TreeSpec { x: number; y: number; z: number; height: number; kind?: TreeKind; color?: THREE.ColorRepresentation; yaw?: number }
+export type TreeKind = 'maple' | 'oak' | 'elm' | 'birch' | 'conifer' | 'shrub' | 'hedge' | 'street' | 'raised' | 'pine';
+/** `width` narrows the crown (1 = as modelled). */
+export interface TreeSpec { x: number; y: number; z: number; height: number; kind?: TreeKind; color?: THREE.ColorRepresentation; yaw?: number; width?: number }
 
 const H0 = 12; // models are built 12 m tall
 
@@ -41,8 +43,10 @@ interface Species {
   crownBase: number; crownW: number; trunk: number; limbs: number; rise: number;
   cards: number; cardSize: number; cells: number[]; colors: number[]; bark: number;
 }
-const broad: Record<Exclude<TreeKind, 'conifer'>, Species> = {
+const needled = (kind: TreeKind): kind is 'conifer' | 'pine' => kind === 'conifer' || kind === 'pine';
+const broad: Record<Exclude<TreeKind, 'conifer' | 'pine'>, Species> = {
   street: { crownBase: 0.34, crownW: 0.56, trunk: 0.24, limbs: 13, rise: 0.9, cards: 1050, cardSize: 1.2, cells: [0, 1], bark: 0xb5aca2, colors: [0xcf5a1a, 0xd98a22, 0xc4481c, 0xd9a02a, 0xb43a1e] },
+  raised: { crownBase: 0.5, crownW: 0.33, trunk: 0.2, limbs: 11, rise: 0.95, cards: 720, cardSize: 1.1, cells: [0, 1], bark: 0xb5aca2, colors: [0xcf5a1a, 0xd98a22, 0xc4481c, 0xd9a02a, 0xb43a1e] },
   hedge: { crownBase: 0, crownW: 0.42, trunk: 0.1, limbs: 0, rise: 0, cards: 520, cardSize: 1.7, cells: [3], bark: 0x9a9086, colors: [0x3f7028, 0x47782c] },
   maple: { crownBase: 0.22, crownW: 0.36, trunk: 0.21, limbs: 11, rise: 0.75, cards: 820, cardSize: 1.25, cells: [0, 1], bark: 0xb5aca2, colors: [0xc4501c, 0xd2691e, 0xb8391a, 0xd98a22, 0xcf5f1a, 0xa83a1c] },
   oak: { crownBase: 0.24, crownW: 0.44, trunk: 0.26, limbs: 12, rise: 0.5, cards: 860, cardSize: 1.25, cells: [2], bark: 0x9a9086, colors: [0x9a5a26, 0x8c6a2c, 0x7d7430, 0xa0622a] },
@@ -50,9 +54,12 @@ const broad: Record<Exclude<TreeKind, 'conifer'>, Species> = {
   shrub: { crownBase: 0.02, crownW: 0.58, trunk: 0.16, limbs: 10, rise: 0.8, cards: 420, cardSize: 1.9, cells: [3], bark: 0x9a9086, colors: [0x9c2a26, 0x4d7a2c, 0x5c8a30, 0xa84428, 0x466f2c, 0xb98f34] },
   birch: { crownBase: 0.2, crownW: 0.25, trunk: 0.12, limbs: 13, rise: 1.0, cards: 560, cardSize: 1.0, cells: [3], bark: 0xf0ece2, colors: [0xdcae30, 0xd9b93c, 0xc9a02a] },
 };
-export function crownRadius(kind: TreeKind, height: number) { return height * (kind === 'conifer' ? 0.19 : broad[kind].crownW); }
+export function crownRadius(kind: TreeKind, height: number) { return height * (needled(kind) ? 0.19 : broad[kind].crownW); }
 
-const VARIANTS: [TreeKind, number][] = [['maple', 11], ['maple', 25], ['maple', 38], ['oak', 5], ['oak', 19], ['elm', 7], ['elm', 31], ['birch', 3], ['shrub', 9], ['shrub', 22], ['hedge', 2], ['street', 4], ['street', 17], ['conifer', 13], ['conifer', 29]];
+const VARIANTS: [TreeKind, number][] = [['maple', 11], ['maple', 25], ['maple', 38], ['oak', 5], ['oak', 19], ['elm', 7], ['elm', 31], ['birch', 3], ['shrub', 9], ['shrub', 22], ['hedge', 2], ['street', 4], ['street', 17], ['raised', 6], ['raised', 23],
+  // conifers last: the distant pictures count them from the end
+  ['conifer', 13], ['conifer', 29], ['pine', 8], ['pine', 33]];
+const NEEDLED = VARIANTS.filter(([k]) => needled(k)).length;
 
 // ---------------------------------------------------------------- model building
 
@@ -231,34 +238,44 @@ function hedge(sp: Species, seed: number, detail: 0 | 1): THREE.BufferGeometry {
   return b.geometry();
 }
 
-/** Spruce / white pine: whorls of drooping sprays. */
-function conifer(seed: number, detail: 0 | 1): THREE.BufferGeometry {
-  const r = random(seed), b = new Builder(), lod = detail === 0;
+/**
+ * Spruce, or a white pine with a bare lower trunk: whorls of drooping branches. Each branch carries short side twigs
+ * all along it, so that no single spray is drawn so large that its needles look stretched from close by.
+ */
+function conifer(seed: number, detail: 0 | 1, bare: boolean): THREE.BufferGeometry {
+  const r = random(seed), b = new Builder(), lod = detail === 0, base = bare ? 0.31 : 0.09;
   const trunk = limb(new THREE.Vector3(0, -0.25, 0), new THREE.Vector3(0, 1, 0), H0 * 1.0, 8, 0.9, 0.03, r);
   b.tube(trunk, trunk.map((_, i) => 0.2 * (1 - i / 8) ** 0.85 + 0.012 + (i ? 0 : 0.12)), lod ? 9 : 5, 0.1);
-  const airy = 0.85 + r() * 0.3;
-  const whorls = lod ? 42 : 21;
+  const airy = 0.85 + r() * 0.3, whorls = Math.round((lod ? 42 : 21) * (bare ? 0.8 : 1));
   for (let i = 0; i < whorls; i++) {
     const t = i / (whorls - 1);
-    const y = H0 * (0.09 + 0.90 * t);
-    const L = (2.35 * (1 - t) ** 0.8 + 0.22) * airy * (0.85 + r() * 0.3);
+    const y = H0 * (base + (0.99 - base) * t);
+    const L = ((bare ? 2.2 : 2.35) * (1 - t) ** (bare ? 0.6 : 0.8) + 0.22) * airy * (0.85 + r() * 0.3);
     const n = Math.round((lod ? 11 : 8) * (1 - t * 0.35));
     const a0 = r() * 6;
     for (let k = 0; k < n; k++) {
       const a = a0 + (k / n) * 6.283 + (r() - 0.5) * 0.5, l = L * (0.72 + r() * 0.45);
-      const tilt = -0.30 + t * 0.75 + (r() - 0.5) * 0.25;
+      const tilt = (bare ? -0.08 : -0.30) + t * (bare ? 0.55 : 0.75) + (r() - 0.5) * 0.25;
       const dir = new THREE.Vector3(Math.cos(a), tilt, Math.sin(a)).normalize();
       const flat = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a));
       const at = new THREE.Vector3(0, y + (r() - 0.5) * 0.2, 0);
-      if (lod && t < 0.8 && l > 0.9) b.tube([at.clone(), at.clone().addScaledVector(dir, l * 0.7)], [0.028, 0.008], 3, 0.4);
+      if (lod && t < 0.8 && l > 0.9) b.tube([at.clone(), at.clone().addScaledVector(dir, l * 0.85)], [0.028, 0.008], 3, 0.4);
       const light = new THREE.Vector3(Math.cos(a) * 0.8, 0.55, Math.sin(a) * 0.8);
-      const pieces = lod ? (l > 1.2 ? 3 : 2) : 1;
-      for (let q = 0; q < pieces; q++) {
-        const f = pieces === 1 ? 0.0 : (q / pieces) * 0.72;
-        const w = l * (lod ? (0.95 - f * 0.4) : 1.15), h = l * (1.08 - f);
-        const roll = (r() - 0.5) * 0.9 + (q % 2 ? 0.35 : -0.35);
+      if (!lod) {
+        const roll = (r() - 0.5) * 0.9 - 0.35;
         const side = flat.clone().multiplyScalar(Math.cos(roll)).add(new THREE.Vector3(0, Math.sin(roll), 0));
-        b.card(at.clone().addScaledVector(dir, l * f), dir, side, Math.max(0.35, w), h, 0, 1, light, 0.42 + 0.58 * Math.min(1, f + 0.35 + t * 0.4), -0.12);
+        b.card(at, dir, side, Math.max(0.35, l * 1.15), l * 1.08, 0, 1, light, 0.42 + 0.58 * Math.min(1, 0.35 + t * 0.4), -0.12);
+        continue;
+      }
+      const steps = Math.max(1, Math.round((l - 0.3) / 0.42));
+      for (let q = 0; q <= steps; q++) {
+        const f = q / (steps + 0.6), tip = q === steps, along = 0.12 + f * 0.6;
+        // twigs leave the branch left and right in turn, shorter towards its end; the last one goes on straight
+        const swing = tip ? 0 : (q % 2 ? 1 : -1) * (0.75 + r() * 0.35), size = Math.min(1.05, 0.5 + l * 0.22) * (tip ? 0.95 : 1.1 - f * 0.35) * (0.88 + r() * 0.24);
+        const out = dir.clone().multiplyScalar(Math.cos(swing)).addScaledVector(flat, Math.sin(swing)).add(new THREE.Vector3(0, -0.06, 0)).normalize();
+        const roll = (r() - 0.5) * 0.8 + (q % 2 ? 0.3 : -0.3);
+        const side = new THREE.Vector3(-out.z, 0, out.x).normalize().multiplyScalar(Math.cos(roll)).add(new THREE.Vector3(0, Math.sin(roll), 0));
+        b.card(at.clone().addScaledVector(dir, l * along), out, side, size * 0.92, size, 0, 1, light, 0.42 + 0.58 * Math.min(1, f * 0.7 + 0.3 + t * 0.4), -0.12);
       }
     }
   }
@@ -357,7 +374,7 @@ function treeMaterial(needles: boolean, barkTint: number) {
           // light coming through the leaves when looking toward the sun
           vec3 s = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz);
           float through = pow(clamp(dot(-geometryViewDir, s) * 0.5 + 0.5, 0.0, 1.0), 3.0) * 1.7 + 0.16;
-          reflectedLight.directDiffuse += diffuseColor.rgb * uSunCol * 3.0 * through * (vTree.y - 0.2);
+          reflectedLight.directDiffuse += diffuseColor.rgb * uSunCol * ${needles ? '0.8' : '3.0'} * through * (vTree.y - 0.2);
         }`);
   };
   m.customProgramCacheKey = () => `tree:${needles}`;
@@ -464,7 +481,7 @@ function pictureMaterial(tex: { colour: THREE.Texture; extra: THREE.Texture }, r
         vA = vec2((i + st.x) / ${VIEWS}.0, (aPic.x + st.y) / uRows);
         vB = vec2((mod(i + 1.0, ${VIEWS}.0) + st.x) / ${VIEWS}.0, (aPic.x + st.y) / uRows);
         // Shown from where the models end; the same sums as in Forest.update. Bushes are lost in the grass past 130 m.
-        float tall = instanceMatrix[0][0] * ${H0}.0, away = distance(cameraPosition.xz, instanceMatrix[3].xz);
+        float tall = instanceMatrix[1][1] * ${H0}.0, away = distance(cameraPosition.xz, instanceMatrix[3].xz);
         float f1 = clamp((away - uMid * (tall < 3.0 ? 0.3 : max(0.6, tall / 13.0))) / ${BAND}.0, 0.0, 1.0);
         if (f1 <= 0.0 || (tall < 3.0 && away > 130.0)) transformed = vec3(0.0);
         // Farther out every tree gets its own girth and height, so that the few models do not show as a pattern
@@ -485,7 +502,7 @@ function pictureMaterial(tex: { colour: THREE.Texture; extra: THREE.Texture }, r
         if (pic.a * (1.0 + 0.22 * lod) < 0.5) discard;
         ext.ba = clamp(ext.ba / max(pic.a, 0.05), 0.0, 1.0);
         vec3 alb = pic.rgb * pic.rgb;
-        bool needles = vA.y * uRows > ${rows - 2}.0; // the conifers are the last two models
+        bool needles = vA.y * uRows > ${rows - NEEDLED}.0; // the conifers are the last models
         float shade = clamp(ext.a, 0.25, 1.0);
         vec3 fall = mix(vec3(0.115, 0.125, 0.030), vInst.rgb, smoothstep(0.25, 0.70, shade));
         diffuseColor.rgb = mix(alb * 1.75, needles ? alb * vInst.rgb : alb * 1.75 * fall, ext.b);`)
@@ -501,7 +518,7 @@ function pictureMaterial(tex: { colour: THREE.Texture; extra: THREE.Texture }, r
         // no shadow map this far out: let crown depth darken the sunlight instead
         reflectedLight.directDiffuse *= 0.22 + 0.62 * shade * shade;
         vec3 s = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz);
-        reflectedLight.directDiffuse += diffuseColor.rgb * uSunCol * 3.0 * (pow(clamp(dot(-geometryViewDir, s) * 0.5 + 0.5, 0.0, 1.0), 3.0) * 1.35 + 0.13) * (shade - 0.2) * ext.b;`);
+        reflectedLight.directDiffuse += diffuseColor.rgb * uSunCol * (needles ? 0.8 : 3.0) * (pow(clamp(dot(-geometryViewDir, s) * 0.5 + 0.5, 0.0, 1.0), 3.0) * 1.35 + 0.13) * (shade - 0.2) * ext.b;`);
   };
   m.customProgramCacheKey = () => 'tree-picture';
   return m;
@@ -509,16 +526,46 @@ function pictureMaterial(tex: { colour: THREE.Texture; extra: THREE.Texture }, r
 
 // ---------------------------------------------------------------- forest
 
-let shared: { models: Model[]; mats: { m: THREE.Material; depth: THREE.Material }[]; picture: THREE.Material } | null = null;
-function prepare(renderer: THREE.WebGLRenderer) {
-  if (shared) return shared;
-  const models: Model[] = VARIANTS.map(([kind, seed]) => {
-    const make = (d: 0 | 1) => (kind === 'conifer' ? conifer(seed, d) : kind === 'hedge' ? hedge(broad.hedge, seed, d) : broadleaf(broad[kind], seed, d));
+let made: Model[] | null = null;
+function modelsOf(): Model[] {
+  return (made ??= VARIANTS.map(([kind, seed]) => {
+    const make = (d: 0 | 1) => (needled(kind) ? conifer(seed, d, kind === 'pine') : kind === 'hedge' ? hedge(broad.hedge, seed, d) : broadleaf(broad[kind], seed, d));
     const near = make(0), mid = make(1);
     near.computeBoundingBox();
     const b = near.boundingBox!;
-    return { kind, near, mid, size: Math.max(b.max.y, 2 * Math.max(b.max.x, -b.min.x, b.max.z, -b.min.z)) * 1.02, needles: kind === 'conifer', bark: kind === 'conifer' ? 0x9c8878 : broad[kind].bark };
-  });
+    return { kind, near, mid, size: Math.max(b.max.y, 2 * Math.max(b.max.x, -b.min.x, b.max.z, -b.min.z)) * 1.02, needles: needled(kind), bark: needled(kind) ? 0x9c8878 : broad[kind].bark };
+  }));
+}
+
+const BINS = 10; // per model metre
+const reaches = new Map<TreeKind, Float32Array>();
+/** How far leaves and branches reach from the trunk anywhere lower than `below` metres above the foot, for the widest model of a kind. */
+export function reachBelow(kind: TreeKind, height: number, below: number, width = 1): number {
+  let r = reaches.get(kind);
+  if (!r) {
+    r = new Float32Array(H0 * 1.2 * BINS);
+    for (const m of modelsOf()) if (m.kind === kind) for (const g of [m.near, m.mid]) {
+      const p = g.getAttribute('position').array, idx = g.index!.array;
+      for (let i = 0; i < idx.length; i += 3) for (let e = 0; e < 3; e++) {
+        const a = idx[i + e] * 3, b = idx[i + ((e + 1) % 3)] * 3;
+        for (let k = 0; k < 5; k++) { // points along the edge: a spray can dip below the line only at its tip
+          const x = p[a] + ((p[b] - p[a]) * k) / 5, y = p[a + 1] + ((p[b + 1] - p[a + 1]) * k) / 5, z = p[a + 2] + ((p[b + 2] - p[a + 2]) * k) / 5;
+          const bin = Math.max(0, Math.min(r.length - 1, Math.floor(y * BINS)));
+          r[bin] = Math.max(r[bin], Math.hypot(x, z));
+        }
+      }
+    }
+    for (let i = 1; i < r.length; i++) r[i] = Math.max(r[i], r[i - 1]);
+    reaches.set(kind, r);
+  }
+  const s = height / H0, bin = Math.floor((below / s) * BINS);
+  return bin < 0 ? 0 : r[Math.min(r.length - 1, bin)] * s * width;
+}
+
+let shared: { models: Model[]; mats: { m: THREE.Material; depth: THREE.Material }[]; picture: THREE.Material } | null = null;
+function prepare(renderer: THREE.WebGLRenderer) {
+  if (shared) return shared;
+  const models = modelsOf();
   const byBark = new Map<string, { m: THREE.Material; depth: THREE.Material }>();
   const mats = models.map((m) => {
     const k = `${m.needles}${m.bark}`;
@@ -528,7 +575,7 @@ function prepare(renderer: THREE.WebGLRenderer) {
   return (shared = { models, mats, picture: pictureMaterial(bakePictures(renderer, models), models.length) });
 }
 
-interface Tree { x: number; y: number; z: number; s: number; yaw: number; variant: number; color: THREE.Color; m: THREE.Matrix4; h: number }
+interface Tree { x: number; y: number; z: number; s: number; w: number; yaw: number; variant: number; color: THREE.Color; m: THREE.Matrix4; h: number }
 /** Trees of one patch of ground, tested against the view together. */
 interface Cell { x: number; y: number; z: number; r: number; trees: Tree[] }
 interface Batch { mesh: THREE.InstancedMesh; inst: THREE.InstancedBufferAttribute; n: number }
@@ -560,12 +607,12 @@ export class Forest {
       const variant = options[Math.floor(h * options.length)];
       const color = new THREE.Color();
       if (t.color !== undefined) color.set(t.color);
-      else if (kind === 'conifer') color.setRGB(0.85 + h2 * 0.35, 1.0 + h3 * 0.25, 0.85 + h2 * 0.2);
+      else if (needled(kind)) color.setRGB(0.42 + h2 * 0.16, 0.60 + h3 * 0.14, 0.62 + h2 * 0.14);
       else { const c = broad[kind].colors; color.set(c[Math.floor(h2 * c.length)]).offsetHSL((h3 - 0.5) * 0.02, (h - 0.5) * 0.08, (h3 - 0.5) * 0.05); }
-      const s = t.height / H0, yaw = t.yaw ?? h3 * Math.PI * 2;
+      const s = t.height / H0, w = s * (t.width ?? 1), yaw = t.yaw ?? h3 * Math.PI * 2;
       counts[variant]++;
-      this.trunks.push({ x: t.x, z: t.z, radius: (kind === 'conifer' ? 0.2 : broad[kind].trunk) * s });
-      trees.push({ x: t.x, y: t.y, z: t.z, s, yaw, variant, color, h: t.height, m: new THREE.Matrix4().compose(new THREE.Vector3(t.x, t.y, t.z), q.setFromAxisAngle(up, yaw), new THREE.Vector3(s, s, s)) });
+      this.trunks.push({ x: t.x, z: t.z, radius: (needled(kind) ? 0.2 : broad[kind].trunk) * s });
+      trees.push({ x: t.x, y: t.y, z: t.z, s, w, yaw, variant, color, h: t.height, m: new THREE.Matrix4().compose(new THREE.Vector3(t.x, t.y, t.z), q.setFromAxisAngle(up, yaw), new THREE.Vector3(w, s, w)) });
     }
     const batch = (geo: THREE.BufferGeometry, mat: THREE.Material, depth: THREE.Material | null, count: number): Batch => {
       const g = new THREE.BufferGeometry();
@@ -590,7 +637,7 @@ export class Forest {
     const quad = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), far = batch(quad, picture, null, trees.length);
     const pic = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, trees.length) * 3), 3), flat = new THREE.Matrix4();
     trees.forEach((t, i) => {
-      far.mesh.setMatrixAt(i, flat.makeScale(t.s, t.s, t.s).setPosition(t.x, t.y, t.z)); // the picture turns itself
+      far.mesh.setMatrixAt(i, flat.makeScale(t.w, t.s, t.w).setPosition(t.x, t.y, t.z)); // the picture turns itself
       far.inst.setXYZW(i, t.color.r, t.color.g, t.color.b, 1);
       pic.setXYZ(i, t.variant, t.yaw, models[t.variant].size);
     });
