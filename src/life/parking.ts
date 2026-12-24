@@ -4,17 +4,23 @@ import type { CampusGround } from '../world/ground';
 import { Line, spot } from './network';
 import type { Blocks, WalkGraph } from './paths';
 import { Random } from './random';
+import seen from './parked.json';
 import data from './traffic.json';
 
-export interface Stall { x: number; z: number; yaw: number }
+/** `paint` and `shape` where the photo shows them. */
+export interface Stall { x: number; z: number; yaw: number; paint?: number; shape?: number }
+
+/** Cars counted one by one in the aerial photo, along Spring Street and in the lots behind it: a plain list, for other streets too. */
+export const counted: Stall[] = Object.values(seen.rows).flatMap((r) => (r as number[][]).map(([x, z, turn, paint, shape]) => ({ x, z, yaw: (turn * Math.PI) / 180, paint: seen.paints[paint], shape })));
 
 /** Cars in the real car parks: nose to the edge, on asphalt, clear of drives, paths and buildings. */
 export function stalls(campus: CampusData, ground: CampusGround, blocks: Blocks, walks: WalkGraph, random = new Random(77)): Stall[] {
-  const out: Stall[] = [], asphalt = campus.kinds.indexOf('asphalt'), s = spot();
+  const out: Stall[] = counted.filter((c) => ground.has(c.x, c.z)), asphalt = campus.kinds.indexOf('asphalt'), s = spot();
   const drives = campus.ways.filter((w) => w.k === asphalt).map((w) => ({ r: w.w / 2, line: Line.of(w.p) }));
   for (const lot of data.parking as [number, number][][]) {
     const first = lot[0], last = lot[lot.length - 1];
     const p = first[0] === last[0] && first[1] === last[1] ? lot.slice(0, -1) : lot;
+    if (counted.filter((c) => inside(p, c.x, c.z)).length > 3) continue; // this one is known car by car
     const near = drives.filter((d) => { d.line.nearest(p[0][0], p[0][1], s); return Math.hypot(s.x - p[0][0], s.z - p[0][1]) < 160; });
     const paths = walks.walks.filter((w) => { w.line.nearest(p[0][0], p[0][1], s); return Math.hypot(s.x - p[0][0], s.z - p[0][1]) < 160; });
     p.forEach((a, i) => {

@@ -1,4 +1,5 @@
 import type { CampusGround } from '../world/ground';
+import { fromMiddle } from '../world/street';
 import { AIR, CROUCH, LANDING, STEP_FAR, STEP_TIME, stepped, STUMBLE, stumbled, TURN_TIME, turned, type Leap } from './leap';
 import { spot } from './network';
 import { limit, liftAt, type Blocks, type Crossing, type Walk, type WalkGraph } from './paths';
@@ -155,11 +156,13 @@ export class Students {
     this.bySeat = benches.map(() => [null, null]);
     for (const w of graph.walks) {
       if (w.drive) continue;
-      const n = Math.max(1, Math.round(w.line.length / 7));
+      // Shops draw three times as many people as a campus path.
+      const n = Math.max(1, Math.round(w.line.length / 7)) * 3;
       for (let i = 0; i < n; i++) {
         const s = ((i + 0.5) / n) * w.line.length;
         if (graph.crossingsOf[w.id].some((c) => s > c.from - 1.5 && s < c.to + 1.5)) continue;
         w.line.sample(s, this.s0);
+        if (i % 3 !== 1 && !(w.way.c === 'footway' && fromMiddle(this.s0.x, this.s0.z) < 10)) continue;
         this.spots.push({ walk: w.id, s, x: this.s0.x, z: this.s0.z, wide: limit(w.right, w, s) - limit(w.left, w, s) });
       }
     }
@@ -220,7 +223,7 @@ export class Students {
     const r = this.random;
     // `cut` is a jump to another place: everything is new to the eye, but nobody lands on the skater.
     const allowed = (px: number, py: number, pz: number) => (cut ? Math.hypot(px - x, pz - z) > 5 : view.distance(px, pz) > PEOPLE_DRAWN + 5 || !view.exposed(px, py, pz));
-    if (this.benches.length && r.chance(0.12)) {
+    if (this.benches.length && r.chance(0.16)) {
       const b = r.int(this.benches.length), bench = this.benches[b], seat = r.int(2);
       if (this.bySeat[b][seat] || Math.hypot(bench.x - x, bench.z - z) > PEOPLE_RADIUS || !allowed(bench.x, bench.y, bench.z)) return 0;
       const p = this.free();
@@ -253,7 +256,7 @@ export class Students {
     p.time = r.range(0, 3);
     this.place(p, w);
     if (!allowed(p.x, p.y, p.z)) { p.alive = false; return 0; }
-    if (chat) p.yaw = Math.atan2(this.s0.x - p.x, this.s0.z - p.z) + r.range(-0.5, 0.5);
+    if (chat) p.yaw = Math.atan2(this.s0.x - p.x, this.s0.z - p.z) + r.range(-0.5, 0.5) + (fromMiddle(p.x, p.z) < 11 && r.chance(0.6) ? Math.PI : 0); // some look into the shop windows
     this.settle(p);
     if (!r.chance(chat ? 0.6 : 0.34)) return 1;
     // ---- somebody comes along

@@ -61,11 +61,12 @@ export class Traffic {
   private readonly starts: { lane: number; s: number; x: number; z: number }[] = [];
 
   constructor(readonly roads: RoadGraph, private readonly ground: CampusGround, stalls: Stall[], private readonly random = new Random(99), count = CARS) {
-    const dress = (c: Car, i: number) => { c.shape = [0, 1, 1, 2, 0, 1, 3, 0][(i * 5) % 8]; c.paint = paints[random.int(paints.length)]; return c; };
+    const dress = (c: Car, i: number) => { c.shape = [0, 1, 1, 2, 0, 1, 3, 1][(i * 5) % 8]; c.paint = paints[random.int(paints.length)]; return c; };
     this.cars = Array.from({ length: count }, (_, i) => dress(new Car(), i));
     this.parked = stalls.map((q, i) => {
       const c = dress(new Car(), i + 3);
       c.alive = c.parked = true;
+      c.shape = q.shape ?? c.shape; c.paint = q.paint ?? c.paint;
       c.x = c.px = q.x; c.z = c.pz = q.z; c.yaw = c.pyaw = q.yaw;
       this.stand(c, SHAPES[c.shape].axle / 2);
       c.py = c.y;

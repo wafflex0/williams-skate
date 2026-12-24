@@ -181,8 +181,8 @@ function carBody(shape: number, detail: 0 | 1 | 2): BufferGeometry {
   return b.build();
 }
 
-const SHADES = 60;
-const ROOM = [6, 24, 90], FAR = [24, 95, CAR_DRAWN], FLOATS = 16;
+const SHADES = 140;
+const ROOM = [8, 44, 190], FAR = [24, 95, CAR_DRAWN], FLOATS = 16;
 const PARS = /* glsl */`
 attribute vec2 aPart;
 attribute vec3 aWheel;
