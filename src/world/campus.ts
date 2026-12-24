@@ -10,6 +10,7 @@ import { spots } from './spots';
 import { MeshBuilder } from './geometry';
 import { CampusGround, groundMeshes } from './ground';
 import { addLandmark, append, builtSteps, landmarkCover, sinkGround } from './landmarks';
+import { presidentsYard } from './landmarks/presidents-yard';
 import { levelChapinDrive, tidyGround } from './tidy';
 import { farColor, worldMaterial, type WorldKind } from './materials';
 import { treesOf, trunkRadius, type Tree } from './trees';
@@ -211,7 +212,7 @@ export async function loadCampus(read: Reader, onProgress?: (done: number) => vo
     lods.push(lod);
     scenery.add(lod);
 
-    const here = treesOf(world, i).filter((t) => !underRoof(t.x, t.z));
+    const here = treesOf(world, i).filter((t) => !underRoof(t.x, t.z)).flatMap((t) => presidentsYard(t, (x, z) => ground.heightAt(x, z)) ?? []);
     trees.push(...here);
     for (const q of here) posts.push({ x: q.x, y: q.y - 0.5, z: q.z, radius: trunkRadius(q), height: Math.min(4, q.height * 0.5) + 0.5 });
     tileEvent('build', lod.name, started);
@@ -224,7 +225,7 @@ export async function loadCampus(read: Reader, onProgress?: (done: number) => vo
   const built = features(campus, world.breaks, ground);
   scenery.add(...built.meshes);
   meshes.push(tri(built.steps, 'stairs'), tri(built.shell, 'concrete'), ...[...built.cover].map(([s, b]) => tri(b, s)));
-  const extra = world.planting ? extraTrees(world.planting) : [];
+  const extra = world.planting ? extraTrees(world.planting).flatMap((t) => presidentsYard(t, (x, z) => ground.heightAt(x, z)) ?? []) : [];
   if (world.planting) {
     const h = hedges(world, ground);
     if (h) meshes.push(h); // the scene draws the leaves
