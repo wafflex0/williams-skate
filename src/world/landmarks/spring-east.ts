@@ -92,8 +92,9 @@ export const spring30: Landmark = {
     for (const a of [4.55, 9.1, 13.6]) pier(a, N, 1.0, PIER);
     const side = k.wall([E, N + IN], [IN, N + IN]);
     show(side, 0.2, side.length, null, 36);
+    n.sheet(STONE, quad(0, BEAM, n.length, BEAM + 0.62));
     for (const a of [3.1, 7.4, 11.8, 14.6]) group(n, E - a, 5.85, a > 14 ? 1.3 : 2.4, 1.95, a > 14 ? 1 : 2, look);
-    n.sheet(STONE, quad(0, BEAM, n.length, BEAM + 0.62)); n.sheet(BRICK, quad(0, BEAM + 0.62, n.length, TOP));
+    n.sheet(BRICK, quad(0, BEAM + 0.62, n.length, TOP));
     if (!k.far) { n.bar(STONE, 0, n.length - 6.4, TOP - 0.16, TOP, -0.3, 0.05); n.bar(STONE, 0, n.length, BEAM - 0.02, BEAM + 0.62, 0, 0.04); }
     // Small gabled pavilion on the corner.
     const PW = 6.1, PS = 5.9, PR = 3.05, PT = 13.8, PE = 11.75;
@@ -120,9 +121,8 @@ export const spring30: Landmark = {
     for (const a of spread(0.4, 18, 8)) { win(d, a - F, 5.6, 1.0, 1.9, { ...look, frame: CREAM }); if (a > 3 && a < 17) win(d, a - F, 1.7, 1.0, 1.6, { ...look, frame: CREAM }); }
     d.sheet(BRICK, quad(0, FOOT, d.length, 10.35)); if (!k.far) { d.bar(STONE, 0, d.length, 10.2, 10.38, -0.28, 0.05); downpipe(d, 9.6, 0, 10.1); }
     k.wall([F, C], [0.3, C]).sheet(BRICK, quad(0, FOOT, 0.75, H2)); k.wall([HALL, C], [F, C]).sheet(BRICK, quad(0, ROOF, HALL - F, H2));
-    const wane = (p: P) => (p[1] < C + 0.05 && p[0] > -0.2 ? ROOF : 10.5 - (p[0] - F) * 0.052);
     k.poly(MEMBRANE, [[0, ROOF, N], [E, ROOF, N], [E, ROOF, 5.6], [HALL, ROOF, 5.6], [HALL, ROOF, C], [0, ROOF, C]], [0, 1, 0]);
-    k.poly(MEMBRANE, ([[F, C], [HALL, C], [HALL, S], [F, S]] as P[]).map((p): V => [p[0], 10.5 - (p[0] - F) * 0.052, p[1]]), [0, 1, 0]); void wane;
+    k.poly(MEMBRANE, ([[F, C], [HALL, C], [HALL, S], [F, S]] as P[]).map((p): V => [p[0], 10.5 - (p[0] - F) * 0.052, p[1]]), [0, 1, 0]);
     if (!k.far) { // Inner faces of the parapets
       k.poly(BRICK, [[0.3, ROOF, 5.9], [0.3, ROOF, C], [0.3, TOP, C], [0.3, TOP, 5.9]], [1, 0, 0]); k.poly(STONE, [[0, TOP, 5.9], [0, TOP, C], [0.3, TOP, C], [0.3, TOP, 5.9]], [0, 1, 0]);
       k.poly(BRICK, [[6.1, ROOF, 0.45], [E, ROOF, 0.45], [E, TOP, 0.45], [6.1, TOP, 0.45]], [0, 0, 1]); k.poly(STONE, [[6.1, TOP, N], [E, TOP, N], [E, TOP, 0.45], [6.1, TOP, 0.45]], [0, 1, 0]);
@@ -346,7 +346,8 @@ export const theLog: Landmark = {
     const ng = face(k, 'north', N, W, E); win(ng, 2.4, 0.9, 1.0, 1.6, look); win(ng, 6.4, 0.9, 1.0, 1.6, look); win(ng, 4.9, 4.2, 0.95, 1.4, look); ng.sheet(WALL, [[0, FOOT], [8.7, FOOT], [8.7, 4.35], [4.57, 7.55], [0, 4.45]]);
     const e = face(k, 'east', E, 13.3, S); win(e, 2.4, 0.95, 1.0, 1.5, look); e.sheet(WALL, quad(0, FOOT, e.length, 5.4)); face(k, 'east', E, N, 5.6).sheet(WALL, quad(0, FOOT, 5.6 - N, 4.6));
     face(k, 'north', MID, W, E).sheet(WALL, [[0, 5], [8.7, 5], [8.7, 5.45], [4.57, 8.2], [0, 5.3]]);
-    gable(k, LIGHT, WHITE, 'b', MID, S + 0.3, -0.22, 8.36, [4.8, 5.3], [4.6, 5.25]); gable(k, LIGHT, WHITE, 'b', N - 0.25, MID + 0.1, -0.22, 7.72, [3.65, 4.8], [4.55, 4.4]);
+    slab(k, LIGHT, WHITE, [[-0.22, 8.36, MID], [-0.22, 8.36, S + 0.3], [4.38, 5.25, S + 0.3], [4.38, 5.25, MID]]);
+    slab(k, LIGHT, WHITE, [[-0.22, 8.36, MID], [-0.22, 8.36, S + 0.3], [-5.02, 5.3, S + 0.3], [-5.02, 5.3, 11.8], [-1.7, 7.42, 9.15], [-1.7, 7.42, MID]]); gable(k, LIGHT, WHITE, 'b', N - 0.25, MID + 0.1, -0.22, 7.72, [3.65, 4.8], [4.55, 4.4]);
     // Low roof over the entrance side, on posts.
     slab(k, ROOF, TRIM, [[-6.75, 3.0, 9.3], [-6.75, 3.0, S + 0.25], [W, 3.75, S + 0.25], [W, 3.75, 9.3]]); slab(k, ROOF, TRIM, [[-6.1, 3.55, -0.4], [-6.1, 3.55, 5.9], [-3.8, 4.83, 5.9], [-3.8, 4.83, -0.4]]);
     k.box(STONE, -6.4, W, N + 0.4, S, FOOT, 0.12, { solid: 'concrete' }); if (!k.far) k.ledge('Porch edge', [-6.4, 0.12, N + 0.6], [-6.4, 0.12, S - 0.2]);

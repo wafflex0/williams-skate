@@ -576,7 +576,7 @@ export function shopWindow(): THREE.MeshStandardMaterial {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       {
         vec3 d = normalize(vArtPos - cameraPosition), n = normalize(vec3(vArtN.x, 0.0, vArtN.z));
-        totalEmissiveRadiance += shopRoom(vArtUv, vec3(dot(d, vec3(n.z, 0.0, -n.x)), d.y, max(0.04, -dot(d, n)))) * 0.42;
+        totalEmissiveRadiance += shopRoom(vArtUv, vec3(dot(d, vec3(n.z, 0.0, -n.x)), d.y, max(0.04, -dot(d, n)))) * 0.7;
       }`)
       // The far side of the street stands in the way of the low sky
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>

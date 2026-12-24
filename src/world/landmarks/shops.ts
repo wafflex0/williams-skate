@@ -32,7 +32,7 @@ export interface WindowLook {
 export function win(f: Elevation, c: number, y: number, w: number, h: number, o: WindowLook) {
   const k = f.kit, a = c - w / 2, b = c + w / 2, arch = o.arch ?? 0;
   if (k.far) return f.sheet(GLASS, quad(a, y, b, y + h + arch * 0.6), 0.04, []);
-  const deep = o.deep ?? 0.13, loop = arch ? arched(c, w, y, y + h, arch, 'segment', 3) : quad(a, y, b, y + h), t = 0.06;
+  const deep = o.deep ?? 0.13, loop = arch ? arched(c, w, y, y + h, arch, 'segment', 4) : quad(a, y, b, y + h), t = 0.06;
   f.holes.push(loop);
   if (o.casing) {
     const e = 0.11;
@@ -41,7 +41,7 @@ export function win(f: Elevation, c: number, y: number, w: number, h: number, o:
   }
   f.band(o.reveal ?? o.casing ?? o.frame, loop, o.casing ? 0.035 : 0, -deep);
   small(k, () => {
-    const inner = arch ? arched(c, w - 2 * t, y + t, y + h, arch - t * 0.6, 'segment', 3) : quad(a + t, y + t, b - t, y + h - t), mid = y + (h + arch) / 2;
+    const inner = arch ? arched(c, w - 2 * t, y + t, y + h, arch - t * 0.6, 'segment', 4) : quad(a + t, y + t, b - t, y + h - t), mid = y + (h + arch) / 2;
     f.sheet(o.frame, loop, -deep, [inner]);
     f.band(o.frame, inner, -deep, -deep - 0.04);
     k.decal('sash', inner.map((p) => f.at(p[0], p[1], -deep - 0.04)), inner.map((p): P => [p[0] - c + 100 * (o.panes ?? 0), p[1] - mid]));
@@ -105,7 +105,7 @@ export function glazed(f: Elevation, s0: number, s1: number, floor: number, top:
   small(k, () => {
     f.bar(o.frame, s0, s1, base, base + 0.06, d, d + 0.09);
     f.bar(o.frame, s0, s1, top - 0.08, top, d, d + 0.06);
-    if (o.transom) f.bar(o.frame, s0, s1, floor + o.transom, floor + o.transom + bar, d, d + 0.05);
+    if (o.transom && floor + o.transom < top - 0.15) f.bar(o.frame, s0, s1, floor + o.transom, floor + o.transom + bar, d, d + 0.05);
     for (let i = 0; i <= n; i++) { const s = s0 + ((s1 - s0 - bar) * i) / n; f.bar(o.frame, s, s + bar, base, top, d, d + 0.06); }
   });
 }
@@ -194,7 +194,7 @@ export function brackets(f: Elevation, s0: number, s1: number, y: number, high: 
   small(k, () => { for (let i = 0; i <= n; i++) { const s = s0 + wide / 2 + ((s1 - s0 - wide) * i) / n; f.bar(m, s - wide / 2, s + wide / 2, y, y + high, 0, out * 0.7); f.bar(m, s - wide / 2, s + wide / 2, y + high * 0.45, y + high, 0, out); } });
 }
 /** Row of small brick teeth. */
-export function teeth(f: Elevation, s0: number, s1: number, y: number, m: Mat, high = 0.16, out = 0.07, every = 0.36) {
+export function teeth(f: Elevation, s0: number, s1: number, y: number, m: Mat, high = 0.16, out = 0.07, every = 0.48) {
   if (!f.kit.far) small(f.kit, () => { const n = Math.round((s1 - s0) / every); for (let i = 0; i < n; i++) { const s = s0 + ((s1 - s0) * (i + 0.25)) / n; f.bar(m, s, s + (s1 - s0) / n / 2, y, y + high, 0, out); } });
 }
 

@@ -1,9 +1,9 @@
 import { arched, archCurve, between, Elevation, GLASS, Kit, mat, quad, type P, type V } from './masonry';
 import type { Landmark } from './types';
 
-const STONE = mat('stoneWall', '#cccac4'), BUFF = mat('trim', '#c4b69d'), SLATE = mat('slateRoof', '#74787b'), DOME = mat('slateRoof', '#7a2c25');
-const SHINGLE = mat('slateRoof', '#b79c7c'), COPPER = mat('trim', '#6f9b86'), LEAD = mat('flatRoof', '#8e9091'), WHITE = mat('trim', '#eceae2'), FRAME = mat('trim', '#dcd9cf');
-const BLACK = mat('trim', '#17181a'), GOLD = mat('trim', '#d2a13a'), IRON = mat('trim', '#1d1f20'), GRANITE = mat('trim', '#bdb8ac'), ACORN = mat('trim', '#8e3b2c');
+const STONE = mat('stoneWall', '#cccac4'), BUFF = mat('trim', '#c8bfac'), SLATE = mat('slateRoof', '#74787b'), DOME = mat('slateRoof', '#7a2c25');
+const SHINGLE = mat('slateRoof', '#a5987f'), COPPER = mat('trim', '#6f9b86'), LEAD = mat('flatRoof', '#8e9091'), WHITE = mat('trim', '#eceae2'), FRAME = mat('trim', '#dcd9cf');
+const BLACK = mat('trim', '#17181a'), GOLD = mat('trim', '#d2a13a'), IRON = mat('trim', '#1d1f20'), GRANITE = mat('trim', '#bdb8ac'), GUTTER = mat('trim', '#4d5650'), ACORN = mat('trim', '#8e3b2c');
 
 const FOOT = -4.3;
 const TOWER = { a: -13.2, b: -23.1, half: 2.8, cut: 1.1 };
@@ -27,7 +27,7 @@ const plain = (k: { deep?: number } = {}) => ({ frame: FRAME, reveal: STONE, dee
 /** Plain rectangular sash with a stone lintel. */
 const box = (f: Elevation, c: number, y: number, w = 0.9, h = 1.5, panes: P = [3, 4]) => f.sash(c, y, w, h, { ...plain(), panes, lintel: { mat: BUFF, high: 0.24, splay: 0.12, proud: 0.02 } });
 /** Round-headed sash. */
-const round = (f: Elevation, c: number, y: number, w: number, h: number, panes: P = [2, 2]) => f.sash(c, y, w, h - w / 2, { ...plain(), panes, head: 'round', rise: w / 2, lintel: { mat: BUFF, high: 0.18, proud: 0.02 } });
+const round = (f: Elevation, c: number, y: number, w: number, h: number, panes: P = [2, 2]) => f.sash(c, y, w, h - w / 2, { ...plain(), panes, head: 'round', rise: w / 2, lintel: { mat: GRANITE, high: 0.18, proud: 0.015 } });
 /** Two arched windows under one blind arch with a round stone between their heads. */
 function twin(f: Elevation, c: number, y: number) {
   for (const s of [-0.83, 0.83]) round(f, c + s, y, 0.95, 1.75);
@@ -130,8 +130,8 @@ function hall(k: Kit) {
   G.sheet(SHINGLE, [[0, y1 - 0.05], [2 * half, y1 - 0.05], [half, ridge - 0.05]]);
   if (!k.far) {
     for (const s of [-1, 1]) { const p: P[] = [[gc + s * (half + 0.3), y1 - 0.2], [gc, ridge + 0.05], [gc, ridge - 0.25], [gc + s * (half + 0.3), y1 - 0.45]]; G.relief(BUFF, s > 0 ? p : [...p].reverse(), 0, 0.14); }
-    k.sweep(COPPER, [[-15.8, n], [w, n], [w, -14.4]], false, gutter(9.55));
-    k.sweep(COPPER, [[w, -6.3], [w, s], [4.0, s]], false, gutter(9.55));
+    k.sweep(GUTTER, [[-15.8, n], [w, n], [w, -14.4]], false, gutter(9.55));
+    k.sweep(GUTTER, [[w, -6.3], [w, s], [4.0, s]], false, gutter(9.55));
   }
   k.block([[w, n], [w, s], [24.3, s], [24.3, n]], FOOT, 9.6);
   k.block([[bay, c0], [bay, c1], [w, c1], [w, c0]], FOOT, 10.7);

@@ -9,7 +9,7 @@ const wood: WindowLook = { frame: WHITE, casing: WHITE, panes: 1 };
 export const spring15: Landmark = {
   osmId: '214110912', name: '15 to 19 Spring Street',
   build(ctx) {
-    const k = new Kit(ctx, -45.16, 130.64, 15.1), BRICK = mat('brickWall', '#84402f'), VIOLET = mat('trim', '#5a3a92'), N = -0.6, S = 14.75, M = -16.4, W = -25.6, FOOT = -3, TOP = 7.8, FLOOR = -0.82;
+    const k = new Kit(ctx, -45.16, 130.64, 15.1), BRICK = mat('brickWall', '#84402f'), VIOLET = mat('trim', '#65388a'), N = -0.6, S = 14.75, M = -16.4, W = -25.6, FOOT = -3, TOP = 7.8, FLOOR = -0.82;
     const look: WindowLook = { frame: WHITE, reveal: BRICK, sill: STONE, head: STONE, panes: 0 };
     const f = face(k, 'east', 0, N, S), at = (b: number) => S - b;
     for (const [b, n] of [[3.2, 3], [7.4, 2], [11.5, 3]]) group(f, at(b), 3.55, n === 3 ? 2.75 : 1.8, 2, n, { ...look, post: 0.2 });
@@ -182,7 +182,7 @@ function gableHouse(k: Kit) {
 export const spring45: Landmark = {
   osmId: '214110961', name: 'Bank Street block',
   build(ctx) {
-    const k = new Kit(ctx, -75.45, 240.75, 16.15), BRICK = mat('brickWall', '#a85f43'), GREEN = mat('trim', '#3f8a52'), BLACK = mat('trim', '#33383c'), FOOT = -4, look: WindowLook = { frame: WHITE, reveal: BRICK, sill: STONE, head: STONE, panes: 0 }, round = { ...look, arch: 0.32, head: BRICK };
+    const k = new Kit(ctx, -75.45, 240.75, 16.15), BRICK = mat('brickWall', '#a85f43'), GREEN = mat('trim', '#3f8a52'), BLACK = mat('trim', '#33383c'), FOOT = -4, look: WindowLook = { frame: WHITE, reveal: BRICK, sill: STONE, head: STONE, panes: 0 }, round = { ...look, arch: 0.32, head: BRICK }, bare: WindowLook = { frame: WHITE, reveal: BRICK, sill: STONE, panes: 0 };
     // North part: shops, then two rows of windows, the middle ones arched on top.
     const N = -0.5, C = 17.4, W = -19.9, TOP = 11.55, f = face(k, 'east', 0.15, N, C), at = (b: number) => C - b;
     const bays = [...shopfront(f, at(16.8), at(12.7), -0.75, 2.9, { frame: BLACK, base: BLACK, reveal: STONE, shop: 11, doors: [[at(13.7), 1.7]], transom: 2.7 }), ...shopfront(f, at(12.1), at(6.0), -0.55, 2.9, { frame: DARK, base: BRICK, reveal: STONE, shop: 12, doors: [[at(9), 1.9]], transom: 2.7 }), ...shopfront(f, at(4.4), at(0.3), -0.35, 2.9, { frame: BRONZE, base: BRONZE, reveal: STONE, shop: 13, transom: 2.7 })];
@@ -199,7 +199,7 @@ export const spring45: Landmark = {
     for (const a of [-3, -7.5, -12, -16.5]) for (const y of [4.45, 7.75]) win(n, 0.15 - a, y, 1.05, 1.85, look);
     for (const a of [-3, -7.5]) win(n, 0.15 - a, 0.9, 1.3, 1.7, look);
     solid(n, 13.5, 1.05, 0.2, 2.15, { paint: DARK, casing: STONE });
-    n.sheet(BRICK, quad(0, FOOT, n.length, TOP)); teeth(n, 0, n.length, 10.9, BRICK); downpipe(n, 9.8, 0.2, 10.8);
+    n.sheet(BRICK, quad(0, FOOT, n.length, TOP)); downpipe(n, 9.8, 0.2, 10.8);
     const w = face(k, 'west', W, N, C);
     for (const b of spread(1, 16.5, 5)) for (const y of [4.6, 7.8]) win(w, b - N, y, 1, 1.6, look);
     w.sheet(BRICK, quad(0, FOOT, w.length, TOP));
@@ -249,24 +249,24 @@ export const spring45: Landmark = {
     for (const b of [19.5, 24]) win(me, 26.75 - b, 10.6, 1.05, 1.5, look);
     me.sheet(BRICK, quad(0, 9.5, me.length, H));
     const mn = face(k, 'north', RN, R, M);
-    for (const a of spread(R + 1, W - 1, 8)) for (const y of [3.9, 7.0, 10.0]) if (y > 3.6 || a > -30) win(mn, M - a, y, 1.05, 1.7, look);
-    mn.sheet(BRICK, quad(0, FOOT, mn.length, H)); teeth(mn, 0, mn.length, 12.3, BRICK);
+    for (const a of spread(R + 1, W - 1, 8)) for (const y of [3.9, 7.0, 10.0]) if (y > 3.6 || a > -30) win(mn, M - a, y, 1.05, 1.7, bare);
+    mn.sheet(BRICK, quad(0, FOOT, mn.length, H));
     const rw = face(k, 'west', R, RN, RS);
-    for (const b of spread(RN + 0.8, RS - 0.8, 7)) for (const y of [4.0, 7.0, 10.0]) win(rw, b - RN, y, 1.05, 1.7, look);
-    rw.sheet(BRICK, quad(0, FOOT, rw.length, H)); teeth(rw, 0, rw.length, 12.3, BRICK);
+    for (const b of spread(RN + 0.8, RS - 0.8, 7)) for (const y of [4.0, 7.0, 10.0]) win(rw, b - RN, y, 1.05, 1.7, bare);
+    rw.sheet(BRICK, quad(0, FOOT, rw.length, H));
     const rs = face(k, 'south', RS, R, SE);
-    for (const a of spread(R + 0.6, SE - 0.6, 4)) for (const y of [1.0, 4.2, 7.2, 10.2]) if (y > k.ground(a, RS + 0.4) + 0.4) win(rs, a - R, y, 1.05, 1.7, look);
-    rs.sheet(BRICK, quad(0, FOOT, rs.length, H)); teeth(rs, 0, rs.length, 12.3, BRICK);
+    for (const a of spread(R + 0.6, SE - 0.6, 4)) for (const y of [1.0, 4.2, 7.2, 10.2]) if (y > k.ground(a, RS + 0.4) + 0.4) win(rs, a - R, y, 1.05, 1.7, bare);
+    rs.sheet(BRICK, quad(0, FOOT, rs.length, H));
     // Open galleries behind the big openings that look to the street.
     const re = face(k, 'east', SE, 31, RS), wide = 2.7;
     for (const [i, y] of [0.2, 4.1, 7.5].entries()) for (const s of [2.05, 5.4]) {
       if (k.far) { re.sheet(DARK, quad(s - wide / 2, y, s + wide / 2, y + 2.7), 0.03, []); continue; }
       const h = 2.35, q = quad(s - wide / 2, y, s + wide / 2, y + h); re.holes.push(q); re.band(BRICK, q, 0, -1.3); re.sheet(BRICK, q, -1.3, []);
-      small(k, () => { re.sheet(GLASS, quad(s - 0.9, y + 0.1, s + 0.9, y + 2.1), -1.28, []); for (const t of [-0.95, -0.04, 0.87]) re.bar(WHITE, s + t, s + t + 0.08, y, y + 2.2, -1.28, -1.22); if (i) { re.bar(DARK, s - wide / 2, s + wide / 2, y + 1.0, y + 1.05, -0.1, -0.05); for (let j = 0; j <= 14; j++) re.bar(DARK, s - wide / 2 + (wide * j) / 14.2, s - wide / 2 + (wide * j) / 14.2 + 0.025, y, y + 1, -0.09, -0.065); } });
+      small(k, () => { re.sheet(GLASS, quad(s - 0.9, y + 0.1, s + 0.9, y + 2.1), -1.28, []); for (const t of [-0.95, -0.04, 0.87]) re.bar(WHITE, s + t, s + t + 0.08, y, y + 2.2, -1.28, -1.22); if (i) { re.bar(DARK, s - wide / 2, s + wide / 2, y + 1.0, y + 1.05, -0.1, -0.05); for (let j = 0; j <= 9; j++) re.bar(DARK, s - wide / 2 + (wide * j) / 9.2, s - wide / 2 + (wide * j) / 9.2 + 0.025, y, y + 1, -0.09, -0.065); } });
       re.bar(STONE, s - wide / 2 - 0.1, s + wide / 2 + 0.1, y + h, y + h + 0.3, 0, 0.03);
     }
     group(re, re.length / 2, 10.55, 5.6, 1.4, 4, look);
-    re.sheet(BRICK, quad(0, FOOT, re.length, H)); teeth(re, 0, re.length, 12.3, BRICK);
+    re.sheet(BRICK, quad(0, FOOT, re.length, H));
     const rf = k.wall([SE, 31.3], [A - 3.9, 31.3]); rf.sheet(BRICK, quad(0, FOOT, rf.length, H));
     flat(k, MEMBRANE, BRICK, STONE, [[R, RN], [R, RS], [SE, RS], [SE, 31.3], [-30.6, 31.3], [-30.6, 26.75], [M, 26.75], [M, RN]], (p) => (p[0] > -30 ? 12.75 : 12.42), 0.45);
     k.box(BRICK, -30.5, -26.6, 19.7, 23.6, 12, 16.8, { top: MEMBRANE });
@@ -318,7 +318,7 @@ export const spring69: Landmark = {
     if (!k.far) k.steps(STONE, [-1.9, 8.3], [1, 0], 2.4, FLOOR, 2, 0.16, 0.32);
     // Sides and back.
     const n = face(k, 'north', -0.35, W, -5); for (const a of [-7.5, -11, -14]) { win(n, -5 - a, 1.1, 0.95, 1.5, look); }
-    n.sheet(GREYCLAP, quad(0, FOOT, n.length, 4.8)); k.wall([0, 0], [-5, 0]).sheet(GREYCLAP, quad(0, FOOT, 5, 4.9));
+    n.sheet(GREYCLAP, quad(0, FOOT, n.length, 4.8)); face(k, 'east', -5, -0.35, 0).sheet(GREYCLAP, quad(0, FOOT, 0.35, 4.8)); k.wall([0, 0], [-5, 0]).sheet(GREYCLAP, quad(0, FOOT, 5, 4.9));
     k.wall([-5, 4.75], [0, 4.75]).sheet(GREYCLAP, quad(0, FOOT, 5, 4.9)); k.wall([0, 12.3], [-9.8, 12.3]).sheet(GREYCLAP, quad(0, FOOT, 9.8, 4.8));
     const s = face(k, 'south', 18.25, W + 2, 0); for (const a of [-2.8, -6, -9.4, -12.4]) win(s, a - W - 2, 0.8, 0.95, 1.5, look);
     s.sheet(GREYCLAP, quad(0, FOOT, s.length, 4.85)); corners(s, 0, 4.7, WHITE);
@@ -352,11 +352,11 @@ export const bookstore: Landmark = {
     // Terrace behind the parapet
     k.poly(BRICK, [f.at(0, LOW, -0.3), f.at(L, LOW, -0.3), f.at(L, 7.7, -0.3), f.at(0, 7.7, -0.3)], f.way(0, 0, -1));
     k.poly(MEMBRANE, [[IN, 7.7, C], [p0[0], 7.7, C], [p1[0], 7.7, N], [IN, 7.7, N]], [0, 1, 0]);
-    const up = face(k, 'east', IN, N, C); shopfront(up, 0.5, up.length - 0.5, 7.75, 10.9, { ...base, base: FRAME, baseHigh: 0.15, shop: 23, transom: 9 }); up.sheet(CLAD, quad(0, 7.6, up.length, TOP));
+    const up = face(k, 'east', IN, N, C); shopfront(up, 0.5, up.length - 0.5, 7.75, 10.9, { ...base, base: FRAME, baseHigh: 0.15, shop: 23, transom: 0 }); up.sheet(CLAD, quad(0, 7.6, up.length, TOP));
     // Tall corner at the south end.
     const c = face(k, 'east', E, C, S), high = 10.6;
     const door = shopfront(c, 0.6, 3.6, FLOOR - 0.15, 3.3, { ...base, shop: 24, doors: [[2.1, 2]] }); shopfront(c, 4.1, 7.4, FLOOR - 0.15, 3.3, { ...base, shop: 24 });
-    for (const [a, b] of [[0.6, 3.6], [4.1, 7.4]]) { shopfront(c, a, b, 4.3, 7.0, { ...base, shop: 25, transom: 9 }); shopfront(c, a, b, 7.7, high, { ...base, shop: 26, transom: 9 }); }
+    for (const [a, b] of [[0.6, 3.6], [4.1, 7.4]]) { shopfront(c, a, b, 4.3, 7.0, { ...base, shop: 25, transom: 0 }); shopfront(c, a, b, 7.7, high, { ...base, shop: 26, transom: 0 }); }
     c.sheet(CLAD, quad(0, FOOT, c.length, TOP));
     if (!k.far) small(k, () => { for (let s = 0.15; s < c.length; s += 0.4) for (const [y0, y1] of [[3.5, 4.2], [7.05, 7.6], [10.7, 11.3]]) c.bar(CLAD, s, s + 0.05, y0, y1, 0, 0.04); });
     k.box(CLAD, E, 0.1, 12.2, 16.7, 3.55, 3.85, { bottom: true, top: MEMBRANE });
