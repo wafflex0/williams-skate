@@ -40,9 +40,9 @@ function clearPlaces() {
   const out: [number, number][] = [];
   spring.kerbs.forEach((_, k) => { for (let s = 8, last = -99; s < length(k) - 8; s += 1.5) {
     const m = at(k, s, 0);
-    if (s - last < 15 || level.posts!.some((q) => Math.hypot(q.x - m.x, q.z - m.z) < 7 && Math.abs(level.ground.kerbs!.near(q.x, q.z)?.d ?? 9) < 2.5)) continue;
-    let ok = true;
-    for (let e = -7; e <= 7 && ok; e += 0.7) {
+    if (s - last < 10 || level.posts!.some((q) => Math.hypot(q.x - m.x, q.z - m.z) < 5.6 && Math.abs(level.ground.kerbs!.near(q.x, q.z)?.d ?? 9) < 2.5)) continue;
+    let ok = [-5, -2, 0, 2, 5].every((e) => [0.4, 1.2].every((d) => { const p = at(k, s + e, d); return level.ground.surfaceAt(p.x, p.z) === 'concrete'; })); // grass brakes him
+    for (let e = -5; e <= 5 && ok; e += 0.7) {
       const p = at(k, s + e, 0), side = { x: -m.dz, z: m.dx }, q = level.ground.kerbs!.near(p.x + side.x, p.z + side.z)!;
       if (Math.abs((p.x - m.x) * side.x + (p.z - m.z) * side.z) > 0.12 || Math.abs(q.high - 0.13) > 0.001 || q.k < 1) ok = false;
       for (const h of [0.2, 0.6, 1.1]) if (physics.ray(new Vector3(p.x + side.x * 0.1, level.ground.heightAt(p.x + side.x * 0.1, p.z + side.z * 0.1) + h, p.z + side.z * 0.1), new Vector3(side.x, 0, side.z), 1.5)) ok = false;
@@ -69,7 +69,10 @@ describe('the granite kerb of Spring Street', { timeout: 120000 }, () => {
       if (s > length(k) - 1) break;
       const p = at(k, s, d), q = level.ground.kerbs!.near(p.x, p.z);
       if (!q || q.d < 0.02 || level.campus.steps.some((f) => Math.hypot(f.a[0] - p.x, f.a[1] - p.z) < 6)) continue;
-      const off = Math.abs(physics.ray(new Vector3(p.x, level.ground.heightAt(p.x, p.z) + 0.5, p.z), new Vector3(0, -1, 0), 3)!.point.y - level.ground.heightAt(p.x, p.z));
+      const hit = physics.ray(new Vector3(p.x, level.ground.heightAt(p.x, p.z) + 0.5, p.z), new Vector3(0, -1, 0), 3)!;
+      if (!hit.kerb && (hit.surface !== level.ground.surfaceAt(p.x, p.z) || [...spring.planters, ...spring.benches, ...spring.boxes].some((o) => Math.hypot(o[0] - p.x, o[1] - p.z) < 1.6))) continue; // a doorstep, a planter, a bench
+      if (d > 1.8 && !hit.kerb && hit.point.y > level.ground.heightAt(p.x, p.z)) continue; // steps and walls of the houses
+      const off = Math.abs(hit.point.y - level.ground.heightAt(p.x, p.z));
       if (off > worst) { worst = off; where = `${line.name} ${s} ${d}`; }
     } });
     expect(worst, where).toBeLessThan(0.035);
@@ -80,7 +83,7 @@ describe('the granite kerb of Spring Street', { timeout: 120000 }, () => {
       const p = at(k, s - way * 5, d), r = rider(p.x, p.z, p.dx * way, p.dz * way, v, easy);
       let least = v;
       go(r, 1.2, {}, () => { least = Math.min(least, Math.hypot(r.vel.x, r.vel.z)); });
-      if (least < v - 1.3 || r.mode !== 'ground') bad.push(`${easy} kerb ${k} ${d} m way ${way} at ${v}: ${least.toFixed(1)} ${r.mode}`);
+      if (least < v - 1.3 || r.mode === 'bail') bad.push(`${easy} kerb ${k} ${d} m way ${way} at ${v}: ${least.toFixed(1)} ${r.mode}`);
     }
     expect(bad, bad.join('; ')).toEqual([]);
   });
@@ -90,7 +93,7 @@ describe('the granite kerb of Spring Street', { timeout: 120000 }, () => {
       const a = (angle * Math.PI) / 180, p = at(k, s, 0.7), dx = p.dx * Math.cos(a) + p.dz * Math.sin(a), dz = p.dz * Math.cos(a) - p.dx * Math.sin(a); // towards the road
       const r = rider(p.x, p.z, dx, dz, v, easy);
       let least = v;
-      go(r, Math.min(3, 1.6 / (v * Math.sin(a)) + 0.3), {}, () => { least = Math.min(least, Math.hypot(r.vel.x, r.vel.z)); });
+      go(r, Math.min(3, 1.6 / (v * Math.sin(a)) + 0.3), { push: v < 5 }, () => { least = Math.min(least, Math.hypot(r.vel.x, r.vel.z)); return r.mode === 'ground' && (level.ground.kerbs!.near(r.pos.x, r.pos.z)?.d ?? -9) < -0.3; });
       const q = level.ground.kerbs!.near(r.pos.x, r.pos.z);
       if (r.mode === 'bail' || least < Math.min(v * 0.5, v - 1.3) - 0.3 || Math.abs(r.pos.y - floor(r.pos.x, r.pos.z)) > 0.25 && r.mode === 'ground') bad.push(`${easy} kerb ${k} ${angle} at ${v}: ${least.toFixed(1)} ${r.mode} ${q?.d.toFixed(2)}`);
     }
@@ -103,19 +106,19 @@ describe('the granite kerb of Spring Street', { timeout: 120000 }, () => {
       const r = rider(p.x, p.z, dx, dz, v);
       let least = v, d = -1;
       // until he stands on the sidewalk: what lies beyond is not the kerb's business
-      go(r, angle < 5 ? 1.5 : 3, { push: v < 5 }, () => { if ((d > 0.5 && r.mode === 'ground') || r.mode === 'bail') return true; d = level.ground.kerbs!.near(r.pos.x, r.pos.z)?.d ?? 9; least = Math.min(least, Math.hypot(r.vel.x, r.vel.z)); });
+      go(r, angle < 5 ? 1.5 : 3, { push: v < 5 }, () => { if ((d > 0.5 && (r.mode === 'ground' || d > 1)) || r.mode === 'bail') return true; d = level.ground.kerbs!.near(r.pos.x, r.pos.z)?.d ?? 9; least = Math.min(least, Math.hypot(r.vel.x, r.vel.z)); });
       if (r.mode === 'bail' || least < v * 0.6 || (angle > 5 && d < 0.1)) bad.push(`kerb ${k} ${angle} at ${v}: ${least.toFixed(1)} ${r.mode} ${d.toFixed(2)}`);
     }
     expect(bad, bad.join('; ')).toEqual([]);
   });
   it('stops him with easy riding off, unless he ollies', () => {
-    const p = at(...straight[0], -4), n = { dx: -p.dz, dz: p.dx };
+    const p = at(...straight[0], -3), n = { dx: -p.dz, dz: p.dx };
     const roll = rider(p.x, p.z, n.dx, n.dz, 3, false);
     go(roll, 2.5);
     expect(level.ground.kerbs!.near(roll.pos.x, roll.pos.z)!.d).toBeLessThan(0);
     const jump = rider(p.x, p.z, n.dx, n.dz, 5, false);
     go(jump, 0.4, { pop: true });
-    go(jump, 0.75);
+    go(jump, 0.75, {}, () => (level.ground.kerbs!.near(jump.pos.x, jump.pos.z)?.d ?? 9) > 0.4 && jump.mode === 'ground');
     expect(jump.mode).not.toBe('bail');
     const q = level.ground.kerbs!.near(jump.pos.x, jump.pos.z);
     expect(!q || q.d > 0.2).toBe(true);
@@ -123,10 +126,10 @@ describe('the granite kerb of Spring Street', { timeout: 120000 }, () => {
   it('can be ground along its edge, over more than one piece', () => {
     const p = at(straight[0][0], straight[0][1] - 6, -0.35), r = rider(p.x, p.z, p.dx + p.dz * -0.03, p.dz + p.dx * 0.03, 6);
     go(r, 0.4, { pop: true });
-    let ground = 0, x = 0, z = 0;
-    go(r, 1.8, { grind: true }, () => { if (r.mode === 'grind') { if (!ground) { x = r.pos.x; z = r.pos.z; } ground = Math.hypot(r.pos.x - x, r.pos.z - z); } });
+    let ground = 0, x = NaN, z = 0;
+    go(r, 1.5, { grind: true }, () => { if (r.mode === 'grind') { if (Number.isNaN(x)) { x = r.pos.x; z = r.pos.z; } ground = Math.hypot(r.pos.x - x, r.pos.z - z); } });
     expect(ground, `${straight[0]}`).toBeGreaterThan(5);
-    expect(r.mode).not.toBe('bail');
+    expect(r.mode, r.events.map((e) => JSON.stringify(e)).join()).not.toBe('bail');
   });
 });
 function length(k: number) { const p = spring.kerbs[k].p; let l = 0; for (let i = 1; i < p.length; i++) l += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return l; }

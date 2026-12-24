@@ -6,6 +6,8 @@ import type { Tree } from '../world/trees';
 import { patch } from './cover';
 
 const greens = [0x4f7a2a, 0x5d8530, 0x6f8c34, 0x86963a];
+/** The honey locusts beside the arcade on Spring Street. */
+const GROVE = [-29.5, 159.5, 14];
 const golds = [0xd9a520, 0xe0ac22, 0xc9a42a, 0xb9a030, 0xd8981c];
 const broad: [TreeKind, number][] = [['maple', 0.46], ['oak', 0.24], ['elm', 0.16], ['birch', 0.14]];
 
@@ -21,6 +23,7 @@ export function campusTrees(ground: CampusGround, trees: (Tree | ExtraTree)[]): 
     // Hemlock, spruce and pine: dark and a little blue
     if (t.kind === 'conifer') return { ...at, kind: 'conifer', color: new Color(0.34 + h * 0.12, 0.46 + h2 * 0.1, 0.46 + h * 0.12) };
     if ('look' in t && t.look) return { ...at, kind: t.look === 'locust' ? 'elm' : 'raised', color: golds[Math.floor(h * golds.length)] }; // honey locusts, gold and half turned
+    if (Math.hypot(t.x - GROVE[0], t.z - GROVE[1]) < GROVE[2]) return { ...at, kind: 'elm', color: golds[Math.floor(h * golds.length)] };
     if ('artistic' in t) return { ...at, kind: 'street' };
     let kind: TreeKind = 'maple', best = -1;
     broad.forEach(([k, share], i) => {

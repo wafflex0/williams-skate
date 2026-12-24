@@ -253,7 +253,9 @@ export async function loadCampus(read: Reader, onProgress?: (done: number) => vo
   // Trees make way for paths and streets, before anything else learns where they stand.
   const street = furnish(ground), open = (t: { x: number; z: number }) => openPlaces.some(([x, z]) => Math.hypot(t.x - x, t.z - z) < 1);
   const hard = hardGround(campus, world.tiles, ground, underSteps), wild = [...trees.filter(isTree), ...extra.filter((t) => !open(t)), ...(world.planting ? street.trees : [])];
-  const { trees: models, count: cleared } = clearWays(campusTrees(ground, wild), hard, campus);
+  const shaped = campusTrees(ground, wild), { trees: models, count: cleared } = clearWays(shaped, hard, campus);
+  // Street trees stand in pits hardly wider than their trunks; their crowns begin above head height as they are.
+  wild.forEach((t, i) => { if ('look' in t && t.look === 'young' && t.height > 9.5 && !models[i]) { models[i] = shaped[i]; cleared.removed--; } });
   const kept = wild.flatMap((t, i) => { const m = models[i]; return m ? [{ ...t, x: m.x, y: m.y, z: m.z, height: Math.max(t.height, m.height) }] : []; });
   for (const q of kept) posts.push({ x: q.x, y: q.y - 0.5, z: q.z, radius: trunkRadius(q), height: Math.min(4, q.height * 0.5) + 0.5 });
   const raised = islands(campus, ground);

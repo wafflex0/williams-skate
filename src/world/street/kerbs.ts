@@ -36,6 +36,8 @@ export class Kerbs {
   private readonly cells = new Map<number, number[]>();
   /** Grid heights as they were, by place in the grid. */
   private readonly was = new Map<number, number>();
+  /** Everything lies within these: most of the map can be turned away at once. */
+  private x0 = 1e9; private x1 = -1e9; private z0 = 1e9; private z1 = -1e9;
   private readonly out: Near = { d: 0, road: 0, high: 0, k: 0 };
   /** High ground beside steps and walls stays where it was. */
   private readonly before: (x: number, z: number) => number;
@@ -44,6 +46,7 @@ export class Kerbs {
     this.before = (x, z) => cover(x, z) ?? this.grid(x, z);
     for (const l of lines) this.runs.push(this.survey(l));
     this.runs.forEach((r, i) => {
+      for (let j = 0; j < r.n; j++) { this.x0 = Math.min(this.x0, r.x[j] - BAND); this.x1 = Math.max(this.x1, r.x[j] + BAND); this.z0 = Math.min(this.z0, r.z[j] - BAND); this.z1 = Math.max(this.z1, r.z[j] + BAND); }
       for (let j = 0; j + 1 < r.n; j++) {
         const a = Math.floor((Math.min(r.x[j], r.x[j + 1]) - BAND) / CELLS), b = Math.floor((Math.max(r.x[j], r.x[j + 1]) + BAND) / CELLS);
         const c = Math.floor((Math.min(r.z[j], r.z[j + 1]) - BAND) / CELLS), e = Math.floor((Math.max(r.z[j], r.z[j + 1]) + BAND) / CELLS);
@@ -58,11 +61,13 @@ export class Kerbs {
   /** Stations every half metre, the height of the road beside each, and of the stone. */
   private survey(l: KerbLine): Run {
     const x: number[] = [], z: number[] = [], s: number[] = [];
-    let at = 0;
+    let at = 0, next = 0;
+    // Evenly spaced, however closely the points of a bend lie.
+    const whole = l.p.reduce((v, q, i) => v + (i ? Math.hypot(q[0] - l.p[i - 1][0], q[1] - l.p[i - 1][1]) : 0), 0), gap = whole / Math.ceil(whole / STEP);
     l.p.forEach((q, i) => {
-      if (!i) { x.push(q[0]); z.push(q[1]); s.push(0); return; }
-      const [ax, az] = l.p[i - 1], len = Math.hypot(q[0] - ax, q[1] - az), n = Math.max(1, Math.ceil(len / STEP));
-      for (let k = 1; k <= n; k++) { x.push(ax + ((q[0] - ax) * k) / n); z.push(az + ((q[1] - az) * k) / n); s.push(at + (len * k) / n); }
+      if (!i) return;
+      const [ax, az] = l.p[i - 1], len = Math.hypot(q[0] - ax, q[1] - az);
+      for (; next < at + len || (i === l.p.length - 1 && next < whole + gap / 2); next += gap) { const k = Math.min(1, (next - at) / len); x.push(ax + (q[0] - ax) * k); z.push(az + (q[1] - az) * k); s.push(Math.min(next, whole)); }
       at += len;
     });
     const n = x.length, nx = new Float64Array(n), nz = new Float64Array(n), raw = new Float64Array(n), road = new Float64Array(n), high = new Float64Array(n);
@@ -95,6 +100,7 @@ export class Kerbs {
 
   /** The nearest kerb within reach, or null. The answer is reused by the next call. */
   near(x: number, z: number): Near | null {
+    if (x < this.x0 || x > this.x1 || z < this.z0 || z > this.z1) return null;
     const list = this.cells.get(this.key(Math.floor(x / CELLS), Math.floor(z / CELLS)));
     if (!list) return null;
     let best = BAND * BAND, br = -1, bj = 0, bt = 0;
@@ -146,7 +152,7 @@ export class Kerbs {
 
   /** How far the deck reaches behind each station before another kerb, or another part of this one, is nearer. */
   private reach(r: Run, i: number): number {
-    for (let d = 0.2; d < BAND; d += 0.2) { const q = this.near(r.x[i] + r.nx[i] * d, r.z[i] + r.nz[i] * d); if (!q || q.d < d - 0.06) return d - 0.2; }
+    for (let d = 0.2; d < BAND; d += 0.2) { const q = this.near(r.x[i] + r.nx[i] * d, r.z[i] + r.nz[i] * d); if (!q || q.d < d - 0.06) return q && q.d > 0.1 ? d : d - 0.2; } // a little overlap, so that no gap is left between two sides
     return BAND;
   }
 
