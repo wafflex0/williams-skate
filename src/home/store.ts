@@ -5,13 +5,17 @@ export function remember(key: string, value: string) { try { localStorage.setIte
 export interface Settings {
   /** Camera distance, 1 is normal. */
   camera: number;
+  /** How fast two fingers or the right stick turn the view, 1 is normal. */
+  look: number;
+  /** Turn and tilt the other way. */
+  invert: boolean;
   /** Show the speed while skating. */
   speed: boolean;
   /** Tricks finish themselves and balance holds. */
   easy: boolean;
 }
-export const DEFAULTS: Readonly<Settings> = { camera: 1, speed: true, easy: true };
-export const CAMERA: [number, number] = [0.75, 1.6];
+export const DEFAULTS: Readonly<Settings> = { camera: 1, look: 1, invert: false, speed: true, easy: true };
+export const CAMERA: [number, number] = [0.75, 1.6], LOOK: [number, number] = [0.3, 2.5];
 const KEY = 'williams-skate-settings';
 
 /** Saved settings, with anything missing, old or out of range put right. */
@@ -20,6 +24,8 @@ export function loadSettings(): Settings {
   try { s = (JSON.parse(recall(KEY) ?? '{}') ?? {}) as typeof s; } catch { /* old or broken */ }
   return {
     camera: typeof s.camera === 'number' && s.camera >= CAMERA[0] && s.camera <= CAMERA[1] ? s.camera : DEFAULTS.camera,
+    look: typeof s.look === 'number' && s.look >= LOOK[0] && s.look <= LOOK[1] ? s.look : DEFAULTS.look,
+    invert: typeof s.invert === 'boolean' ? s.invert : DEFAULTS.invert,
     speed: typeof s.speed === 'boolean' ? s.speed : DEFAULTS.speed,
     easy: typeof s.easy === 'boolean' ? s.easy : DEFAULTS.easy,
   };

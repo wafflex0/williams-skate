@@ -1,3 +1,4 @@
+import falseTrees from './falseTrees.json';
 import type { World } from './data';
 
 /** A real tree from the lidar. `kind` is a guess from how much light passed through the crown. */
@@ -13,3 +14,11 @@ export function treesOf(world: World, tile: number): Tree[] {
 }
 
 export const trunkRadius = (t: Tree) => Math.min(0.45, 0.07 + t.height * 0.014);
+
+const wrong = new Map<string, number[][]>();
+for (const q of [falseTrees.roof, falseTrees.mast, falseTrees.water].flat()) for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) {
+  const k = `${Math.floor(q[0] / 4) + i},${Math.floor(q[1] / 4) + j}`;
+  wrong.set(k, [...(wrong.get(k) ?? []), q]);
+}
+/** False for the roof edges, light masts and the flagpole that the search took for trees. */
+export const isTree = (t: { x: number; z: number }) => !wrong.get(`${Math.floor(t.x / 4)},${Math.floor(t.z / 4)}`)?.some(([x, z]) => Math.hypot(t.x - x, t.z - z) < 0.7);

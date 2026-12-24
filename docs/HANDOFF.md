@@ -19,6 +19,11 @@ The real campus (hills from 2024 lidar, 676 buildings, paths, curbs, 80 flights 
 ## Status
 All the work branches (campus, art, landmarks-a, landmarks-b, motion, sound, home, life) are merged into `main`: detailed buildings, new skating, sound, home screen, map, timed run, students and cars. 177 tests pass. Waiting for the owner's play test.
 
+## View and stopping
+- Two fingers on the trackpad (or the right stick sideways) turn and tilt the view, a pinch or mouse wheel zooms, V puts it back. It goes back by itself after 2.5 s of riding. Numbers: `lens` in `src/camera.ts`.
+- The lens is 46 to 57 degrees high (it was 55 to 76): wider ones make buildings look small and far away.
+- Brake: 12 mph to 0 in 1 s, 28 mph in 1.9 s, and he stays put. Doing nothing: 12 mph to a walk in 4.2 s on the flat. Numbers in `src/tuning.ts`.
+
 ## Commands
 `npm ci`, `npm test`, `npm run build`, `npm run smoke` (needs Playwright). `npm run dev` to play locally.
 
