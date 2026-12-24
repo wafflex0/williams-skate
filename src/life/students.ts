@@ -1,4 +1,5 @@
 import type { CampusGround } from '../world/ground';
+import { AIR, CROUCH, LANDING, STEP_FAR, STEP_TIME, stepped, STUMBLE, stumbled, TURN_TIME, turned, type Leap } from './leap';
 import { spot } from './network';
 import { limit, liftAt, type Blocks, type Crossing, type Walk, type WalkGraph } from './paths';
 import { approach, clamp, Random, wrap } from './random';
@@ -15,9 +16,11 @@ export interface Rolling {
   blocked(nx: number, nz: number, depth: number): void;
 }
 export interface Bench { x: number; y: number; z: number; yaw: number }
-export type Doing = 'walk' | 'stand' | 'sit' | 'stumble';
+export type Doing = 'walk' | 'stand' | 'sit' | 'stumble' | 'leap';
+/** The parts of getting out of the way: the jump or the quick step, turning to look after him, a word about it, turning back. */
+export type Act = 'jump' | 'step' | 'turn' | 'gawk' | 'return';
 export const CLIPS = ['walkM', 'walkF', 'walkCool', 'walkFast', 'idleM', 'idleF', 'look', 'talk', 'listen', 'phone', 'sitM', 'sitF', 'stagger', 'dust', 'shrug'] as const;
-export type Clip = (typeof CLIPS)[number];
+export type Clip = (typeof CLIPS)[number] | Leap;
 /** Ground speed of each walking clip, metres per second. */
 const stride: Partial<Record<Clip, number>> = { walkM: 1.25, walkF: 1.24, walkCool: 1.05, walkFast: 1.6 };
 
@@ -25,9 +28,19 @@ const stride: Partial<Record<Clip, number>> = { walkM: 1.25, walkF: 1.24, walkCo
 export const PEOPLE_RADIUS = 285, PEOPLE_DRAWN = 240;
 export const CROWD = 240;
 const PER_KM = 56;
-const BODIES = 7, FEMALE = 3;
-/** Room they leave beside the skater's line, how far off and how many seconds ahead they see him, and how fast they hurry. */
-const STEP_ASIDE = 1.35, SEES = 42, AHEAD = 3.2, HURRY = 3.4;
+const BODIES = 7;
+/** The first bodies are women. */
+export const FEMALE = 3;
+/** Closer than this between middles and it would have been a bump; nearer than `SCARE` and they jump. */
+export const TOUCH = 0.5;
+const SCARE = 0.8, SIT_SCARE = 1.25;
+/** His way is looked at this many steps of this many seconds ahead. */
+const STEPS = 22, TICK = 0.05;
+/** At a slow roll they only step aside. */
+const SLOW = 1.5;
+const GRAVITY = 9.81;
+/** Metres from the start of a jump, `t` seconds after the fright. */
+const carried = (t: number, far: number, air: number, size: number) => (t < CROUCH ? 0 : t < CROUCH + air ? (far * (t - CROUCH)) / air : far + stumbled(t - CROUCH - air) * size);
 
 export class Person {
   alive = false;
@@ -69,6 +82,21 @@ export class Person {
   spin = 0;
   tiltX = 0; tiltZ = 0;
   hop = 0;
+  /** The hop, and the bounce of the backpack, now and in the last frame. */
+  phop = 0; jolt = 0; pjolt = 0;
+  // ---- out of the way: what they are at, its clock, how long it takes, and the jump from here to there
+  act: Act = 'jump';
+  clock = 0;
+  span = 0;
+  fromX = 0; fromY = 0; fromZ = 0;
+  toX = 0; toY = 0; toZ = 0;
+  yaw0 = 0; turning = 0;
+  /** How early this one jumps, in seconds before the skater is there. */
+  nerve = 0.5;
+  /** What they call out while jumping, for the sound; `Students.shouts` counts up with each. */
+  said: '' | 'whoa' | 'hey' = '';
+  /** Height above the path, while they come back from where they landed. */
+  above = 0;
   // ---- animation: a clip, its clock, and the clip it fades from
   clip: Clip = 'walkM';
   time = 0;
@@ -104,14 +132,24 @@ export class Students {
   carAt: (x: number, y: number, z: number) => boolean = () => false;
   /** How many students were knocked off balance; the sound listens to this. */
   bumps = 0;
+  /** How many have jumped, and how many of them called out: see `Person.said`. */
+  leaps = 0;
+  shouts = 0;
+  /** Set by the traffic: is a car standing here, or about to come by? */
+  carNear: (x: number, z: number) => boolean = () => false;
+  /** Where the skater will be, step by step, and how fast he is turning. */
+  private readonly trail = new Float32Array(STEPS * 2);
+  private heading = 0; private swing = 0; private speed = 0;
+  private blocker: Person | null = null;
   private readonly spots: { walk: number; s: number; x: number; z: number; wide: number }[] = [];
   private readonly s0 = spot();
   private readonly near: Person[] = [];
+  private sx = 0; private sz = 0;
   private lastX = NaN; private lastZ = NaN;
   private census = 0;
   private wanted = CROWD;
 
-  constructor(readonly graph: WalkGraph, private readonly ground: CampusGround, private readonly blocks: Blocks, readonly benches: Bench[], private readonly random = new Random(), count = CROWD) {
+  constructor(readonly graph: WalkGraph, private readonly ground: CampusGround, _blocks: Blocks, readonly benches: Bench[], private readonly random = new Random(), count = CROWD) {
     this.people = Array.from({ length: count }, () => new Person());
     this.people.forEach((p, i) => this.dress(p, i));
     this.bySeat = benches.map(() => [null, null]);
@@ -143,6 +181,7 @@ export class Students {
     p.skin = skins[p.body === 5 ? 5 + r.int(3) : p.body === 3 ? 3 + r.int(4) : clamp(own + r.int(6), 0, 6)];
     p.hair = skins.indexOf(p.skin) > 3 ? hairs[r.int(3)] : pick(hairs);
     p.prefer = r.range(0.2, 0.7);
+    p.nerve = r.range(0.5, 0.58);
   }
 
   /** Everyone within the populated radius is alive; a big jump of the skater refills the place at once. */
@@ -241,7 +280,7 @@ export class Students {
   private born(p: Person) {
     p.alive = true;
     p.leader = null; p.bench = -1;
-    p.dodge = p.alert = p.head = p.waiting = p.held = p.spin = p.tiltX = p.tiltZ = p.hop = p.timer = 0;
+    p.dodge = p.alert = p.head = p.waiting = p.held = p.spin = p.tiltX = p.tiltZ = p.hop = p.phop = p.jolt = p.pjolt = p.timer = p.above = 0;
     p.onRoad = false;
     p.fade = 1;
   }
@@ -259,21 +298,24 @@ export class Students {
   update(dt: number, skater: Rolling, view: View) {
     const sx = skater.pos.x, sz = skater.pos.z;
     const px = this.lastX, pz = this.lastZ, jumped = !(Math.hypot(sx - px, sz - pz) < 30);
+    this.sx = sx; this.sz = sz;
     this.populate(sx, sz, view, dt);
     for (const c of this.graph.crossings) c.waiting = c.walking = 0;
     const near = this.near;
     near.length = 0;
     for (const p of this.people) {
       if (!p.alive) continue;
-      p.px = p.x; p.py = p.y; p.pz = p.z; p.pyaw = p.yaw;
+      p.px = p.x; p.py = p.y; p.pz = p.z; p.pyaw = p.yaw; p.phop = p.hop; p.pjolt = p.jolt;
       p.near = Math.abs(p.x - sx) < 60 && Math.abs(p.z - sz) < 60;
       if (p.near) near.push(p);
     }
+    this.foresee(skater, dt, jumped);
     for (const p of near) this.react(p, skater, dt);
     for (const p of this.people) if (p.alive) {
       if (p.doing === 'walk') this.stroll(p, dt);
       else if (p.doing === 'stand') this.linger(p, dt);
       else if (p.doing === 'stumble') this.recover(p, dt);
+      else if (p.doing === 'leap') this.evade(p, skater, dt);
       this.animate(p, dt);
     }
     this.separate();
@@ -282,39 +324,215 @@ export class Students {
 
   // ---------------------------------------------------------------- the skater and other people
 
-  /** Sees the skater coming: looks up, and steps out of the line they are riding. */
+  /** Where he will be if he keeps riding and turning as he does now. */
+  private foresee(k: Rolling, dt: number, jumped: boolean) {
+    const v = Math.hypot(k.vel.x, k.vel.z), h = v > 0.2 ? Math.atan2(k.vel.x, k.vel.z) : this.heading;
+    const rate = jumped || this.speed < 0.5 ? 0 : clamp(wrap(h - this.heading) / dt, -3, 3);
+    this.swing = jumped ? 0 : this.swing + (rate - this.swing) * Math.min(1, dt * 14);
+    this.heading = h;
+    this.speed = v;
+    let x = k.pos.x, z = k.pos.z, a = h;
+    for (let i = 0; i < STEPS; i++) {
+      this.trail[i * 2] = x; this.trail[i * 2 + 1] = z;
+      a += this.swing * TICK * 0.5;
+      x += Math.sin(a) * v * TICK; z += Math.cos(a) * v * TICK;
+      a += this.swing * TICK * 0.5;
+    }
+  }
+
+  /** Looks up when he is close; at the last moment, if he really is going to hit them, gets out of the way. */
   private react(p: Person, k: Rolling, dt: number) {
-    const dx = p.x - k.pos.x, dz = p.z - k.pos.z, d = Math.hypot(dx, dz);
-    const v2 = k.vel.x * k.vel.x + k.vel.z * k.vel.z;
+    const dx = p.x - k.pos.x, dz = p.z - k.pos.z, d = Math.hypot(dx, dz), v = this.speed;
     p.alert = Math.max(0, p.alert - dt);
-    let aside = 0;
-    if (v2 > 1 && d < SEES && Math.abs(k.pos.y - p.y) < 2.5 && k.mode !== 'bail') {
-      const t = (dx * k.vel.x + dz * k.vel.z) / v2;
-      if (t > 0 && t < AHEAD) {
-        const mx = dx - k.vel.x * t, mz = dz - k.vel.z * t, miss = Math.hypot(mx, mz);
-        if (miss < STEP_ASIDE) {
-          p.alert = 0.9;
-          if (p.doing === 'walk' || p.doing === 'stand') {
-            // to the right of the way they face, or to the left, whichever leads away from the skater's line
-            const w = this.graph.walks[p.walk], s = w.line.sample(p.s, this.s0), rx = -s.dz * p.dir, rz = s.dx * p.dir;
-            let away = miss > 0.15 ? Math.sign(mx * rx + mz * rz) || 1 : Math.sign(p.lat * p.dir) || 1;
-            const room = away * p.dir > 0 ? limit(w.vergeRight, w, p.s) - p.lat : p.lat - limit(w.vergeLeft, w, p.s);
-            if (room < STEP_ASIDE - miss - 0.3) away = -away; // no room on that side
-            aside = away * (STEP_ASIDE - miss + 0.15);
-            if (p.doing === 'walk') aside += p.lat * p.dir - Math.min(p.prefer, p.dir > 0 ? limit(w.right, w, p.s) : -limit(w.left, w, p.s));
-          }
-        }
+    const level = Math.abs(k.pos.y - p.y) < 2.5 && k.mode !== 'bail';
+    // still on their feet after a jump: he may be coming back
+    const ready = p.doing === 'walk' || p.doing === 'stand' || (p.doing === 'leap' && (p.act === 'jump' ? p.clock > CROUCH + p.span + 0.5 : p.act !== 'step' || p.clock > STEP_TIME * 0.8));
+    if (level && v > 0.3 && d < 2 + v * 1.2 && (ready || (p.doing === 'sit' && p.clip !== 'flinch'))) {
+      const fx = Math.sin(p.yaw) * p.v, fz = Math.cos(p.yaw) * p.v, scare = p.doing === 'sit' ? SIT_SCARE : SCARE;
+      let miss = Infinity, when = 0, pace = v;
+      for (let i = 0; i < STEPS - 1; i++) {
+        // the nearest point of each piece of his way
+        const ax = this.trail[i * 2] - p.x - fx * i * TICK, az = this.trail[i * 2 + 1] - p.z - fz * i * TICK;
+        const bx = this.trail[i * 2 + 2] - p.x - fx * (i + 1) * TICK - ax, bz = this.trail[i * 2 + 3] - p.z - fz * (i + 1) * TICK - az;
+        const l = bx * bx + bz * bz, u = l > 1e-9 ? clamp(-(ax * bx + az * bz) / l, 0, 1) : 0, m = Math.hypot(ax + bx * u, az + bz * u);
+        if (m < miss - 1e-4) { miss = m; when = (i + u) * TICK; pace = Math.sqrt(l) / TICK; }
+      }
+      if (v < SLOW) {
+        const f = -(dx * -k.vel.x + dz * -k.vel.z) / v, r = Math.abs(dx * k.vel.z - dz * k.vel.x) / v;
+        if (f > 0 && d < 1.3 && r < 0.62 && p.doing !== 'sit') this.flee(p, k, true);
+      } else if (miss < scare) {
+        const contact = when - Math.sqrt(Math.max(0, TOUCH * TOUCH - miss * miss)) / Math.max(pace, 0.5);
+        // too late, and he only brushes past: nothing to jump for
+        if (contact < p.nerve && (contact > 0.3 || miss < 0.62)) { if (p.doing === 'sit') this.startle(p); else this.flee(p, k, false); }
       }
     }
-    if (aside) p.dodge = approach(p.dodge, aside, 9 * dt);
-    const looks = p.alert > 0 || (d < 8 && v2 > 4) || (d < 12 && k.mode === 'bail');
-    let turn = looks ? clamp(wrap(Math.atan2(-dx, -dz) - p.yaw), -1.25, 1.25) : 0;
-    if (looks && Math.abs(wrap(Math.atan2(-dx, -dz) - p.yaw)) > 2.2 && p.alert <= 0) turn = 0; // does not see behind
-    p.head = approach(p.head, turn, 5 * dt);
+    const to = wrap(Math.atan2(-dx, -dz) - p.yaw);
+    // walking into him while he stands about: round him
+    if (level && v <= 0.3 && d < 1 && p.doing === 'walk' && Math.abs(to) < 0.6) this.flee(p, k, true);
+    // a glance when he is a second and a half away, never behind their back
+    const comes = level && d < 14 && v > 2 && dx * k.vel.x + dz * k.vel.z > 0 && d < v * 1.6 && Math.abs(to) < 1.9;
+    const looks = p.alert > 0 || comes || (d < 12 && k.mode === 'bail' && Math.abs(to) < 2.2);
+    p.head = approach(p.head, looks ? clamp(to, -1.25, 1.25) : 0, 5 * dt);
+  }
+
+  /** A sitting one pulls up the legs and leans back. */
+  private startle(p: Person) {
+    if (p.clip === 'flinch') return;
+    p.play('flinch');
+    p.alert = 1.8;
+    this.leaps++;
+  }
+
+  /** Picks the freer side and jumps, or takes two quick steps when he only rolls. */
+  private flee(p: Person, k: Rolling, slow: boolean, again = false): void {
+    const r = this.random, v = Math.max(this.speed, 0.3), still = this.speed <= 0.3, hx = still ? -Math.sin(p.yaw) : k.vel.x / v, hz = still ? -Math.cos(p.yaw) : k.vel.z / v, air = r.range(0.37, 0.48);
+    const size = p.scale * p.girth, slide = slow ? 0 : STUMBLE * size;
+    this.blocker = null;
+    let best = -Infinity, bx = 0, bz = 0, bd = 0;
+    for (const side of [1, -1]) for (const slant of [0, 0.5, -0.4, 1]) for (const far of slow ? [STEP_FAR * size] : [r.range(1.3, 1.8), 1.2, 0.8, 0.45]) {
+      const c = Math.cos(slant), s = Math.sin(slant), x = hz * side * c + hx * s, z = -hx * side * c + hz * s;
+      const reach = far + slide, ex = p.x + x * reach, ez = p.z + z * reach;
+      if (!this.graph.open(ex, ez) || !this.graph.open(p.x + x * reach * 0.5, p.z + z * reach * 0.5) || this.carNear(p.x + x * far, p.z + z * far)) continue;
+      const y = this.graph.heightAt(p.x + x * far, p.z + z * far);
+      if (Math.abs(y - p.y) > 0.45 || Math.abs(this.graph.heightAt(ex, ez) - y) > 0.2 || this.graph.walled(p.x, p.z, ex, ez)) continue;
+      if (this.crowded(p, ex, ez, slow ? 0 : far, air)) continue;
+      // how close does he come on the way?
+      let clear = 9;
+      for (let i = 0; i < STEPS; i++) {
+        const t = i * TICK, gone = slow ? stepped(t) * size : carried(t, far, air, size);
+        clear = Math.min(clear, Math.hypot(p.x + x * gone - this.trail[i * 2], p.z + z * gone - this.trail[i * 2 + 1]));
+      }
+      const score = Math.min(clear, 1.2) * 2 - Math.max(0, 0.65 - clear) * 8 - Math.abs(slant) * 0.35 + r.range(0, 0.45) - (far < 1.2 ? 0.2 : 0) - (far < 0.8 ? 0.3 : 0) - (this.graph.road(ex, ez) ? 0.6 : 0);
+      if (score > best) { best = score; bx = x; bz = z; bd = far; }
+    }
+    // A friend is in the way: the friend jumps first, then there is room.
+    const f = this.blocker as Person | null;
+    this.blocker = null;
+    if (best < 0.9 && !again && f && (f.doing === 'walk' || f.doing === 'stand')) {
+      this.flee(f, k, slow, true);
+      return this.flee(p, k, slow, true);
+    }
+    for (const q of this.people) if (q.leader === p) q.leader = null;
+    p.leader = null;
+    p.doing = 'leap'; p.act = slow ? 'step' : 'jump';
+    p.clock = 0; p.v = 0; p.dodge = 0;
+    p.alert = 3;
+    p.span = air;
+    p.fromX = p.x; p.fromY = p.y; p.fromZ = p.z;
+    p.toX = p.x + bx * bd; p.toZ = p.z + bz * bd;
+    p.toY = bd ? this.graph.heightAt(p.toX, p.toZ) : p.y;
+    // The jump is drawn to four sides of the body; in the air they turn the little that is left.
+    const a = bd ? wrap(Math.atan2(bx, bz) - p.yaw) : Math.PI, quarter = slow ? (a > 0 ? 1 : -1) : Math.round(a / (Math.PI / 2));
+    p.yaw0 = p.yaw;
+    p.turning = wrap(a - quarter * (Math.PI / 2));
+    if (!slow && quarter && r.chance(0.12) && air > 0.42) p.turning += Math.PI * 2 * Math.sign(quarter); // all the way round
+    // two at once do not jump alike
+    const twin = this.near.find((o) => o !== p && o.doing === 'leap' && o.act === 'jump' && o.clock < 0.4 && Math.hypot(o.x - p.x, o.z - p.z) < 2.5);
+    const star = twin ? twin.clip.startsWith('tuck') : r.chance(0.45);
+    p.play(slow ? (quarter > 0 ? 'stepL' : 'stepR') : quarter === 0 ? 'leapF' : Math.abs(quarter) === 2 ? 'leapB' : quarter > 0 ? (star ? 'starL' : 'tuckL') : star ? 'starR' : 'tuckR');
+    if (slow) { p.said = ''; return; }
+    this.leaps++;
+    p.said = r.chance(0.5) ? 'whoa' : r.chance(0.4) ? 'hey' : '';
+    if (p.said) this.shouts++;
+  }
+  /** Would a jump that ends here run into somebody or a bench? */
+  private crowded(p: Person, ex: number, ez: number, far: number, air: number): boolean {
+    const lx = ex - p.x, lz = ez - p.z, l = lx * lx + lz * lz || 1;
+    const hits = (ox: number, oz: number, room: number) => {
+      if (Math.hypot(ox - p.x, oz - p.z) < room && (ox - p.x) * lx + (oz - p.z) * lz <= 0) return false; // already this close, and going away
+      const u = clamp(((ox - p.x) * lx + (oz - p.z) * lz) / l, 0, 1);
+      return Math.hypot(p.x + lx * u - ox, p.z + lz * u - oz) < room;
+    };
+    for (const o of this.near) {
+      if (o === p || Math.abs(o.x - ex) > 6 || Math.abs(o.z - ez) > 6) continue;
+      if (o.doing === 'leap' && o.act === 'jump') { // both on the way at once
+        const ax = o.toX - o.fromX, az = o.toZ - o.fromZ, al = Math.hypot(ax, az) || 1, L = Math.sqrt(l), now = Math.hypot(o.x - p.x, o.z - p.z);
+        for (let t = 0.1; t < 1.5; t += 0.1) {
+          const u = carried(o.clock + t, al, o.span, o.scale * o.girth) / al, w = far ? carried(t, far, air, p.scale * p.girth) / L : stepped(t) / STEP_FAR;
+          if (Math.hypot(o.fromX + ax * u - p.x - lx * w, o.fromZ + az * u - p.z - lz * w) < Math.min(0.62, now - 0.02)) { this.blocker = o; return true; }
+        }
+        continue;
+      }
+      if (hits(o.x, o.z, 0.62)) { this.blocker = o; return true; }
+      if (o.v > 0.3 && hits(o.x + Math.sin(o.yaw) * o.v * 0.6, o.z + Math.cos(o.yaw) * o.v * 0.6, 0.6)) return true;
+    }
+    for (const b of this.benches) if (Math.abs(b.x - ex) < 5 && Math.abs(b.z - ez) < 5 && hits(b.x, b.z, 1.05)) return true;
+    return false;
+  }
+
+  /** The jump itself, looking after him, and turning back to the path. */
+  private evade(p: Person, k: Rolling, dt: number) {
+    p.clock += dt;
+    const t = p.clock, size = p.scale * p.girth, lx = p.toX - p.fromX, lz = p.toZ - p.fromZ, l = Math.hypot(lx, lz);
+    p.fade = Math.min(1, p.fade + dt * (p.act === 'jump' || p.act === 'step' ? 12 : 5));
+    if (p.act === 'jump') {
+      const land = CROUCH + p.span, u = clamp((t - CROUCH) / p.span, 0, 1), after = t - land, on = after > 0 && l ? (stumbled(after) * size) / l : 0;
+      p.x = p.fromX + lx * (u + on); p.z = p.fromZ + lz * (u + on);
+      p.y = after > 0 ? this.graph.heightAt(p.x, p.z) : p.fromY + (p.toY - p.fromY) * u;
+      p.hop = 0.5 * GRAVITY * p.span * p.span * u * (1 - u);
+      p.yaw = p.yaw0 + p.turning * u * u * (3 - 2 * u);
+      // the pack comes up late and drops late
+      const b = clamp((t - CROUCH - 0.12) / p.span, 0, 1), c = clamp((after - 0.1) / 0.35, 0, 1);
+      p.jolt = 0.05 * Math.sin(b * Math.PI) - 0.02 * Math.sin(c * Math.PI);
+      p.time = t < CROUCH ? t : after < 0 ? CROUCH + u * AIR : CROUCH + AIR + after;
+      if (after > LANDING) this.next(p, k);
+    } else if (p.act === 'step') {
+      const u = l ? Math.min(1, stepped(t) / STEP_FAR) : 0;
+      p.x = p.fromX + lx * u; p.z = p.fromZ + lz * u;
+      p.y = p.fromY + (p.toY - p.fromY) * u;
+      p.yaw = p.yaw0 + p.turning * u;
+      p.time = t;
+      if (t > STEP_TIME) this.next(p, k);
+    } else if (p.act === 'gawk') {
+      p.time += dt;
+      if (t > p.span) this.next(p, k);
+    } else {
+      p.yaw = p.yaw0 + p.turning * turned(t / p.span);
+      p.time = (t / p.span) * TURN_TIME;
+      if (t > p.span) this.next(p, k);
+    }
+  }
+  /** Turns on the spot by real steps; small angles are left to the head. */
+  private pivot(p: Person, to: number, act: 'turn' | 'return', slack: number): boolean {
+    const a = wrap(to - p.yaw);
+    if (Math.abs(a) < slack) return false;
+    p.act = act; p.clock = 0;
+    p.yaw0 = p.yaw; p.turning = a - Math.sign(a) * slack * 0.5;
+    p.span = TURN_TIME * (0.75 + 0.3 * Math.abs(p.turning));
+    p.play(a > 0 ? 'turnL' : 'turnR');
+    return true;
+  }
+  private next(p: Person, k: Rolling) {
+    const r = this.random, was = p.act;
+    p.yaw = wrap(p.yaw); p.pyaw = p.yaw; p.hop = p.jolt = 0;
+    if (was === 'jump' && r.chance(0.85) && this.pivot(p, Math.atan2(k.pos.x - p.x, k.pos.z - p.z), 'turn', 0.9)) return;
+    if ((was === 'jump' || was === 'turn') && r.chance(0.85)) {
+      p.act = 'gawk'; p.clock = 0; p.alert = 2;
+      const c: Clip = r.chance(0.4) ? 'huff' : r.chance(0.5) ? 'shrug' : p.rest;
+      p.span = c === 'huff' ? 1.5 : c === 'shrug' ? 1.7 : r.range(0.6, 1.2);
+      p.play(c);
+      return;
+    }
+    if (was !== 'return') {
+      this.join(p);
+      p.alert = Math.min(p.alert, 0.4);
+      const s = this.graph.walks[p.walk].line.sample(p.s, this.s0);
+      if (this.pivot(p, Math.atan2(s.dx * p.dir, s.dz * p.dir), 'return', 0.5)) return;
+    }
+    p.doing = 'walk'; p.v = 0;
+    this.join(p);
+  }
+  /** Where they are now, told as a place along their path. */
+  private join(p: Person) {
+    const w = this.graph.walks[p.walk], s = w.line.sample(p.s, this.s0);
+    for (let i = 0; i < 2; i++) { p.s = clamp(p.s + (p.x - s.x) * s.dx + (p.z - s.z) * s.dz, 0, w.line.length); w.line.sample(p.s, s); }
+    p.lat = -(p.x - s.x) * s.dz + (p.z - s.z) * s.dx;
+    p.above = p.y - this.ground.heightAt(p.x, p.z) - liftAt(w, p.s);
   }
 
   private stroll(p: Person, dt: number) {
     const g = this.graph;
+    const was = p.lat;
     let w = g.walks[p.walk], want = p.pace;
     const L = p.leader;
     if (L && (!L.alive || L.doing !== 'walk')) p.leader = null;
@@ -325,18 +543,21 @@ export class Students {
       const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
       for (const o of this.near) {
         if (o === p || o === L || o.leader === p) continue;
-        const dx = o.x - p.x, dz = o.z - p.z, f = dx * fx + dz * fz;
+        const dx = (o.doing === 'leap' ? o.toX : o.x) - p.x, dz = (o.doing === 'leap' ? o.toZ : o.z) - p.z, f = dx * fx + dz * fz;
         if (f < 0.1 || f > 4) continue;
         const r = -dx * fz + dz * fx; // to my right
         if (Math.abs(r) > 0.75) continue;
+        if (o.doing === 'leap' && f < 0.75) { want = 0; p.v = Math.min(p.v, 0.3); } // lets them find their feet
         const facing = Math.sin(o.yaw) * fx + Math.cos(o.yaw) * fz, still = o.v < 0.3;
         if (facing < -0.2 && !still) dodge = 0.55;                       // both keep right
         else if (still || o.v < p.v - 0.1) { dodge = r > 0 ? -0.8 + r : 0.8 + r; if (f < 1.1) want = Math.min(want, Math.max(0.35, o.v)); }
         else if (f < 1.2) want = Math.min(want, o.v * 0.95);
       }
+      // round a skater who stands about
+      const dx = this.sx - p.x, dz = this.sz - p.z, f = dx * fx + dz * fz, r = -dx * fz + dz * fx;
+      if (this.speed < 0.4 && f > 0 && f < 3.5 && Math.abs(r) < 0.85) { dodge = r > 0 ? -0.9 + r : 0.9 + r; if (f < 0.8) want = Math.min(want, 0.3); }
     }
-    if (p.alert > 0) want = Math.min(want, 0.4);
-    else p.dodge = approach(p.dodge, dodge, (dodge ? 1.4 : 0.7) * dt);
+    p.dodge = approach(p.dodge, dodge, (dodge ? 1.4 : 0.7) * dt);
 
     // ---- roads: wait at the curb until it is clear
     p.onRoad = false;
@@ -374,7 +595,7 @@ export class Students {
       let lat = beside ? L.lat + p.side * 0.72 : L.lat;
       if (beside && (lat > limit(lw.right, lw, L.s) || lat < limit(lw.left, lw, L.s))) { p.side = -p.side; lat = L.lat + p.side * 0.72; }
       p.s = target;
-      p.lat = approach(p.lat, lat + p.dodge * p.dir, (p.alert > 0 ? HURRY : 1.4) * dt);
+      p.lat = approach(p.lat, lat + p.dodge * p.dir, Math.min(1.4, 0.1 + 0.8 * p.v) * dt);
       p.v = approach(p.v, L.v, 3 * dt);
       p.onRoad ||= L.onRoad;
     } else {
@@ -383,18 +604,20 @@ export class Students {
       if (p.s < 0 || p.s > w.line.length) w = this.turnOff(p, w);
       const wide = p.dir > 0 ? limit(w.right, w, p.s) : -limit(w.left, w, p.s);
       const lat = p.dir * (Math.min(p.prefer, wide) + p.dodge);
-      p.lat = approach(p.lat, lat, (p.alert > 0 ? HURRY : 0.8) * dt);
+      p.lat = approach(p.lat, lat, Math.min(0.8, 0.6 * p.v) * dt); // sideways only while walking on
     }
-    const off = p.alert > 0 || p.lat > limit(w.right, w, p.s) || p.lat < limit(w.left, w, p.s); // may be on the grass, stepping aside or on the way back
-    p.lat = clamp(p.lat, limit(off ? w.vergeLeft : w.left, w, p.s), limit(off ? w.vergeRight : w.right, w, p.s));
+    // may be on the grass, on the way back from a jump
+    p.lat = clamp(p.lat, Math.min(was, limit(w.left, w, p.s)), Math.max(was, limit(w.right, w, p.s)));
 
     // ---- walk toward that point, so corners are cut smoothly
     const s = w.line.sample(p.s, this.s0), tx = s.x - s.dz * p.lat - p.x, tz = s.z + s.dx * p.lat - p.z, d = Math.hypot(tx, tz);
-    const step = Math.min(d, (p.v + (p.alert > 0 ? HURRY : 1)) * dt);
+    const step = Math.min(d, (p.v * 1.4 + 0.05) * dt);
     if (d > 1e-5) { p.x += (tx / d) * step; p.z += (tz / d) * step; }
-    p.y = this.ground.heightAt(p.x, p.z) + liftAt(w, p.s);
+    p.above = approach(p.above, 0, 0.6 * dt);
+    p.y = this.ground.heightAt(p.x, p.z) + liftAt(w, p.s) + p.above;
     let face = Math.atan2(s.dx * p.dir, s.dz * p.dir);
-    if (d > 0.35 && p.v > 0.4) face = Math.atan2(tx, tz);
+    // look where they are going, also on the way back to the path
+    if (p.v > 0.4 && (d > 0.35 || step > 0.6 * p.v * dt)) face += clamp(wrap(Math.atan2(tx, tz) - face), -0.9, 0.9);
     p.yaw += clamp(wrap(face - p.yaw) * Math.min(1, 7 * dt), -4 * dt, 4 * dt);
   }
 
@@ -440,13 +663,6 @@ export class Students {
   private linger(p: Person, dt: number) {
     p.v = 0;
     p.timer -= dt;
-    const w = this.graph.walks[p.walk];
-    if (p.alert > 0 && p.dodge) {
-      const s = w.line.sample(p.s, this.s0), was = p.lat;
-      p.lat = clamp(approach(p.lat, p.lat + p.dodge * p.dir, HURRY * dt), limit(w.vergeLeft, w, p.s), limit(w.vergeRight, w, p.s));
-      p.x -= s.dz * (p.lat - was); p.z += s.dx * (p.lat - was);
-      p.y = this.ground.heightAt(p.x, p.z) + liftAt(w, p.s);
-    } else p.dodge = 0;
     if (p.timer < 0) { p.doing = 'walk'; p.play(p.gait); }
   }
 
@@ -455,6 +671,7 @@ export class Students {
   /** Whirls round once, arms out, dusts off, shrugs, walks on. */
   stumble(p: Person, vx: number, vz: number) {
     if (p.doing === 'sit' || p.doing === 'stumble') return;
+    p.hop = p.jolt = 0;
     for (const q of this.people) if (q.leader === p) q.leader = null;
     p.leader = null;
     p.doing = 'stumble';
@@ -496,18 +713,26 @@ export class Students {
       if (Math.abs(dx) > 0.52 || Math.abs(dz) > 0.52) continue;
       const d = Math.hypot(dx, dz) || 1e-3;
       if (d >= 0.52) continue;
-      const k = Math.min(0.03, (0.52 - d) / 2) / d;
-      if (a.doing !== 'sit') this.shift(a, -dx * k, -dz * k);
-      if (b.doing !== 'sit') this.shift(b, dx * k, dz * k);
+      // only who is walking gives way: nobody slides while standing or jumping
+      const k = Math.min(0.03, (0.52 - d) / (a.doing === 'walk' && b.doing === 'walk' ? 2 : 1)) / d;
+      if (a.doing === 'walk') this.shift(a, -dx * k, -dz * k);
+      if (b.doing === 'walk') this.shift(b, dx * k, dz * k);
     }
   }
-  /** A small shove that never leaves the path, or at most onto the grass beside it. */
-  private shift(p: Person, dx: number, dz: number, verge = false) {
+  /** A small shove that never leads off the path. */
+  private shift(p: Person, dx: number, dz: number) {
     const w = this.graph.walks[p.walk], s = w.line.sample(p.s, this.s0);
     const off = -(p.x + dx - s.x) * s.dz + (p.z + dz - s.z) * s.dx;
-    if (off > limit(verge ? w.vergeRight : w.right, w, p.s) + 0.1 || off < limit(verge ? w.vergeLeft : w.left, w, p.s) - 0.1 || this.blocks.solid(p.x + dx, p.z + dz, 0.2)) return;
+    const hi = limit(w.right, w, p.s) + 0.1, lo = limit(w.left, w, p.s) - 0.1;
+    // who is out there already, back from a jump, may be moved either way
+    if ((off > hi && off > p.lat && p.lat <= hi) || (off < lo && off < p.lat && p.lat >= lo) || !this.graph.open(p.x + dx, p.z + dz)) return;
     p.x += dx; p.z += dz;
-    if (verge) p.lat = off;
+    p.lat = off;
+  }
+  private shove(p: Person, dx: number, dz: number) {
+    if (!this.graph.open(p.x + dx, p.z + dz)) return;
+    p.x += dx; p.z += dz;
+    if (p.doing === 'leap') { p.fromX += dx; p.fromZ += dz; p.toX += dx; p.toZ += dz; } else this.join(p);
   }
 
   /** The skater's way since the last frame against everyone near it. */
@@ -524,13 +749,15 @@ export class Students {
       const speed = Math.hypot(k.vel.x, k.vel.z);
       // Were they in front of the board, or is it only a brush of the shoulder?
       const qx = p.x - px, qz = p.z - pz, ahead = (qx * k.vel.x + qz * k.vel.z) / ((Math.hypot(qx, qz) || 1) * (speed || 1));
-      if (k.easy && p.doing !== 'sit') {
-        // Too late to walk: a quick hop off his line, without costing him any speed.
-        const side = Math.sign((p.x - k.pos.x) * k.vel.z - (p.z - k.pos.z) * k.vel.x) || 1, v = speed || 1, room = 0.55 - d;
-        this.shift(p, (k.vel.z / v) * side * room, (-k.vel.x / v) * side * room, true);
+      if (k.easy && p.doing !== 'sit' && speed > 0.3) {
+        // They could not get away in time: out of his line at once, without costing him any speed.
+        const side = Math.sign((p.x - k.pos.x) * k.vel.z - (p.z - k.pos.z) * k.vel.x) || 1, v = speed, room = 0.55 - d;
+        this.shove(p, (k.vel.z / v) * side * room, (-k.vel.x / v) * side * room);
         p.alert = 0.9;
         continue;
       }
+      if (k.easy && p.doing !== 'sit') { if (p.act !== 'step' || p.doing !== 'leap') this.shove(p, (-dx / (d || 1)) * 0.02, (-dz / (d || 1)) * 0.02); continue; }
+      if (k.easy && p.doing === 'sit' && speed > 2) { this.startle(p); continue; }
       if (speed > 2 && ahead > 0.4 && !k.easy) {
         k.bail(p.doing === 'sit' ? 'Bumped into a bench' : 'Bumped into a student');
         this.stumble(p, k.vel.x, k.vel.z);
@@ -546,7 +773,9 @@ export class Students {
   // ---------------------------------------------------------------- animation
 
   private animate(p: Person, dt: number) {
+    if (p.doing === 'leap') return; // keeps its own time
     if (p.doing === 'walk') p.play(p.v > 0.25 ? p.gait : p.rest);
+    if (p.clip === 'flinch' && p.time > 1.85) p.play(p.body < FEMALE ? 'sitF' : 'sitM');
     const g = stride[p.clip];
     p.time += g && p.doing === 'walk' ? (dt * Math.max(p.v, 0.3)) / (g * p.scale) : dt;
     p.fade = Math.min(1, p.fade + dt * 4);
