@@ -3,6 +3,7 @@ import { hillMaterial } from '../art/hills';
 import { glass, materialsReady, sashWindow, surface, type MaterialKind, type SurfaceOptions } from '../art/materials';
 
 export type WorldKind =
+  | 'street' | 'sidewalk' // Spring Street's own: worn grey asphalt with tar-filled cracks, and concrete slabs that lie square to it
   | 'asphalt' | 'concrete' | 'brickPaving' | 'grass' | 'gravel' | 'water' | 'curb' | 'track' | 'court' | 'courtInner' | 'mulch' | 'paint'
   | 'brickWall' | 'stoneWall' | 'clapboard' | 'glass' | 'sash'
   | 'slateRoof' | 'flatRoof' | 'trim' | 'bark' | 'leaf' | 'needle' | 'hills' | 'farBuilding' | 'caster'
@@ -12,6 +13,8 @@ export type WorldKind =
 
 /** Flat colours: distant ground is painted with them, and tests that load no pictures use them everywhere. */
 const plain: Record<WorldKind, { color: number; roughness?: number; metalness?: number }> = {
+  street: { color: 0x7c7d7d },
+  sidewalk: { color: 0xb4b1a8 },
   asphalt: { color: 0x5f5e5d },
   concrete: { color: 0xaaa79f },
   brickPaving: { color: 0x82645a },
@@ -57,8 +60,12 @@ const level = (r: number, g: number, b: number, dim: number) => new Color(dim / 
 /** Window frames, panes and road paint sit a few centimetres off; this stops them flickering far away. */
 const pull: Partial<Record<WorldKind, number>> = { trim: -1, paint: -1, glass: -2, tintGlass: -2, sash: -2 };
 
+/** Spring Street runs this far off due south, in radians. */
+const ALONG = 0.262;
 const art: Partial<Record<WorldKind, [MaterialKind, SurfaceOptions]>> = {
   asphalt: ['asphalt', { litter: 0.02, tint: 0xdadade }],
+  street: ['asphalt', { litter: 0.01, tint: 0xffffff, tar: true, turn: ALONG }],
+  sidewalk: ['concrete', { litter: 0.02, tint: 0xe6e0d4, joints: [1.52, 1.52], turn: ALONG }],
   concrete: ['concrete', { litter: 0.02, tint: 0xe6e0d4 }],
   brickPaving: ['paving', { litter: 0.04 }],
   grass: ['grass', { litter: 0.03, blend: true }],

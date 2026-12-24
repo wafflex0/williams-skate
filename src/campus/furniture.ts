@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Props, type PropKind } from '../art/props';
 import type { CampusLevel } from '../world/campus';
 import { LAMPS } from '../world/objects';
+import { fromMiddle } from '../world/street';
 import type { Cover } from './cover';
 
 const REACH = 150; // metres; a lamp post is a few pixels tall beyond this
@@ -41,6 +42,7 @@ export class Furniture {
         const d = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
         for (; left < len; left += 22) {
           const px = a[0] + d[0] * left, pz = a[1] + d[1] * left;
+          if (fromMiddle(px, pz) < 13) continue; // Spring Street has its own
           if (!near.some((q) => Math.hypot(q.x - px, q.z - pz) < 45 + Math.sqrt(q.area) * 0.6)) continue;
           const side = n % 2 ? 1 : -1, at = (out: number, on: number): [number, number] => [px - d[1] * side * out + d[0] * on, pz + d[0] * side * out + d[1] * on];
           const lamp = at(w.w / 2 + 0.75, 0);
@@ -61,6 +63,7 @@ export class Furniture {
         left -= len;
       }
     }
+    this.benches.push(...level.benches);
     this.group = props.build();
     for (const o of this.group.children) {
       const mesh = o as THREE.InstancedMesh;

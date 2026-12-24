@@ -2,6 +2,7 @@ import type { Ground } from '../level';
 import type { Surface } from '../tuning';
 import type { Green, World } from './data';
 import { MeshBuilder } from './geometry';
+import { Kerbs, type KerbLine } from './street/kerbs';
 
 const CUT = 254, FINE = 128;
 const isFine = (code: number) => code >= FINE && code !== 255;
@@ -26,6 +27,8 @@ export class CampusGround implements Ground {
   private readonly cover = new Map<number, number[][]>();
   private readonly greens: Green[];
   private readonly surfaces: Surface[];
+  /** Upright kerbs, once a street has them. */
+  kerbs: Kerbs | null = null;
 
   constructor(world: World) {
     const { tile, cell, kinds, tiles } = world.campus;
@@ -117,15 +120,29 @@ export class CampusGround implements Ground {
 
   private key(x: number, z: number) { return Math.floor(z - this.z0) * this.cols + Math.floor(x - this.x0); }
 
+  /** Gives streets an upright kerb with the sidewalk level behind it. Call before anything is built on the ground. */
+  setKerbs(lines: KerbLine[]) { this.kerbs = new Kerbs(lines, this, (x, z) => this.coverAt(x, z)); }
+
   /** Height of the ground you stand on. */
-  heightAt(x: number, z: number): number {
+  heightAt(x: number, z: number): number { return this.kerbs?.deck(x, z) ?? this.coverAt(x, z) ?? this.gridAt(x, z); }
+
+  behindKerb(x: number, z: number): boolean { return (this.kerbs?.near(x, z)?.d ?? -1) > 0; }
+
+  /** Height to draw a kind of ground at: along a kerb the road stays below, everything else lies on top. */
+  drawnAt(x: number, z: number, road: boolean): number {
+    const q = this.kerbs?.near(x, z);
+    const y = q && (road ? q.d > 0.2 : q.d > -0.2) ? this.kerbs!.deck(x, z, true) : null;
+    return y === null ? this.gridAt(x, z) : this.coverAt(x, z) === null ? y : y - 0.02; // steps bring their own ground
+  }
+
+  private coverAt(x: number, z: number): number | null {
     const list = this.cover.get(this.key(x, z));
     if (list) for (const [ax, ay, az, bx, by, bz, cx, cy, cz] of list) {
       const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
       const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d, v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d;
       if (u >= -1e-4 && v >= -1e-4 && u + v <= 1.0001) return u * ay + v * by + (1 - u - v) * cy;
     }
-    return this.gridAt(x, z);
+    return null;
   }
 
   /** Height of the grid itself, which dips under the high side of walls and steps: the same two triangles per cell that Rapier uses. */
@@ -151,10 +168,18 @@ export class CampusGround implements Ground {
     for (const [k, list] of this.cover) this.cover.set(k, list.filter((t) => !gone((t[0] + t[3] + t[6]) / 3, (t[1] + t[4] + t[7]) / 3, (t[2] + t[5] + t[8]) / 3)));
   }
 
+  private beside(x: number, z: number, side: number): [number, number, number] {
+    const d = this.cell, here = this.heightAt(x, z), h = (a: number, b: number) => { const q = this.kerbs!.near(a, b)?.d ?? side; return q > 0 === side > 0 ? this.heightAt(a, b) : here; };
+    const nx = h(x - d, z) - h(x + d, z), nz = h(x, z - d) - h(x, z + d), l = Math.hypot(nx, 2 * d, nz);
+    return [nx / l, (2 * d) / l, nz / l];
+  }
+
   /** Smooth upward normal, for shading. */
   normalAt(x: number, z: number): [number, number, number] {
     const d = this.cell;
-    const here = this.heightAt(x, z);
+    const here = this.heightAt(x, z), side = this.kerbs?.near(x, z)?.d ?? 0;
+    // Across a kerb the ground is taken as level: its step is no slope.
+    if (side && Math.abs(side) < d + 0.1) return this.beside(x, z, side);
     // A wall beside this point is not a slope of the ground.
     const inside = (a: number, b: number) => { const h = this.has(a, b) ? this.heightAt(a, b) : here; return Math.abs(h - here) > d ? here : h; };
     const nx = inside(x - d, z) - inside(x + d, z), nz = inside(x, z - d) - inside(x, z + d);
@@ -193,6 +218,7 @@ export function groundMeshes(world: World, index: number, ground: CampusGround):
   const X = t.tx * tile, Z = t.tz * tile;
   const out = new Map<number, MeshBuilder>();
   const get = (k: number) => { let b = out.get(k); if (!b) out.set(k, (b = new MeshBuilder())); return b; };
+  const road = world.campus.kinds.indexOf('asphalt'), kerbs = ground.kerbs;
   const put = (b: MeshBuilder, x: number, z: number, y: number) => {
     const [nx, ny, nz] = ground.normalAt(x, z);
     return b.vertex(x, y, z, nx, ny, nz, x, z);
@@ -202,12 +228,14 @@ export function groundMeshes(world: World, index: number, ground: CampusGround):
     const dr = r < 0 ? -1 : r >= n ? 1 : 0, dc = c < 0 ? -1 : c >= n ? 1 : 0;
     return beside.get(dr * 3 + dc)?.[(r - dr * n) * n + c - dc * n] ?? 0;
   };
+  const linings = new Map<number, number[]>();
   const w = 2 * n + 1, seen = new Map<number, Int32Array>();
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
     const code = t.codes[r * n + c];
     if (code >= CUT) {
       // Surface edges meet at hairline joints. A lining just below stops daylight showing through them.
-      const under = get(ground.kindAt(X + (c + 0.5) * square, Z + (r + 0.5) * square));
+      const kind = ground.kindAt(X + (c + 0.5) * square, Z + (r + 0.5) * square), under = get(kind), lining = linings.get(kind) ?? [];
+      linings.set(kind, lining);
       // It sticks out a little on every side, close below, so that not even a flat line of sight slips between them.
       const parts = code === CUT ? 2 : 1, O = 0.4, first = under.positions.length / 3;
       for (let i = 0; i <= parts; i++) for (let j = 0; j <= parts; j++) {
@@ -216,7 +244,7 @@ export function groundMeshes(world: World, index: number, ground: CampusGround):
       }
       for (let i = 0; i < parts; i++) for (let j = 0; j < parts; j++) {
         const q = first + i * (parts + 1) + j, d = q + parts + 1;
-        under.indices.push(q, d, q + 1, q + 1, d, d + 1);
+        lining.push(q, d, q + 1, q + 1, d, d + 1);
       }
       continue;
     }
@@ -225,7 +253,7 @@ export function groundMeshes(world: World, index: number, ground: CampusGround):
     if (!ids) seen.set(k, (ids = new Int32Array(w * w).fill(-1)));
     const at = (rr: number, cc: number) => {
       const i = rr * w + cc;
-      if (ids[i] < 0) ids[i] = put(b, X + cc * half, Z + rr * half, ground.gridAt(X + cc * half, Z + rr * half));
+      if (ids[i] < 0) ids[i] = put(b, X + cc * half, Z + rr * half, ground.drawnAt(X + cc * half, Z + rr * half, k === road));
       return ids[i];
     };
     if (!(code & FINE)) {
@@ -254,7 +282,7 @@ export function groundMeshes(world: World, index: number, ground: CampusGround):
     const first = b.positions.length / 3;
     for (let i = 0; i < m.v.length; i += 2) {
       const x = X + m.v[i] / 128, z = Z + m.v[i + 1] / 128;
-      put(b, x, z, ground.gridAt(x, z));
+      put(b, x, z, ground.drawnAt(x, z, k === road));
     }
     for (const i of m.i) b.indices.push(first + i);
   }
@@ -263,5 +291,34 @@ export function groundMeshes(world: World, index: number, ground: CampusGround):
     for (let q = 0; q < v.length; q += 3) put(b, v[q], v[q + 2], v[q + 1]);
     for (const q of i) b.indices.push(first + q);
   }
+  if (kerbs) for (const [k, b] of out) refine(b, kerbs, (x, z) => put(b, x, z, ground.drawnAt(x, z, k === road)));
+  for (const [k, l] of linings) { const b = get(k); for (const v of l) b.indices.push(v); }
   return out;
+}
+
+/** Cuts long triangles beside a kerb into small ones, edge by edge so that neighbours still meet, to follow the deck behind it. */
+function refine(b: MeshBuilder, kerbs: Kerbs, put: (x: number, z: number) => number) {
+  const p = b.positions, middles = new Map<number, number>(), N = 4194304;
+  const split = (i: number, j: number): number => {
+    const key = Math.min(i, j) * N + Math.max(i, j), had = middles.get(key);
+    if (had !== undefined) return had;
+    const x = (p[i * 3] + p[j * 3]) / 2, z = (p[i * 3 + 2] + p[j * 3 + 2]) / 2;
+    const v = Math.hypot(p[i * 3] - p[j * 3], p[i * 3 + 2] - p[j * 3 + 2]) > 0.75 && kerbs.near(x, z) ? put(x, z) : -1;
+    middles.set(key, v);
+    return v;
+  };
+  const todo = b.indices.splice(0), done = b.indices;
+  while (todo.length) {
+    const c = todo.pop()!, q = todo.pop()!, a = todo.pop()!;
+    // most of the map lies nowhere near one
+    if (!kerbs.near(p[a * 3], p[a * 3 + 2]) && !kerbs.near(p[q * 3], p[q * 3 + 2]) && !kerbs.near(p[c * 3], p[c * 3 + 2])) { done.push(a, q, c); continue; }
+    const s = [split(a, q), split(q, c), split(c, a)], n = s.filter((v) => v >= 0).length;
+    if (!n) { done.push(a, q, c); continue; }
+    if (n === 3) { todo.push(a, s[0], s[2], s[0], q, s[1], s[2], s[1], c, s[0], s[1], s[2]); continue; }
+    // turn it so that the first edge is split, and with two of them the second one too
+    let t = [a, q, c], m = s;
+    while (m[0] < 0 || (n === 2 && m[1] < 0)) { t = [t[1], t[2], t[0]]; m = [m[1], m[2], m[0]]; }
+    if (n === 1) todo.push(t[0], m[0], t[2], m[0], t[1], t[2]);
+    else todo.push(m[0], t[1], m[1], t[0], m[0], m[1], t[0], m[1], t[2]);
+  }
 }

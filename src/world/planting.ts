@@ -13,7 +13,7 @@ export interface PlantTile { areas: PlantArea[]; trees: (Omit<Tree, 'crown'> & {
 /** Invented for the look of the game; nothing in it is mapped. */
 export interface PlantingData { artistic: true; note: string; classes: PlantClass[]; tiles: Record<string, PlantTile> }
 /** Extra trees beyond the real ones. */
-export type ExtraTree = Tree & { rank: Rank; artistic: true };
+export type ExtraTree = Tree & { rank: Rank; artistic: true; look?: 'locust' | 'young' | 'yew' };
 
 export const extraTrees = (d: PlantingData): ExtraTree[] => Object.values(d.tiles).flatMap((t) => t.trees.map((q) => ({ ...q, crown: q.height * 0.36, artistic: true as const })));
 

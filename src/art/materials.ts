@@ -69,6 +69,10 @@ export interface SurfaceOptions {
   offset?: number;
   damp?: number;
   metalness?: number;
+  /** Turns the pattern on level ground, radians: 0.26 puts it square to a street that runs 15 degrees west of south. */
+  turn?: number;
+  /** Asphalt only: long cracks along the street filled with tar, instead of square repairs. Needs `turn`. */
+  tar?: boolean;
 }
 
 interface Spec { cracks?: boolean; size: number; bump: number; macro: number; soft?: boolean; roof?: boolean; metal?: number; rough?: number }
@@ -202,6 +206,9 @@ uniform float uLitter;
 #ifdef ART_CRACKS
 uniform sampler2D tCrack;
 #endif
+#ifdef ART_TURN
+uniform vec2 uTurn;
+#endif
 #ifdef ART_DAMP
 uniform float uDamp;
 #endif
@@ -250,6 +257,9 @@ const FRAG_MAP = /* glsl */`
     if (abs(aN.y) > 0.45) {
     #endif
       aM = vec2(vArtPos.x, -vArtPos.z); aT = vec3(1.0, 0.0, 0.0); aB = vec3(0.0, 0.0, -1.0);
+      #ifdef ART_TURN
+        aM = vec2(aM.x * uTurn.x - aM.y * uTurn.y, aM.x * uTurn.y + aM.y * uTurn.x); aT = vec3(uTurn.x, 0.0, uTurn.y); aB = vec3(uTurn.y, 0.0, -uTurn.x); // x across the street, y up it
+      #endif
     } else {
       aT = normalize(vec3(aN.z, 0.0, -aN.x));
       aB = cross(aN, aT);
@@ -274,7 +284,32 @@ const FRAG_MAP = /* glsl */`
     aCol = mix(aCol, vec3(dot(aCol, vec3(0.4, 0.5, 0.1))) * 1.8, uGrey);
   #endif
   aCol *= 1.0 + aDrift * uArt.z * vec3(1.0, 1.0, 0.94);
-  #ifdef ART_CRACKS
+  #ifdef ART_TAR
+  {
+    // Bleached grey, a little darker where wheels and oil have been; thin cracks, and long wandering ones sealed with tar.
+    vec3 k = texture2D(tCrack, aM / 8.0).rgb;
+    float thin = k.r * 0.75 * smoothstep(0.35, 0.6, nA.r + 0.12);
+    float fw = max(max(fwidth(aM.x), fwidth(aM.y)), 1e-4), tar = 0.0;
+    for (int i = 0; i < 5; i++) {
+      float n = float(i);
+      float bend = (texture2D(tNoise, vec2(aM.y / 23.0 + n * 0.37, n * 0.219 + 0.1)).r - 0.5) * 2.2 + (texture2D(tNoise, vec2(aM.y / 4.1, n * 0.41 + 0.05)).g - 0.5) * 0.35;
+      float on = smoothstep(0.44, 0.5, texture2D(tNoise, vec2(aM.y / 90.0 + n * 0.23, n * 0.31)).b), wide = 0.016 + 0.02 * texture2D(tNoise, vec2(aM.y / 1.3, n * 0.17)).a;
+      float c = abs(fract((aM.x + bend) / 13.0 - n * 0.2) - 0.5) * 13.0;
+      tar = max(tar, on * (1.0 - smoothstep(wide, wide + fw, c)) * min(1.0, wide * 2.5 / fw));
+    }
+    {
+      float bend = (texture2D(tNoise, vec2(aM.x / 9.0, floor(aM.y / 7.0) * 0.37)).r - 0.5) * 1.6 + (texture2D(tNoise, vec2(aM.x / 1.7, 0.6)).g - 0.5) * 0.25, id = floor(aM.y / 7.0);
+      float c = abs(aM.y - (id + 0.5) * 7.0 + bend), on = step(0.35, artHash(vec2(id, 3.0))) * smoothstep(0.38, 0.46, texture2D(tNoise, vec2(aM.x / 19.0 + id * 0.31, 0.77)).b);
+      tar = max(tar, on * (1.0 - smoothstep(0.018, 0.018 + fw, c)) * min(1.0, 0.045 / fw));
+    }
+    aCol = mix(aCol, vec3(dot(aCol, vec3(0.35, 0.5, 0.15))), 0.75) * vec3(1.42, 1.42, 1.42);
+    aCol *= mix(0.90, 1.14, smoothstep(0.3, 0.7, nA.g * 0.6 + nB.b * 0.4));
+    aCol *= 1.0 - 0.65 * thin; aAo *= 1.0 - 0.5 * thin;
+    aCol = mix(aCol, vec3(0.034, 0.034, 0.037), tar * 0.88);
+    aNra.rg = mix(aNra.rg, vec2(0.5), tar * 0.8);
+    aRoughAdd -= tar * 0.3;
+  }
+  #elif defined(ART_CRACKS)
   {
     vec3 k = texture2D(tCrack, aM / 8.0).rgb;
     float repair = k.b * step(0.58, nA.b);
@@ -393,6 +428,8 @@ export function surface(kind: MaterialKind, o: SurfaceOptions = {}): THREE.MeshS
   if (kind === 'grass') { Object.assign(d, { ART_GRASS: '', MATTE: '' }); uniforms.uSunDir = { value: sunDirection }; }
   if (s.metal) d.ART_METAL = '';
   if (s.cracks) { d.ART_CRACKS = ''; uniforms.tCrack = { value: crackMap }; }
+  if (o.turn) { d.ART_TURN = ''; uniforms.uTurn = { value: new THREE.Vector2(Math.cos(o.turn), Math.sin(o.turn)) }; }
+  if (o.tar) d.ART_TAR = '';
   if (o.damp) { d.ART_DAMP = ''; uniforms.uDamp = { value: o.damp }; }
   if (o.joints) { d.ART_JOINTS = ''; uniforms.uJoints = { value: new THREE.Vector2(...o.joints) }; }
   if (o.grey) { d.ART_GREY = ''; uniforms.uGrey = { value: o.grey }; }

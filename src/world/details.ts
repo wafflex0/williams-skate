@@ -47,6 +47,13 @@ export function markings(campus: CampusData, g: CampusGround): Map<string, MeshB
       const bar = (s: number, u: number, v: number, wide: number) => stripe(at(a, white), g, [a[0] + d[0] * s - d[1] * u, a[1] + d[1] * s + d[0] * u], [a[0] + d[0] * s - d[1] * v, a[1] + d[1] * s + d[0] * v], wide);
       if (m.style === 'lines') for (const u of [-w, w]) stripe(at(a, white), g, [a[0] - d[1] * u, a[1] + d[0] * u], [c[0] - d[1] * u, c[1] + d[0] * u], 0.3);
       else if (m.style === 'blocks') for (let s = 0.7; s < len - 0.3; s += 1.35) for (const e of [-1, 1]) bar(s + e * 0.2, e * w, e * (w - 0.95), 0.6);
+      else if (m.style === 'framed' || m.style === 'worn') {
+        for (const u of [-w, w]) {
+          if (m.style === 'framed') stripe(at(a, white), g, [a[0] - d[1] * u, a[1] + d[0] * u], [c[0] - d[1] * u, c[1] + d[0] * u], 0.22);
+          else for (let s = 0; s < len - 0.2; s += 1.15) stripe(at(a, s > 1.8 && s < len - 2.2 ? [0.42, 0.42, 0.41] : white), g, [a[0] + d[0] * s - d[1] * u, a[1] + d[1] * s + d[0] * u], [a[0] + d[0] * Math.min(len, s + 0.95) - d[1] * u, a[1] + d[1] * Math.min(len, s + 0.95) + d[0] * u], 0.2);
+        }
+        for (let s = 0.5; s < len; s += 0.85) if (m.style === 'framed' || s < 1.6 || s > len - 1.1) bar(s, w, -w, 0.28);
+      }
       else for (let s = 0.45; s < len - 0.2; s += 1.05) bar(s, w, -w, 0.45);
     }
   }

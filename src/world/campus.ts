@@ -8,6 +8,7 @@ import { features } from './features';
 import { extraTrees, hedges, type ExtraTree, type PlantingData } from './planting';
 import { objects } from './objects';
 import { spots } from './spots';
+import { furnish, kerbLines, leafBed, openPlaces, ownSurface } from './street';
 import { MeshBuilder } from './geometry';
 import { CampusGround, groundMeshes } from './ground';
 import { addLandmark, append, builtSteps, landmarkCover, sinkGround } from './landmarks';
@@ -32,6 +33,10 @@ export interface CampusLevel extends Level {
   cleared: Cleared;
   /** Everything one skates on. */
   hard: Hard;
+  /** Benches and cafe chairs that stand on the map already. */
+  benches: { x: number; y: number; z: number; yaw: number }[];
+  /** Outline of a bed that is all fallen leaves. */
+  leafBed: [number, number][];
   /** Exact outlines of paths, streets, lawns and water, for drawing the map. */
   surfaces: Pick<TileData, 'tx' | 'tz' | 'codes' | 'cuts'>[];
   /** True on the steps, porches and terraces of the landmark models, which stand on open ground. */
@@ -187,6 +192,8 @@ export async function loadCampus(read: Reader, onProgress?: (done: number) => vo
 
   campus.steps = campus.steps.filter((s) => !builtSteps.has(s.id));
   const underRoof = landmarkCover(campus.buildings, ground), underSteps = sinkGround(ground, world.breaks);
+  ground.setKerbs(kerbLines);
+  const kerbs = ground.kerbs!.build();
   const paint = markings(campus, ground);
   const lods: LOD[] = [];
   let rest = performance.now();
@@ -194,7 +201,11 @@ export async function loadCampus(read: Reader, onProgress?: (done: number) => vo
     const t = world.tiles[i], started = performance.now();
     const mine = campus.buildings.filter((b) => b.tile[0] === t.tx && b.tile[1] === t.tz);
     const near = new Group(), far = new Group();
-    for (const [k, b] of groundMeshes(world, i, ground)) near.add(mesh(b, campus.kinds[k] as WorldKind, false));
+    for (const [k, b] of groundMeshes(world, i, ground)) {
+      const own = ownSurface(campus.kinds[k], b);
+      if (own) near.add(mesh(own[1], own[0], false));
+      near.add(mesh(b, campus.kinds[k] as WorldKind, false));
+    }
     const full = new BuildingMeshes(), plain = new BuildingMeshes(true);
     const shade = new MeshBuilder();
     for (const b of mine) if (!addLandmark(b, ground, full, plain, { shade, meshes, rails })) { addBuilding(full, b, ground); addBuilding(plain, b, ground); }
@@ -240,13 +251,16 @@ export async function loadCampus(read: Reader, onProgress?: (done: number) => vo
     if (h) meshes.push(h); // the scene draws the leaves
   }
   // Trees make way for paths and streets, before anything else learns where they stand.
-  const hard = hardGround(campus, world.tiles, ground, underSteps), wild = [...trees.filter(isTree), ...extra];
+  const street = furnish(ground), open = (t: { x: number; z: number }) => openPlaces.some(([x, z]) => Math.hypot(t.x - x, t.z - z) < 1);
+  const hard = hardGround(campus, world.tiles, ground, underSteps), wild = [...trees.filter(isTree), ...extra.filter((t) => !open(t)), ...(world.planting ? street.trees : [])];
   const { trees: models, count: cleared } = clearWays(campusTrees(ground, wild), hard, campus);
   const kept = wild.flatMap((t, i) => { const m = models[i]; return m ? [{ ...t, x: m.x, y: m.y, z: m.z, height: Math.max(t.height, m.height) }] : []; });
   for (const q of kept) posts.push({ x: q.x, y: q.y - 0.5, z: q.z, radius: trunkRadius(q), height: Math.min(4, q.height * 0.5) + 0.5 });
   const raised = islands(campus, ground);
   scenery.add(mesh(raised.stone, 'curb', true), mesh(raised.turf, 'grass', false));
   meshes.push(tri(raised.shell, 'concrete'));
+  scenery.add(mesh(kerbs.stone, 'trim', true));
+  meshes.push({ ...tri(kerbs.shell, 'concrete'), kerb: true });
   const marble = marbleBlocks(campus, ground);
   if (!marble.stone.empty) {
     scenery.add(mesh(marble.stone, 'cutStone', true));
@@ -254,7 +268,9 @@ export async function loadCampus(read: Reader, onProgress?: (done: number) => vo
   }
   const things = objects(ground);
   scenery.add(mesh(things.stone, 'trim', true));
-  posts.push(...things.posts);
+  posts.push(...things.posts, ...street.posts);
+  scenery.add(street.group);
+  meshes.push(...street.meshes);
   const back = mesh(hills(world, ground), 'hills', false);
   back.receiveShadow = false;
   scenery.add(back);
@@ -263,12 +279,13 @@ export async function loadCampus(read: Reader, onProgress?: (done: number) => vo
   return {
     id: 'campus', title: 'Williams College', hint: 'Skate the real campus: its hills, paths, stairs and walls, where they are in Williamstown.',
     spawn: starts[0], spots: starts,
-    solids: [], rails: [...rails, ...built.rails, ...raised.rails, ...marble.rails], gaps: built.gaps, ground, meshes, posts, scenery, campus, planting: world.planting, underSteps, hard, cleared,
+    solids: [], rails: [...rails, ...built.rails, ...raised.rails, ...marble.rails, ...kerbs.rails, ...street.rails], gaps: built.gaps, ground, meshes, posts, scenery, campus, planting: world.planting, underSteps, hard, cleared,
     trees: kept.filter((t) => !('artistic' in t)), extraTrees: kept.filter((t) => 'artistic' in t) as ExtraTree[], treeModels: models.filter((m) => m !== null),
     surfaces: world.tiles.map(({ tx, tz, codes, cuts }) => ({ tx, tz, codes, cuts })),
     contains: (p) => [-3, 3].every((d) => ground.has(p.x + d, p.z) && ground.has(p.x, p.z + d)) && p.y > ground.heightAt(p.x, p.z) - 3,
     fog: [250, 3200],
     placeAt: namer(campus),
+    benches: street.benches, leafBed,
     warm: (draw, onProgress) => warmTiles(lods, draw, onProgress),
     credit: 'Map data © OpenStreetMap contributors',
   };

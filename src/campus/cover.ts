@@ -1,5 +1,6 @@
 import type { Ground as Cell } from '../art/scatter';
 import type { CampusLevel } from '../world/campus';
+import { inside } from '../world/buildings';
 import { blockCorners } from '../world/details';
 
 const RES = 0.5; // metres per cell
@@ -66,7 +67,12 @@ export class Cover {
         if (v > cells[i] >> 4) cells[i] = (cells[i] & 15) | (v << 4);
       }
     }
+    this.bury(level.leafBed);
   }
+
+  /** A bed that is nothing but fallen leaves. */
+  private bury(p: P[]) { fill(p, 0, (x, z) => { const i = this.index(x, z); if (i >= 0 && this.cells[i]) this.cells[i] = 0xf1; }); this.buried = p; }
+  private buried: P[] = [];
 
   private index(x: number, z: number) {
     const c = Math.floor((x - this.x0) / RES), r = Math.floor((z - this.z0) / RES);
@@ -86,7 +92,7 @@ export class Cover {
   grows(x: number, z: number) { const i = this.index(x, z); return i < 0 ? 0 : this.cells[i] & 15; }
 
   /** Share of the ground hidden by fallen leaves, 0..1, for the lawn's own picture. */
-  leavesAt(x: number, z: number) { const i = this.index(x, z); return i < 0 ? 0 : ((this.cells[i] >> 4) / 15) * 0.55; }
+  leavesAt(x: number, z: number) { const i = this.index(x, z); return i < 0 ? 0 : ((this.cells[i] >> 4) / 15) * (this.cells[i] === 0xf1 && inside(this.buried, x, z) ? 0.95 : 0.55); }
 
   /** For Scatter. The result object is reused by the next call. */
   readonly at = (x: number, z: number): Cell | null => {

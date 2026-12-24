@@ -258,6 +258,7 @@ export class Skater {
     else if (this.popHeld && this.charge > 0) this.snapFor = T.snapTime * (1.5 - 0.5 * Math.min(1, this.charge * 2));
     else { this.charge = 0; this.queued = null; }
 
+    if (this.easy && this.hopKerb(input)) return;
     if (this.hitWall(dt, false)) return;
     this.pos.addScaledVector(this.vel, dt);
     this.followGround(dt);
@@ -380,6 +381,8 @@ export class Skater {
     const mid = this.probe(new Vector3(), 0.13);
     const usable = [front, rear, mid].filter((h): h is Hit => !!h && h.normal.dot(this.normal) > 0.6);
     if (!mid || usable.length === 0 || !usable.includes(mid)) return this.leaveGround();
+    // Off a kerb he drops; he is not set down on the road at once.
+    if (mid.dist > 0.45 + 0.055 && this.speed > 0.3) return this.leaveGround();
 
     const next = usable.reduce((s, h) => s.add(h.normal), new Vector3()).normalize();
     if (front && rear) {
@@ -664,6 +667,21 @@ export class Skater {
     if (input.flip) this.queued = input.flip;
     const off2 = t <= 0.02 || t >= len - 0.02;
     if (this.popHeld && !input.pop) { this.exitGrind(); return this.pop(input); }
+    if (off2) {
+      // A long edge is made of straight pieces: on to the next one.
+      const end = t <= 0.02 ? r.a : r.b, way = axis.clone().multiplyScalar(Math.sign(along));
+      for (const q of this.level.rails) {
+        if (q === r || q.name !== r.name) continue;
+        const near = q.a.distanceToSquared(end) < 0.04, far = !near && q.b.distanceToSquared(end) < 0.04;
+        if (!near && !far) continue;
+        const on = q.b.clone().sub(q.a).normalize().multiplyScalar(near ? 1 : -1);
+        if (on.dot(way) < 0.93) continue;
+        this.rail = q;
+        this.vel.copy(on).multiplyScalar(Math.abs(along));
+        this.pos.copy(end).addScaledVector(on, 0.03);
+        return;
+      }
+    }
     if (off2) { this.exitGrind(); this.leaveGround(); this.charge = 0; return; }
     if (Math.abs(along) < 0.25) { this.exitGrind(); this.leaveGround(); }
   }
@@ -679,6 +697,36 @@ export class Skater {
 
   // ---------------------------------------------------------------- crashes
 
+  /** Height of the sidewalk just behind a kerb he has met, or null when it is too high to roll or hop onto. */
+  private kerbTop(hit: Hit, travel: Vector3): number | null {
+    const over = this.physics.ray(hit.point.clone().addScaledVector(travel, 0.1).addScaledVector(UP, 0.3), new Vector3(0, -1, 0), 0.5);
+    return over && over.normal.y > 0.8 && over.point.y - this.pos.y < 0.2 ? Math.max(over.point.y, this.pos.y) : null;
+  }
+
+  /** Easy riding: straight at a kerb he lifts the board over it by himself. At a flat angle he only runs along it. */
+  private hopKerb(input: SkateInput): boolean {
+    const v = this.vel.length();
+    if (v < 0.05 || this.braking || this.snapFor > 0) return false;
+    const travel = this.vel.clone().divideScalar(v), right = travel.clone().cross(UP).normalize(), reach = Math.max(0.4, v * 0.16);
+    let hit: Hit | null = null;
+    for (const s of [0, -0.18, 0.18]) {
+      const h = this.physics.ray(this.pos.clone().addScaledVector(this.normal, 0.05).addScaledVector(right, s), travel, reach);
+      if (h && h.kerb && !h.behind && (!hit || h.dist < hit.dist)) hit = h;
+    }
+    if (!hit || hit.normal.y > 0.5 || (input.pop && hit.dist > 0.4)) return false; // he may still ollie
+    const into = -this.vel.dot(hit.normal);
+    if (into < Math.max(0.6, 0.17 * v) && !(input.push && into > 0.5 * v)) return false;
+    const top = this.kerbTop(hit, travel);
+    if (top === null) return false;
+    const pace = Math.max(v, 1.4), time = Math.max(0.06, (hit.dist - 0.05) / pace), rise = top - this.pos.y + 0.04;
+    this.vel.copy(travel).multiplyScalar(pace);
+    this.charge = 0;
+    this.leaveGround();
+    this.vel.y = clamp(rise / time + (T.gravity * time) / 2, Math.sqrt(2 * T.gravity * rise) * 1.05, 2.3);
+    this.spinRate = 0;
+    return true;
+  }
+
   /** Looks ahead for walls. Returns true if the step was consumed by a bail. */
   private hitWall(dt: number, rail: boolean): boolean {
     const v = this.vel.length();
@@ -693,8 +741,16 @@ export class Skater {
         const hit = this.physics.ray(o, travel, reach, rail || ground);
         if (!hit || hit.normal.dot(ground ? this.normal : UP) > 0.5 || hit.normal.y < -0.5) continue;
         const into = -this.vel.dot(hit.normal);
-        if (into <= 0) continue;
-        if (this.easy ? ground && hit.surface !== 'rail' && into > T.easyCrash : into > T.wallBailSpeed) { this.bail(hit.surface === 'rail' ? 'Hit the rail' : 'Hit a wall'); return true; }
+        if (into <= 0 || hit.behind) continue;
+        if (hit.kerb && this.easy) {
+          // Almost up: the wheels take the last few centimetres. On the ground he scrapes along, or `hopKerb` has him.
+          const top = ground ? null : this.kerbTop(hit, travel);
+          if (top !== null) { this.pos.y = top + 0.005; this.vel.y = Math.max(0, this.vel.y); return false; }
+          this.vel.addScaledVector(hit.normal, into * 1.05);
+          if (ground) this.yaw += clamp(this.misalignment(), -5 * dt, 5 * dt); // the board turns along it, or it would brake him
+          continue;
+        }
+        if (this.easy ? ground && hit.surface !== 'rail' && into > T.easyCrash : into > T.wallBailSpeed) { this.bail(hit.surface === 'rail' ? 'Hit the rail' : hit.kerb ? 'Hit the curb' : 'Hit a wall'); return true; }
         this.vel.addScaledVector(hit.normal, into * 1.1);
       }
     }

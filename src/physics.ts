@@ -9,6 +9,9 @@ export interface Hit {
   point: Vector3;
   normal: Vector3;
   surface: Surface | 'rail';
+  /** A street kerb or the sidewalk it carries; `behind` when a ray meets the kerb from the sidewalk side, below the top. */
+  kerb: boolean;
+  behind: boolean;
 }
 
 /** Side faces plus end caps of an extruded profile, as triangles. */
@@ -71,6 +74,7 @@ export class Physics {
   private world!: RAPIER.World;
   private surfaces = new Map<number, Surface | 'rail'>();
   private ground = -1;
+  private kerbs = new Set<number>();
 
   private constructor(readonly level: Level) {}
 
@@ -89,7 +93,9 @@ export class Physics {
       p.surfaces.set(c.handle, 'rail');
     }
     for (const m of level.meshes ?? []) {
-      p.surfaces.set(p.world.createCollider(RAPIER.ColliderDesc.trimesh(m.positions, m.indices)).handle, m.surface);
+      const c = p.world.createCollider(RAPIER.ColliderDesc.trimesh(m.positions, m.indices));
+      p.surfaces.set(c.handle, m.surface);
+      if (m.kerb) p.kerbs.add(c.handle);
     }
     for (const t of level.posts ?? []) {
       const d = RAPIER.ColliderDesc.cylinder(t.height / 2, t.radius).setTranslation(t.x, t.y + t.height / 2, t.z);
@@ -117,10 +123,10 @@ export class Physics {
     );
     if (!h) return null;
     const normal = new Vector3(h.normal.x, h.normal.y, h.normal.z);
+    const point = origin.clone().addScaledVector(dir, h.timeOfImpact), kerb = this.kerbs.has(h.collider.handle);
     if (normal.dot(dir) > 0) normal.negate();
-    const point = origin.clone().addScaledVector(dir, h.timeOfImpact);
-    const surface = h.collider.handle === this.ground ? this.level.ground!.surfaceAt(point.x, point.z) : this.surfaces.get(h.collider.handle) ?? 'asphalt';
-    return { dist: h.timeOfImpact, point, normal, surface };
+    const surface = h.collider.handle === this.ground || kerb ? this.level.ground!.surfaceAt(point.x, point.z) : this.surfaces.get(h.collider.handle) ?? 'asphalt';
+    return { dist: h.timeOfImpact, point, normal, surface, kerb, behind: kerb && Math.abs(normal.y) < 0.5 && this.level.ground!.behindKerb!(origin.x, origin.z) };
   }
 }
 

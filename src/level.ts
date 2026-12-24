@@ -12,11 +12,15 @@ export interface Ground {
   rows: number;
   heights: Float32Array;
   surfaceAt(x: number, z: number): Surface;
+  /** On the sidewalk side of an upright kerb, close to it? */
+  behindKerb?(x: number, z: number): boolean;
 }
 export interface TriMesh {
   positions: Float32Array;
   indices: Uint32Array;
   surface: Surface;
+  /** An upright kerb: low enough to hop onto, and what it carries rolls like the ground there. */
+  kerb?: boolean;
 }
 /** Upright cylinder, for tree trunks. */
 export interface Post { x: number; y: number; z: number; radius: number; height: number }
