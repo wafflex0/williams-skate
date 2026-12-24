@@ -92,8 +92,10 @@ export interface CampusData {
   buildings: BuildingData[];
   ways: WayData[];
   steps: StepData[];
-  /** Painted lines. `crossing` is a zebra as wide as `width`; the others are plain stripes. */
-  marks: { kind: 'centre' | 'crossing' | 'field'; width: number; line: [number, number][] }[];
+  /** Painted lines. `crossing` is as wide as `width`: bars, two rows of short blocks, or two plain lines; `bay` is a parking space or stop line. */
+  marks: { kind: 'centre' | 'crossing' | 'field' | 'bay'; style?: 'ladder' | 'blocks' | 'lines'; width: number; line: [number, number][] }[];
+  /** Loose blocks of white marble to sit on and grind: middle line, width and height. */
+  blocks: { line: [number, number][]; w: number; h: number }[];
   /** Outlines of raised parking and traffic islands. */
   islands: [number, number][][];
   /** Metres between the game ground and the lidar ground, for all of it and by kind. */

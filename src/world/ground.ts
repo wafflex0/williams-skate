@@ -6,7 +6,7 @@ import { MeshBuilder } from './geometry';
 const CUT = 254, FINE = 128;
 const isFine = (code: number) => code >= FINE && code !== 255;
 /** How each ground kind rolls. Water and loose ground are slow like grass. */
-export const rolls: Record<string, Surface> = { grass: 'grass', asphalt: 'asphalt', concrete: 'concrete', brickPaving: 'brick', gravel: 'brick', water: 'grass', curb: 'concrete' };
+export const rolls: Record<string, Surface> = { grass: 'grass', asphalt: 'asphalt', concrete: 'concrete', brickPaving: 'brick', gravel: 'brick', water: 'grass', curb: 'concrete', track: 'concrete', court: 'concrete', courtInner: 'concrete', mulch: 'grass' };
 
 /** All tiles joined into one grid. Missing tiles lie far below; `has` says where the map is. */
 export class CampusGround implements Ground {

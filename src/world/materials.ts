@@ -3,7 +3,7 @@ import { hillMaterial } from '../art/hills';
 import { glass, materialsReady, sashWindow, surface, type MaterialKind, type SurfaceOptions } from '../art/materials';
 
 export type WorldKind =
-  | 'asphalt' | 'concrete' | 'brickPaving' | 'grass' | 'gravel' | 'water' | 'curb' | 'paint'
+  | 'asphalt' | 'concrete' | 'brickPaving' | 'grass' | 'gravel' | 'water' | 'curb' | 'track' | 'court' | 'courtInner' | 'mulch' | 'paint'
   | 'brickWall' | 'stoneWall' | 'clapboard' | 'glass' | 'sash'
   | 'slateRoof' | 'flatRoof' | 'trim' | 'bark' | 'leaf' | 'needle' | 'hills' | 'farBuilding' | 'caster'
   /** Modern buildings: planed wood, board-marked concrete, flat metal cladding, standing-seam roofing, smooth sawn stone in courses,
@@ -18,6 +18,10 @@ const plain: Record<WorldKind, { color: number; roughness?: number; metalness?: 
   grass: { color: 0x68883a },
   gravel: { color: 0x9c8a6c },
   curb: { color: 0xb9b6ac },
+  track: { color: 0xa85a4e },
+  court: { color: 0x4c7a55 },
+  courtInner: { color: 0x65568a },
+  mulch: { color: 0x6e5140 },
   paint: { color: 0xffffff },
   water: { color: 0x26404a, roughness: 0.08 },
   brickWall: { color: 0xffffff },
@@ -60,6 +64,10 @@ const art: Partial<Record<WorldKind, [MaterialKind, SurfaceOptions]>> = {
   grass: ['grass', { litter: 0.03, blend: true }],
   gravel: ['dirt', { tint: 0xfff2dc, litter: 0.08 }],
   curb: ['concrete', { tint: 0xf0ebdf, scale: 0.7 }],
+  track: ['asphalt', { tint: new Color(3.3, 0.95, 0.72) }],
+  court: ['asphalt', { tint: new Color(0.68, 1.55, 0.8) }],
+  courtInner: ['asphalt', { tint: new Color(1.15, 0.85, 2.1) }],
+  mulch: ['dirt', { tint: 0x9a7a66, litter: 0.05 }],
   paint: ['concrete', { tint: level(0.5, 0.49, 0.46, 0.85), scale: 0.6 }],
   brickWall: ['brick', { tint: level(0.218, 0.078, 0.059, 0.46) }],
   stoneWall: ['roughstone', { scale: 0.7, tint: level(0.265, 0.259, 0.246, 0.72) }],

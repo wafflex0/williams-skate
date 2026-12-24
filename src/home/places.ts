@@ -125,7 +125,7 @@ export class Places {
   ground(x: number, z: number): string {
     const g = this.level.ground, kind = this.level.campus.kinds[g.kindAt(x, z)], way = this.wayAt(x, z);
     const street = way && !['footway', 'path', 'cycleway', 'steps', 'service'].includes(way.segment.kind);
-    const what = { asphalt: street ? 'Street' : way ? 'Asphalt path' : 'Asphalt', concrete: way ? 'Concrete path' : 'Concrete', brickPaving: 'Brick paving', gravel: 'Gravel', water: 'Water', curb: 'Curb' }[kind];
+    const what = { asphalt: street ? 'Street' : way ? 'Asphalt path' : 'Asphalt', concrete: way ? 'Concrete path' : 'Concrete', brickPaving: 'Brick paving', gravel: 'Gravel', water: 'Water', curb: 'Curb', track: 'Running track', court: 'Court', courtInner: 'Court', mulch: 'Planting bed' }[kind];
     if (what) return what;
     return { lawn: 'Grass', rough: 'Long grass', sportsField: 'Sports field', gardenBed: 'Garden', woodland: 'Woods' }[g.greenAt(x, z) ?? 'lawn'];
   }

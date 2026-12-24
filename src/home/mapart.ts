@@ -73,7 +73,7 @@ export class MapArt {
     g.setTransform(scale, 0, 0, scale, 0, 0);
     g.lineJoin = 'round';
     if (scale >= 1) { g.strokeStyle = inks.edge; g.lineWidth = Math.max(0.5, 1.1 / scale); g.globalAlpha = 0.55; for (const [k, p] of paving) if (k !== 5) g.stroke(p); g.globalAlpha = 1; }
-    const fills: [number, string][] = [[5, inks.water], [6, inks.curb], [4, inks.gravel], [1, inks.street], [2, inks.path], [3, inks.brick]];
+    const fills: [number, string][] = [[5, inks.water], [6, inks.curb], [4, inks.gravel], [1, inks.street], [2, inks.path], [3, inks.brick], [7, '#d9a08e'], [8, '#b9cba8'], [9, '#b7abc9'], [10, inks.gravel]];
     for (const [k, color] of fills) {
       const p = paving.get(k);
       if (!p) continue;

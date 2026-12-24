@@ -40,10 +40,14 @@ export function markings(campus: CampusData, g: CampusGround): Map<string, MeshB
     const d: P = [(c[0] - a[0]) / len, (c[1] - a[1]) / len];
     if (m.kind === 'centre') {
       for (const s of [-0.12, 0.12]) stripe(at(a, yellow), g, [a[0] - d[1] * s, a[1] + d[0] * s], [c[0] - d[1] * s, c[1] + d[0] * s], m.width);
-    } else if (m.kind === 'field') stripe(at(a, white), g, a, c, m.width);
-    else for (let s = 0.45; s < len - 0.2; s += 1.05) {
-      const x = a[0] + d[0] * s, z = a[1] + d[1] * s, w = m.width / 2;
-      stripe(at(a, white), g, [x - d[1] * w, z + d[0] * w], [x + d[1] * w, z - d[0] * w], 0.45);
+    } else if (m.kind !== 'crossing') stripe(at(a, white), g, a, c, m.width);
+    else {
+      const w = m.width / 2;
+      /** A bar along the traffic, `s` metres over the street, from `u` to `v` metres beside the middle of the crossing. */
+      const bar = (s: number, u: number, v: number, wide: number) => stripe(at(a, white), g, [a[0] + d[0] * s - d[1] * u, a[1] + d[1] * s + d[0] * u], [a[0] + d[0] * s - d[1] * v, a[1] + d[1] * s + d[0] * v], wide);
+      if (m.style === 'lines') for (const u of [-w, w]) stripe(at(a, white), g, [a[0] - d[1] * u, a[1] + d[0] * u], [c[0] - d[1] * u, c[1] + d[0] * u], 0.3);
+      else if (m.style === 'blocks') for (let s = 0.7; s < len - 0.3; s += 1.35) for (const e of [-1, 1]) bar(s + e * 0.2, e * w, e * (w - 0.95), 0.6);
+      else for (let s = 0.45; s < len - 0.2; s += 1.05) bar(s, w, -w, 0.45);
     }
   }
   return out;
@@ -90,4 +94,33 @@ export function islands(campus: CampusData, g: CampusGround): { stone: MeshBuild
     }
   }
   return { stone, turf, shell, rails };
+}
+
+/** The white marble blocks of the rock garden by Chapin Hall: solid, low enough to ollie, with edges to grind. */
+export function marbleBlocks(campus: CampusData, g: CampusGround): { stone: MeshBuilder; shell: MeshBuilder; rails: Rail[] } {
+  const stone = new MeshBuilder(), shell = new MeshBuilder(), rails: Rail[] = [];
+  stone.tint = [0.86, 0.85, 0.82];
+  for (const { line: [a, c], w, h } of campus.blocks ?? []) {
+    if (!g.has(...a) || !g.has(...c)) continue;
+    const len = Math.hypot(c[0] - a[0], c[1] - a[1]), dx = (c[0] - a[0]) / len, dz = (c[1] - a[1]) / len, ox = (-dz * w) / 2, oz = (dx * w) / 2;
+    const p: P[] = [[a[0] - ox, a[1] - oz], [c[0] - ox, c[1] - oz], [c[0] + ox, c[1] + oz], [a[0] + ox, a[1] + oz]];
+    const lie = p.map((q) => g.heightAt(...q)), low = Math.min(...lie) - 0.1;
+    // The top follows the slope along the block and is level across it.
+    const ends = [(lie[0] + lie[3]) / 2 + h, (lie[1] + lie[2]) / 2 + h], top = [ends[0], ends[1], ends[1], ends[0]];
+    for (const m of [stone, shell]) {
+      for (let i = 0; i < 4; i++) {
+        const q = p[i], r = p[(i + 1) % 4], l = Math.hypot(r[0] - q[0], r[1] - q[1]), nx = (r[1] - q[1]) / l, nz = -(r[0] - q[0]) / l;
+        const k = m.vertex(q[0], low, q[1], nx, 0, nz, 0, 0);
+        m.vertex(r[0], low, r[1], nx, 0, nz, l, 0);
+        m.vertex(r[0], top[(i + 1) % 4], r[1], nx, 0, nz, l, h);
+        m.vertex(q[0], top[i], q[1], nx, 0, nz, 0, h);
+        m.indices.push(k, k + 2, k + 1, k, k + 3, k + 2);
+      }
+      const k = m.vertex(p[0][0], top[0], p[0][1], 0, 1, 0, 0, 0);
+      for (let i = 1; i < 4; i++) m.vertex(p[i][0], top[i], p[i][1], 0, 1, 0, p[i][0] - p[0][0], p[i][1] - p[0][1]);
+      m.indices.push(k, k + 2, k + 1, k, k + 3, k + 2);
+    }
+    if (len > 1.4) for (const [q, r] of [[0, 1], [3, 2]]) rails.push({ name: 'Marble block', kind: 'ledge', unseen: true, a: new Vector3(p[q][0], top[q], p[q][1]), b: new Vector3(p[r][0], top[r], p[r][1]) });
+  }
+  return { stone, shell, rails };
 }

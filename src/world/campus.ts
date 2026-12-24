@@ -3,7 +3,7 @@ import type { Level, Post, TriMesh } from '../level';
 import type { Rail } from '../park';
 import { addBuilding, BuildingMeshes, inside } from './buildings';
 import { loadWorld, type CampusData, type Reader, type TileData, type World } from './data';
-import { islands, markings } from './details';
+import { islands, marbleBlocks, markings } from './details';
 import { features } from './features';
 import { extraTrees, hedges, type ExtraTree, type PlantingData } from './planting';
 import { spots } from './spots';
@@ -233,6 +233,11 @@ export async function loadCampus(read: Reader, onProgress?: (done: number) => vo
   const raised = islands(campus, ground);
   scenery.add(mesh(raised.stone, 'curb', true), mesh(raised.turf, 'grass', false));
   meshes.push(tri(raised.shell, 'concrete'));
+  const marble = marbleBlocks(campus, ground);
+  if (!marble.stone.empty) {
+    scenery.add(mesh(marble.stone, 'cutStone', true));
+    meshes.push(tri(marble.shell, 'concrete'));
+  }
   const back = mesh(hills(world, ground), 'hills', false);
   back.receiveShadow = false;
   scenery.add(back);
@@ -241,7 +246,7 @@ export async function loadCampus(read: Reader, onProgress?: (done: number) => vo
   return {
     id: 'campus', title: 'Williams College', hint: 'Skate the real campus: its hills, paths, stairs and walls, where they are in Williamstown.',
     spawn: starts[0], spots: starts,
-    solids: [], rails: [...rails, ...built.rails, ...raised.rails], gaps: built.gaps, ground, meshes, posts, scenery, campus, trees, planting: world.planting, extraTrees: extra, underSteps,
+    solids: [], rails: [...rails, ...built.rails, ...raised.rails, ...marble.rails], gaps: built.gaps, ground, meshes, posts, scenery, campus, trees, planting: world.planting, extraTrees: extra, underSteps,
     surfaces: world.tiles.map(({ tx, tz, codes, cuts }) => ({ tx, tz, codes, cuts })),
     contains: (p) => [-3, 3].every((d) => ground.has(p.x + d, p.z) && ground.has(p.x, p.z + d)) && p.y > ground.heightAt(p.x, p.z) - 3,
     fog: [250, 3200],

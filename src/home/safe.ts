@@ -13,7 +13,9 @@ export interface Start {
 }
 
 const BODY = 1, REACH = 260, RUNWAY = 24;
-const WATER = 5, CURB = 6;
+const WATER = 5, TRACK = 7, MULCH = 10;
+/** Paving of any kind: streets, paths, gravel, running track and courts, but no water, curb or planting bed. */
+const hard = (kind: number) => (kind > 0 && kind < WATER) || (kind >= TRACK && kind < MULCH);
 const ring = Array.from({ length: 16 }, (_, i): P => [Math.sin((i * Math.PI) / 8), Math.cos((i * Math.PI) / 8)]);
 
 /** Finds safe ground to start from: rideable, open, nearly level, and clear of buildings, trees, water, steps and walls. */
@@ -39,7 +41,7 @@ export class SafeStart {
       const n = Math.max(1, Math.round((2 * Math.PI * r) / 1.2));
       for (let i = 0; i < n; i++) {
         const a = (i / n) * 2 * Math.PI, px = x + Math.sin(a) * r, pz = z + Math.cos(a) * r;
-        const kind = this.places.level.ground.kindAt(px, pz), paved = kind > 0 && kind < WATER;
+        const kind = this.places.level.ground.kindAt(px, pz), paved = hard(kind);
         if ((!paved && (lawn || kind !== 0)) || !this.clear(px, pz)) continue;
         const face = this.facing(px, pz, yaw);
         if (face === null || !this.solid(px, pz)) continue;
@@ -68,7 +70,7 @@ export class SafeStart {
   clear(x: number, z: number): boolean {
     const g = this.places.level.ground;
     if (![-12, 12].every((d) => g.has(x + d, z) && g.has(x, z + d))) return false;
-    if (g.kindAt(x, z) >= WATER || g.greenAt(x, z) === 'woodland' || g.greenAt(x, z) === 'gardenBed') return false;
+    if ((g.kindAt(x, z) !== 0 && !hard(g.kindAt(x, z))) || g.greenAt(x, z) === 'woodland' || g.greenAt(x, z) === 'gardenBed') return false;
     if (this.places.toBuilding(x, z) < 1.4 || this.blocked(x, z, BODY)) return false;
     for (const s of this.steps.at(x, z)) {
       const run = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]), d = [(s.b[0] - s.a[0]) / run, (s.b[1] - s.a[1]) / run];
@@ -90,7 +92,7 @@ export class SafeStart {
       for (; s <= RUNWAY; s++) {
         const px = x + dx * s, pz = z + dz * s, now = g.heightAt(px, pz), kind = g.kindAt(px, pz);
         if (!g.has(px, pz) || kind === WATER || Math.abs(now - h) > 0.2 || this.blocked(px, pz, 0.5) || this.places.toBuilding(px, pz) < 0.6) break;
-        if (kind > 0 && kind < CURB) paved++;
+        if (hard(kind)) paved++;
         h = now;
       }
       return { long: s - 1, score: paved + (s - 1) * 0.3 + Math.max(-4, Math.min(4, (from - h) * 2)) }; // a little downhill is welcome

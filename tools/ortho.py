@@ -58,7 +58,7 @@ def evidence(q, pic, *w):
     dry = (n - r) / (n + r + 1) - np.interp(light, [42, 60, 95], [.36, .22, .05]).astype('f4')
     r0, c0 = int((N1 - (N0 - Z0)) * 2), int((E0 + X0 - W0) * 2)
     cut = lambda k: np.kron(q[k][r0 + w[0] // 2:r0 + w[2] // 2, c0 + w[1] // 2:c0 + w[3] // 2], np.ones((2, 2), 'f4'))
-    return {'dry': dry, 'light': light, 'warm': r - b, 'red': r - g, 'tall': cut('dsm') - cut('ground'),
+    return {'dry': dry, 'ndvi': (n - r) / (n + r + 1), 'light': light, 'warm': r - b, 'red': r - g, 'tall': cut('dsm') - cut('ground'),
             'laser': nd.gaussian_filter(np.nan_to_num(cut('inten'), nan=11500), 2)}
 
 
@@ -99,8 +99,10 @@ def window(e, old, water, house, inside, keep):
     p[red] = .9
     litter = ~red & (e['warm'] > 16) & (e['light'] < 135) & (e['dry'] > -.06) & ~dark     # mulch and fallen leaves
     p[litter] = np.minimum(p[litter], .3)
+    shade = e['light'] < 62    # deep shade: colour says little, so ask the laser, which brings its own light
+    p = np.where(shade & ~crown & ~wet, .4 * p + .6 * np.interp(e['laser'], [13000, 20000], [1, 0]), p).astype('f4')
     trust = np.interp(away, [.6, 1.6, 2.6], [.02, .5, 1]).astype('f4')
-    trust[crown & (p < .5) & hard0] *= .15
+    trust[nd.binary_dilation(crown, iterations=5) & (p < .5) & hard0] *= .15    # twigs and their shade hide paths: believe the older sources there
     trust[crown & (p >= .5) & ~hard0] *= np.where(p[crown & (p >= .5) & ~hard0] > .92, .7, .35)
     trust[e['light'] < 40] *= .3
     trust[wet] = 0
@@ -147,12 +149,60 @@ def window(e, old, water, house, inside, keep):
     kind = np.where(hard0, old, says)
     swap, c = big(paved & hard0 & (says != old) & (sure > .7) & (old != KINDS.index('brickPaving')) & (away > 1.5) & ~crown & lit & inside & ~keep, .7, 14)
     loose = old == KINDS.index('gravel')    # 'gravel' was the old guess for any path nobody could measure
-    swap |= big(paved & loose & (says != old) & (sure > .55) & lit & inside & ~keep, .3, 4)[0]
+    swap |= big(paved & loose & (says != old) & (sure > .55) & lit & inside & ~keep & ~nd.binary_dilation(crown, iterations=5), .3, 4)[0]
     kind[swap] = says[swap]
     kind[~paved] = 0
     soft = np.stack([nd.gaussian_filter((kind == i).astype('f4'), 2.5) for i in range(1, len(KINDS))])
     kind = np.where(paved, soft.argmax(0) + 1, 0) * (blend > 0) + kind * (blend <= 0)
-    return kind, blend, final, (blend > 0) | nd.binary_dilation(swap, iterations=4)
+    # Planting beds near buildings: bark mulch is brown and dry, but not as dry as paving.
+    ndvi = nd.gaussian_filter(e['ndvi'], 1.4)
+    bed = (final < 0) & (ndvi > -.04) & (ndvi < .14) & (e['red'] > 5) & (e['warm'] > 14) & (e['light'] > 62) & (e['light'] < 150) & (away > .8) & (away < 25) & inside & ~wet
+    bed &= nd.uniform_filter(crown.astype('f4'), 81) < .4
+    bed = nd.binary_closing(nd.binary_opening(bed, iterations=3), iterations=3)
+    bed = big(bed, .5, 10)[0]
+    return kind, blend, final, (blend > 0) | nd.binary_dilation(swap, iterations=4), bed
+
+
+def kerbs(ways, kind):
+    """Streets have straight or evenly curved sides, but parked cars and tree shade nibble at the traced ones. Measures each side
+    every metre and takes the running middle over 30 m. Returns the street as pieces, and strips beside it that are not street."""
+    street, verge = [], []
+    asphalt = KINDS.index('asphalt')
+    for w in ways:
+        line = shapely.geometry.LineString(w['line'])
+        if w['class'] not in ('trunk', 'primary', 'secondary', 'tertiary', 'residential', 'unclassified') or line.length < 25:
+            continue
+        s = np.arange(0, line.length, 1.)
+        p = shapely.get_coordinates(shapely.line_interpolate_point(line, s))
+        a, b = (shapely.get_coordinates(shapely.line_interpolate_point(line, np.clip(s + d, 0, line.length))) for d in (-3, 3))
+        t = (b - a) / np.hypot(*(b - a).T)[:, None]
+        for side in (1, -1):
+            nrm = np.stack([-t[:, 1], t[:, 0]], 1) * side
+            d = np.arange(1, 12, .125)
+            q = p[:, None] + nrm[:, None] * d[None, :, None]
+            r = ((N0 - Z0 - q[..., 1]) / R).astype(int).clip(0, H - 1)
+            c = ((q[..., 0] - E0 - X0) / R).astype(int).clip(0, W - 1)
+            off = kind[r, c] != asphalt
+            reach = np.where(off.any(1), d[off.argmax(1)], 99.)
+            good = (reach > 1.5) & (reach < 9)
+            mid = np.full(len(s), np.nan)
+            for i in range(len(s)):
+                v = reach[max(0, i - 15):i + 16][good[max(0, i - 15):i + 16]]
+                if len(v) >= 14:
+                    mid[i] = np.median(v)
+            ok = np.isfinite(mid)
+            if ok.sum() < 12:
+                continue
+            mid = nd.gaussian_filter1d(np.interp(s, s[ok], mid[ok]), 3)
+            for i in range(len(s) - 1):
+                if ok[i] and ok[i + 1] and abs(reach[i] - mid[i]) < 1.5 and abs(reach[i + 1] - mid[i + 1]) < 1.5:
+                    k, m = p[i:i + 2], p[i:i + 2] + nrm[i:i + 2] * mid[i:i + 2, None]
+                    street.append(Polygon([k[0], m[0], m[1], k[1]]).buffer(.02))
+                    past = int((max(reach[i], reach[i + 1]) - 1) / .125) + 4
+                    if max(reach[i], reach[i + 1]) > mid[i] and past < len(d) and not kind[r[i, past], c[i, past]]:
+                        f = m + nrm[i:i + 2] * 1.7
+                        verge.append(Polygon([m[0], f[0], f[1], m[1]]).buffer(.02))
+    return street, verge
 
 
 def main():
@@ -165,11 +215,11 @@ def main():
     cache = os.environ.get('ORTHO_PRIOR')
     import pickle
     if cache and os.path.exists(cache):
-        prior = pickle.load(open(cache, 'rb'))
+        prior, ways = pickle.load(open(cache, 'rb'))
     else:
-        prior = surfaces.build(osm, area, foot, edits=False)[0]
+        prior, ways = surfaces.build(osm, area, foot, edits=False)[:2]
         if cache:
-            pickle.dump(prior, open(cache, 'wb'))
+            pickle.dump((prior, ways), open(cache, 'wb'))
     hand = json.load(open(os.path.join(RAW, 'ortho_edits.json'))) if os.path.exists(os.path.join(RAW, 'ortho_edits.json')) else {}
     keep = unary_union([Polygon([(E0 + x, N0 - z) for x, z in k['p'][0]]) for k in hand.get('keep', [])])
 
@@ -180,7 +230,7 @@ def main():
     layers = {'old': old, 'water': burn([unary_union(prior['water'])]) > 0, 'house': burn(foot) > 0, 'inside': burn([campus.buffer(12)]) > 0, 'keep': burn([keep]) > 0}
     q = np.load(os.path.join(CACHE, 'grids.npz'))
     q = {k: q[k] for k in ('dsm', 'ground', 'inten')}
-    kind, blend, final, zone = np.zeros((H, W), 'u1'), np.zeros((H, W), 'f2'), np.zeros((H, W), 'f4'), np.zeros((H, W), bool)
+    kind, blend, final, zone, beds = np.zeros((H, W), 'u1'), np.zeros((H, W), 'f2'), np.zeros((H, W), 'f4'), np.zeros((H, W), bool), np.zeros((H, W), bool)
     pic = photo()
     S, M = 1408, 200    # windows, and how far each looks past its edge
     for r in range(0, H, S):
@@ -190,12 +240,29 @@ def main():
             if not cut['inside'].any():
                 kind[r:r + S, c:c + S], final[r:r + S, c:c + S] = old[r:r + S, c:c + S], np.where(old[r:r + S, c:c + S] > 0, 1, -1)
                 continue
-            for to, v in zip((kind, blend, final, zone), window(evidence(q, pic, *w), **cut)):
+            for to, v in zip((kind, blend, final, zone, beds), window(evidence(q, pic, *w), **cut)):
                 to[r:r + S, c:c + S] = v[r - w[0]:r - w[0] + S, c - w[1]:c - w[1] + S]
     del q
+    # The old 'gravel' was mostly a guess: small pieces of it, and of bare earth, take the look of the paving they touch.
+    lab, n = nd.label(kind == KINDS.index('gravel'))
+    size = np.bincount(lab.ravel()) * R * R
+    small = (size < 60)[lab] & (lab > 0)
+    final[small & (old == 0)], kind[small & (old == 0)] = -1, 0
+    kind[small & (old > 0)] = KINDS.index('concrete')
+    # Specks of paving that join nothing go, unless they stand against a building.
+    lab, n = nd.label(final > 0, np.ones((3, 3)))
+    size, held = np.bincount(lab.ravel()) * R * R, np.zeros(n + 1, bool)
+    held[np.unique(lab[nd.binary_dilation(layers['house'], iterations=8)])] = True
+    speck = ((size < 25) & ~held)[lab] & (lab > 0) & layers['inside'] & ~layers['keep']
+    final[speck], kind[speck] = -1, 0
+    zone |= nd.binary_dilation(speck | small & layers['inside'], iterations=3)
+    streets, verges = kerbs(ways, kind)
+    zone |= burn([g.buffer(.5) for g in streets + verges]) > 0
+    zone &= ~layers['keep']
     if '--debug' in sys.argv:
-        np.savez(os.path.join(os.environ['ORTHO_DEBUG'], 'debug.npz'), kind=kind.astype('u1'), old=old, blend=blend)
+        np.savez(os.path.join(os.environ['ORTHO_DEBUG'], 'debug.npz'), kind=kind.astype('u1'), old=old, blend=blend, beds=beds)
 
+    road_tree, verge_tree = shapely.STRtree(streets), shapely.STRtree(verges)
     trees = {k: shapely.STRtree(v) for k, v in prior.items() if v}
     houses = shapely.STRtree(foot)
     clean = lambda g, r=.05: [q for q in surfaces.polygons(g.buffer(-r, quad_segs=2).buffer(r, quad_segs=2)) if q.area > .4]
@@ -203,7 +270,7 @@ def main():
     for z in range(-1400, 800, 100):
         for x in range(-800, 1100, 100):
             r0, c0, r1, c1 = max(0, int((z - Z0) / R) - 40), max(0, int((x - X0) / R) - 40), min(H, int((z + 100 - Z0) / R) + 40), min(W, int((x + 100 - X0) / R) + 40)
-            if r1 <= r0 or c1 <= c0 or not zone[r0:r1, c0:c1].any():
+            if r1 <= r0 or c1 <= c0 or not (zone | beds)[r0:r1, c0:c1].any():
                 continue
             w = np.s_[r0:r1, c0:c1]
             tf = Affine(R, 0, E0 + X0 + c0 * R, 0, -R, N0 - Z0 - r0 * R)
@@ -211,6 +278,9 @@ def main():
             where = unary_union([shapely.geometry.shape(s) for s, v in features.shapes(zone[w].astype('u1'), mask=zone[w], transform=tf) if v]).buffer(.3).simplify(.25).intersection(square)
             every = outlines(final[w], r0, c0).simplify(.1)
             had = {k: unary_union([t.geometries[i].intersection(square) for i in t.query(square)]) for k, t in trees.items()}
+            lane = unary_union([road_tree.geometries[i] for i in road_tree.query(square)])
+            verge = unary_union([verge_tree.geometries[i] for i in verge_tree.query(square)]).difference(lane)
+            every = every.union(lane).difference(verge)
             shut = unary_union([houses.geometries[i] for i in houses.query(square)]).buffer(-.3)
 
             def put(op, k, g):
@@ -225,7 +295,11 @@ def main():
                 if m.sum() < 20:
                     continue
                 f = nd.gaussian_filter(m.astype('f4'), 2) - nd.gaussian_filter((~m & (final[w] > 0)).astype('f4'), 2)
-                put('add', k, left.intersection(outlines(f, r0, c0).simplify(.1)).difference(had.get(k, Polygon())))
+                g = outlines(f, r0, c0).simplify(.1)
+                g = g.union(lane) if k == 'asphalt' else g.difference(lane)
+                put('add', k, left.intersection(g).difference(had.get(k, Polygon())))
+            if beds[w].any():
+                put('add', 'mulch', outlines(nd.gaussian_filter(beds[w].astype('f4'), 1.5), r0, c0, .5).simplify(.1).intersection(square).difference(unary_union([every, shut])))
     order = {'remove': 0, 'add': 1}
     edits.sort(key=lambda q: (order[q['op']], q.get('kind', ''), q['square'], -q['m2']))
     head = {'source': 'MassGIS 2025 aerial photo, 15 cm, red, green, blue and near infrared', 'method': 'tools/ortho.py; do not edit by hand, put corrections in ortho_edits.json'}

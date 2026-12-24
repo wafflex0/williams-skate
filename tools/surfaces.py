@@ -18,7 +18,7 @@ import basemap
 import ortho_edits
 from common import CACHE, E1, N1, OSM, S0, W0
 
-KINDS = ['grass', 'asphalt', 'concrete', 'brickPaving', 'gravel', 'water', 'curb', 'track', 'court']
+KINDS = ['grass', 'asphalt', 'concrete', 'brickPaving', 'gravel', 'water', 'curb', 'track', 'court', 'courtInner', 'mulch']
 # Half-width limits and default half-width by class, metres.
 ROAD = {'trunk': (3.5, 7, 5), 'primary': (3, 7, 4.5), 'primary_link': (2.5, 5, 3), 'secondary': (3, 7, 4.5),
         'tertiary': (2.8, 6, 4), 'residential': (2.3, 5, 3.2), 'unclassified': (2.3, 5, 3), 'service': (1.4, 4.5, 2.2), 'track': (1.1, 2, 1.4)}
@@ -214,7 +214,7 @@ def build(osm, area, footprints, edits=True):
         strip = strip.difference(unary_union(res['water'])).difference(keep_out).intersection(area)
         res['curb'] = [p for p in polygons(strip) if p.area > .15]
         strip = unary_union(res['curb'])
-        for k in ('asphalt', 'brickPaving', 'concrete', 'gravel'):
+        for k in [k for k in res if k not in ('water', 'curb')]:
             res[k] = [p for p in polygons(unary_union(res[k]).difference(strip)) if p.area > .02]
         stats['curb_m'] = round(edge.intersection(drawn).length)
     stats['unmapped_paving_m2'] = round(found.area)

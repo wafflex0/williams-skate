@@ -16,6 +16,7 @@ from shapely.ops import unary_union
 
 import basemap
 import greens
+import ortho_edits
 import planting
 import stairs
 import surfaces
@@ -164,10 +165,11 @@ def main():
     polys, ways, steps, stats = surfaces.build(osm, area, foot)
     print(stats, {k: round(sum(p.area for p in v)) for k, v in polys.items()}, round(time.time() - t0))
     dem = np.load(os.path.join(CACHE, 'dem.npy'))
-    pave = [p for k in ('asphalt', 'concrete', 'brickPaving', 'curb') for p in polys.get(k, [])]
+    pave = [p for k in ('asphalt', 'concrete', 'brickPaving', 'curb', 'track', 'court', 'courtInner') for p in polys.get(k, [])]
     breaks = stairs.load()
     inside = lambda q: all(area.buffer(-4).contains(shapely.Point(E0 + x, N0 - z)) for x, z in q)
-    flights = [s for s in breaks['steps'] if inside([s['a'], s['b']])]
+    gone = {s['id'] for s in ortho_edits.read('ortho_edits.json').get('noSteps', [])}
+    flights = [s for s in breaks['steps'] if s['id'] not in gone and inside([s['a'], s['b']])]
     walls = [w for w in breaks['walls'] if inside(w['p'])]
     G = Ground(dem, pave, [(LineString(w['line']), w['half']) for w in ways if len(w['line']) > 1], flights, walls)
     green = greens.classify(osm, np.kron(dem, np.ones((2, 2), 'f4')), foot, [p for v in polys.values() for p in v])
@@ -230,7 +232,18 @@ def main():
         b.pop('outline')
         out.append(b)
     loc = lambda c: [[round(x - E0, 2), round(N0 - y, 2)] for x, y in c]
-    keep = [w for w in ways if LineString(w['line']).intersects(near)]
+    # Walks that the photo shows to be gone, or somewhere else, are no longer walks; the ones drawn from it are.
+    firm = shapely.STRtree([p for k, v in polys.items() if k not in ('water', 'mulch') for p in v])
+    def paved(w):
+        l = LineString(w['line'])
+        return sum(firm.geometries[i].intersection(l).length for i in firm.query(l)) > .55 * l.length
+    keep = [w for w in ways if LineString(w['line']).intersects(near) and (w['class'] not in surfaces.WALK or paved(w))]
+    print('walks dropped', sum(LineString(w['line']).intersects(near) for w in ways) - len(keep))
+    for i, e in enumerate(ortho_edits.read('ortho_edits.json').get('edits', [])):
+        if e['op'] == 'add' and e.get('kind') in ('asphalt', 'concrete') and 'line' in e and e['w'] < 3.5:
+            line = np.array([(E0 + x, N0 - z) for x, z in e['line']])
+            if LineString(line).length > 15:
+                keep.append({'id': f'photo{i}', 'class': 'footway', 'name': None, 'kind': e['kind'], 'half': e['w'] / 2, 'measured': True, 'line': line})
     barriers = []
     for wid, (p, t, _) in osm.ways.items():
         if t.get('barrier') in ('wall', 'retaining_wall', 'fence') and len(p) > 1 and LineString(p).intersects(area):
@@ -238,17 +251,28 @@ def main():
     # Painted lines: road centres and crossings from OSM, courts and fields from the college plan.
     marks = []
     road = by_kind[1].buffer(.1)
+    hand, fitted = ortho_edits.read('ortho_edits.json'), ortho_edits.read('ortho_marks.json')
+    # Crossings, bays, stop lines and centre lines as painted in the 2025 photo; OpenStreetMap only fills in where the photo was not read.
+    marks += [{'kind': 'crossing', 'style': c['style'], 'width': c['w'], 'line': c['line']} for c in hand.get('crossings', [])]
+    seen = unary_union([LineString([(E0 + x, N0 - z) for x, z in c['line']]).buffer(12) for c in hand.get('crossings', [])])
+    centres = [[(E0 + x, N0 - z) for x, z in l] for l in fitted.get('centres', [])]
+    marks += [{'kind': 'centre', 'width': .1, 'line': loc(q.coords)} for l in centres for q in surfaces.lines(LineString(l).intersection(area.intersection(road)).difference(seen.buffer(-9))) if q.length > 2]
     for wid, (p, t, _) in osm.ways.items():
         if len(p) < 2 or not LineString(p).intersects(area):
             continue
         l = LineString(p)
-        if t.get('footway') == 'crossing' and t.get('crossing') not in ('unmarked', 'no'):
+        if t.get('footway') == 'crossing' and t.get('crossing') not in ('unmarked', 'no') and (not hand or not campus.buffer(10).contains(l) and not l.intersects(seen)):
             marks += [{'kind': 'crossing', 'width': 2.4, 'line': loc(q.coords)} for q in surfaces.lines(l.intersection(road)) if 2.5 < q.length < 25]
-        elif t.get('highway') in ('primary', 'secondary', 'tertiary', 'trunk'):
+        elif not centres and t.get('highway') in ('primary', 'secondary', 'tertiary', 'trunk'):
             marks += [{'kind': 'centre', 'width': .1, 'line': loc(q.coords)} for q in surfaces.lines(l.intersection(area)) if q.length > 4]
+    asphalt = by_kind[1]
+    marks += [{'kind': 'bay', 'width': .1, 'line': l} for r in fitted.get('bays', []) for l in r['lines'] if LineString([(E0 + x, N0 - z) for x, z in l]).intersection(asphalt).length > 3]
+    marks += [{'kind': 'bay', 'width': .4, 'line': l} for l in hand.get('stopLines', [])]
+    marks += [{'kind': 'field', 'width': .06, 'line': l} for l in hand.get('courtLines', [])]
+    drawn = unary_union([p.buffer(1) for k in ('court', 'courtInner') for p in polys.get(k, [])])
     plan = basemap.load()
     if plan:
-        marks += [{'kind': 'field', 'width': .08, 'line': loc(q.coords)} for l in plan['fieldLines'] for q in surfaces.lines(l.intersection(area)) if q.length > 1]
+        marks += [{'kind': 'field', 'width': .08, 'line': loc(q.coords)} for l in plan['fieldLines'] for q in surfaces.lines(l.intersection(area).difference(drawn)) if q.length > 1]
     print('painted lines', collections.Counter(m['kind'] for m in marks))
     # Raised islands: small lawns with road or parking all round them.
     islands = []
@@ -257,7 +281,7 @@ def main():
         if 3 < g.area < 900 and g.buffer(-.6).area > 1 and not any(g.intersects(f) for f in foot) and not g.intersects(by_kind[2]):
             islands.append(g.simplify(.08))
     print('islands', len(islands))
-    plants = planting.make(osm, polys, builds, foot, islands, flights, walls, tr, lambda x, y: G.interp(G.base, x, y) - H0, area, campus)
+    plants = planting.make(osm, {**polys, 'gravel': [p for k in ('gravel', 'track', 'court', 'courtInner') for p in polys.get(k, [])]}, builds, foot, islands, flights, walls, tr, lambda x, y: G.interp(G.base, x, y) - H0, area, campus)
     size['planting.json.gz'] = write('planting.json.gz', json.dumps(plants, separators=(',', ':')).encode())
     print('planted', round(time.time() - t0))
     campus_out = {
@@ -270,6 +294,7 @@ def main():
         'steps': [{**s, 'p': [s['a'], s['b']]} for s in flights],
         'barriers': barriers,
         'marks': marks,
+        'blocks': hand.get('blocks', []),
         'islands': [loc(g.exterior.coords[:-1]) for g in islands],
         'terrain': err,
         'stats': stats,

@@ -4,13 +4,13 @@ Two files, both one correction per line and in local metres [x, z]:
   raw/ortho_traced.json  drawn by tools/ortho.py wherever the photo and the older sources disagree
   raw/ortho_edits.json   drawn by hand from the photo; these come last and win
 Each correction: op (`add` a surface, or `remove` paving down to grass), kind, square (100 m, by its north-west corner),
-note, and p, the outline followed by any holes.
+note, and p, the outline followed by any holes, or line and w, a strip w metres wide.
 """
 import json
 import os
 
 import shapely
-from shapely.geometry import Polygon
+from shapely.geometry import LineString, Polygon
 from shapely.ops import unary_union
 
 from common import E0, N0, RAW
@@ -25,6 +25,8 @@ def read(name):
 
 def shape(e):
     un = lambda r: [(E0 + x, N0 - z) for x, z in r]
+    if 'line' in e:
+        return LineString(un(e['line'])).buffer(e['w'] / 2, quad_segs=6)
     return Polygon(un(e['p'][0]), [un(h) for h in e['p'][1:]]).buffer(0)
 
 
@@ -56,7 +58,7 @@ def apply(res, area):
                 now[kind] = unary_union([now.get(kind, Polygon()), g])
         # Close the hairlines left where a traced edge meets a drawn one.
         taken = []
-        for k in ('water', 'asphalt', 'track', 'court', 'brickPaving', 'concrete', 'gravel'):
+        for k in ('water', 'courtInner', 'court', 'track', 'asphalt', 'brickPaving', 'concrete', 'gravel', 'mulch'):
             if k not in now:
                 continue
             g = now[k].buffer(.06, quad_segs=2).buffer(-.12, quad_segs=2).buffer(.06, quad_segs=2).simplify(.03).intersection(area) if todo else now[k]
