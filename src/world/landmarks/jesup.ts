@@ -1,7 +1,7 @@
 import { arched, between, Elevation, GLASS, Kit, mat, quad, type P, type SashOptions, type V } from './masonry';
 import type { Landmark } from './types';
 
-const BRICK = mat('brickWall', '#d9c9a0'), PLAIN = mat('trim', '#dccfaa'), STONE = mat('trim', '#e6dfce'), WOOD = mat('trim', '#e8e2d2'), SLATE = mat('slateRoof', '#5d6a66'), SHINGLE = mat('slateRoof', '#75807a'), PALE = mat('flatRoof', '#e3e2dd'), GREY = mat('flatRoof', '#9a9d9b'), DARK = mat('trim', '#2c302f'), IRON = mat('trim', '#24282a');
+const BRICK = mat('brickWall', '#ecd6b0'), PLAIN = mat('trim', '#e8d8b4'), STONE = mat('trim', '#e6dfce'), WOOD = mat('trim', '#e8e2d2'), SLATE = mat('slateRoof', '#5d6a66'), SHINGLE = mat('slateRoof', '#75807a'), PALE = mat('flatRoof', '#e3e2dd'), GREY = mat('flatRoof', '#9a9d9b'), DARK = mat('trim', '#2c302f'), IRON = mat('trim', '#24282a');
 
 const FOOT = -4, W = 0, E = 15.1, N = 0.15, S = 31, EAVE = 11.5, MID = 15.6;
 /** Sill and height of the rows of windows. */

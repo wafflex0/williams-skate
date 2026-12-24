@@ -2,7 +2,7 @@ import { arched, archCurve, between, Elevation, GLASS, Kit, mat, quad, type Mat,
 import type { Landmark } from './types';
 
 const BOARDS = mat('clapboard', '#f3f0e8'), WHITE = mat('trim', '#f3f0e8'), SHUT = mat('trim', '#1d2726'), STONE = mat('trim', '#b9b4a8'), IRON = mat('trim', '#24272a');
-const YEW = mat('needle', '#26351f'), GROOVE = mat('trim', '#cdc9bd');
+const GROOVE = mat('trim', '#cdc9bd');
 const SLATE = mat('slateRoof', '#59626c'), REAR = mat('slateRoof', '#8b857c'), PALE = mat('flatRoof', '#e6e4df'), LEAD = mat('flatRoof', '#90959a'), PAVED = mat('flatRoof', '#c4b3a2'), BRICK = mat('brickWall', '#93604f');
 
 const FOOT = -2.6;
@@ -22,7 +22,6 @@ export const presidents: Landmark = {
     mainRoof(k);
     rearWing(k);
     lowWings(k);
-    shrubs(k);
     return k.finish();
   },
 };
@@ -149,7 +148,7 @@ function doorway(k: Kit, f: Elevation, c: number) {
   const [a, b] = f.plan(c, 0.95);
   k.box(STONE, a - 1.6, a + 1.6, S, b, -0.4, FLOOR, { solid: 'concrete' });
   k.steps(STONE, [a, b], [0, 1], 3.3, FLOOR, 3, 0.17, 0.36);
-  for (const s of [-1, 1]) k.ledge("President's House step", [a + s * 1.6, FLOOR, S + 0.6], [a + s * 1.6, FLOOR, b]);
+  for (const s of [-1, 1]) k.ledge("President's House step", [a + s * 1.6, FLOOR, S + 0.1], [a + s * 1.6, FLOOR, b]);
 }
 
 function palladian(k: Kit, f: Elevation, c: number) {
@@ -399,10 +398,4 @@ function lowWings(k: Kit) {
   bow.slice(1).forEach((q, i) => { const w = k.wall(bow[i], q); if (w.length > 1) w.sash(w.length / 2, 1.5, Math.min(1.0, w.length - 0.4), 2.3, { ...twelve, panes: [3, 4] }); w.sheet(WHITE, quad(0, FOOT, w.length, 4.6)); });
   k.poly(PALE, bow.map((p): V => [p[0], 4.6, p[1]]), [0, 1, 0]);
   k.block(bow, FOOT, 4.6);
-}
-
-/** Round evergreen shrubs at the two front corners. */
-function shrubs(k: Kit) {
-  for (const [a, b, r, h] of [[-2.3, 3.7, 1.45, 3.7], [-1.2, 2.9, 0.95, 2.5], [-3.0, 2.6, 0.95, 2.2], [16.3, 3.0, 1.35, 4.0], [15.5, 3.9, 0.9, 2.6], [17.2, 2.4, 0.9, 2.3]].filter((q) => !k.far || q[3] > 3)) k.mound(YEW, a, b, k.ground(a, b) - 0.1, r, h, 0.16);
-  for (const [a, b, h] of [[-2.2, 3.3, 2.6], [16.3, 3.1, 2.8]]) k.block([[a - 0.9, b - 0.9], [a - 0.9, b + 0.9], [a + 0.9, b + 0.9], [a + 0.9, b - 0.9]], -1, h);
 }

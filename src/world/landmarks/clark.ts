@@ -1,7 +1,7 @@
 import { arched, between, Elevation, GLASS, Kit, mat, quad, type P, type SashOptions, type V } from './masonry';
 import type { Landmark } from './types';
 
-const BRICK = mat('brickWall', '#a35a42'), WHITE = mat('trim', '#efece2'), SLATE = mat('slateRoof', '#9ba39c'), DECK = mat('flatRoof', '#6f7674'), IRON = mat('trim', '#202325'), STONE = mat('trim', '#cbc2ae');
+const BRICK = mat('brickWall', '#cf8a6c'), WHITE = mat('trim', '#efece2'), SLATE = mat('slateRoof', '#9ba39c'), DECK = mat('flatRoof', '#6f7674'), IRON = mat('trim', '#202325'), STONE = mat('trim', '#cbc2ae');
 const COPPER = mat('trim', '#7fa392'), LOUVRE = mat('trim', '#30383a'), DOOR = mat('trim', '#e6dfcf'), LAMP = mat('trim', '#f3dfae');
 
 const FOOT = -3.6, W = -4.1, E = 22.9, S = 14.3, N = -0.3, EAVE = 10.9, MID = (W + E) / 2;
@@ -74,10 +74,9 @@ function walls(k: Kit) {
   for (const east of [true, false]) {
     const f = east ? k.wall([E, S], [E, N]) : k.wall([W, N], [W, S]), l = f.length;
     for (const q of [0.31, 0.71]) { venetian(f, l * q); f.sash(l * q, ONE[0], 1.35, ONE[1], sash); }
-    // Two windows by the corner; the rest of the ground floor has bricked-up panels and then runs into the hill.
+    // Two windows by the corner; the rest of the ground floor runs into the hill.
     for (const s of [2.6, 4.7]) f.sash(east ? s : l - s, 0.2, 1.25, 2.4, { ...sash, panes: [4, 4] });
     f.bar(BRICK, 0, l, 3.15, 3.42, 0, 0.07);
-    if (!k.far) { for (const s of [7.0, 9.0, 11.1]) { const c = east ? s : l - s; f.strip(BRICK, [[c - 0.65, 1.1], [c + 0.65, 1.1], [c + 0.65, 2.5], [c - 0.65, 2.5], [c - 0.65, 1.1], [c + 0.65, 1.1]], 0.1, 0, 0.05); } }
     f.sheet(BRICK, quad(0, FOOT, l, EAVE));
   }
   if (!k.far) { const f = k.wall([E, S], [E, N]); f.bar(IRON, 0.35, 0.4, 3.9, 3.96, 0, 0.45); const [a, b] = f.plan(0.38, 0.45); k.lathe(LAMP, a, b, [[0.09, 3.9], [0.15, 4.3]], 4, false); k.lathe(IRON, a, b, [[0.17, 4.3], [0.06, 4.5], [0, 4.62]], 4, false); }
