@@ -64,7 +64,7 @@ const art: Partial<Record<WorldKind, [MaterialKind, SurfaceOptions]>> = {
   grass: ['grass', { litter: 0.03, blend: true }],
   gravel: ['dirt', { tint: 0xfff2dc, litter: 0.08 }],
   curb: ['concrete', { tint: 0xf0ebdf, scale: 0.7 }],
-  track: ['asphalt', { tint: new Color(3.3, 0.95, 0.72) }],
+  track: ['asphalt', { tint: new Color(2.6, 0.68, 0.5) }],
   court: ['asphalt', { tint: new Color(0.68, 1.55, 0.8) }],
   courtInner: ['asphalt', { tint: new Color(1.15, 0.85, 2.1) }],
   mulch: ['dirt', { tint: 0x9a7a66, litter: 0.05 }],

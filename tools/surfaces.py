@@ -200,6 +200,7 @@ def build(osm, area, footprints, edits=True):
         taken.append(unary_union(res[k]))
     if not edits:
         return res, ways, steps, stats
+    stats['before'] = unary_union([p for k in ('asphalt', 'concrete', 'brickPaving') for p in res[k]])    # taken out again by build.py
     stats['ortho'] = ortho_edits.apply(res, area.difference(keep_out))
     taken = [unary_union(v) for v in res.values()]
     # Slivers of grass a few centimetres wide between two pavings are drawing noise: give them to the concrete.

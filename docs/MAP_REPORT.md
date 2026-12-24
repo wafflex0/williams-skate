@@ -270,6 +270,8 @@ Ground steeper than soil normally stands, with no wall drawn in any source. The 
 
 Outlines are true positions fitted to the lidar one by one; checked distances between well-known buildings are within 5 m, not better. Wall material has evidence for 74 of 144 college buildings; the rest are guesses. Doors are guesses too (the wall nearest a path), and portico sizes are not measured. Windows are generic.
 
+Later pass over the ordinary buildings: roof colours come from the 2025 aerial photograph (tools/roofcolour.py), single walls were moved to where the lidar roof ends, tree crowns were taken off roofs, buildings that are gone in the photograph were removed and newer wings added. The hand decisions, each with its reason, are in tools/campus_buildings.json: `gone`, `built`, `wings`, `angled`, `added`, and `look` for college buildings. Half of all ordinary buildings lie within 0.11 m of the lidar, 95% within 0.24 m (median over the roof). House wall colours in town, shutters, shop windows and awnings are typical, not known.
+
 | Landmark | x, z | Roof top, m | With chimneys and spires, m | Height from | Identified by |
 |---|---|---|---|---|---|
 | Thompson Memorial Chapel | 78, 10 | 37.7 | 37.7 | lidar 2024 | college map label |
@@ -362,3 +364,32 @@ Rebuild: `pip install -r tools/requirements.txt`, then in `tools`: `fetch.py`, `
 - Benches: OpenStreetMap has 13 in the area, none in the central quads and none with a size. Not built.
 - Loading docks: none is identified in any source.
 - Trees, windows and doors are placeholders.
+
+## Ground from the 2025 aerial photo
+MassGIS 2025, 15 cm with near infrared; credit "MassGIS". Order of trust: photo, lidar for heights, OpenStreetMap, old base map.
+
+| File in tools | What it does |
+|---|---|
+| `ortho.py` | Finds paving in the photo and writes `raw/ortho_traced.json` where it differs from the older sources. Needs the photo (`ORTHO`) and contourpy |
+| `raw/ortho_edits.json` | Corrections by hand, one per line with square and note; also crossings, rough parking rows, marble blocks, steps that are not there |
+| `ortho_marks.py` | Fits bays and centre lines to the photo, writes `raw/ortho_marks.json` |
+| `ortho_edits.py` | Applies both lists inside `build.py`. The photo is not needed for that |
+| `ortho_check.py` | Compares game and photo, paved or green, one point per metre |
+
+Rebuild: `python tools/buildings.py && python tools/build.py`. The trace only has to be made again for a newer photo.
+
+Largest faults found, by 100 m square (all 88 squares of 150 m were looked at):
+
+| Place | Was | Now |
+|---|---|---|
+| Rock garden by Chapin | lawn and a guessed flight of steps | stone walk, mulch, stone dust, 40 marble blocks |
+| Lot behind the church | wrong islands | islands, bays |
+| Hopper | grass | paved ring, garden, curved walks |
+| Currier Quad | crossing paths that are gone | lawn |
+| Weston Field | grass | running track, runway, stands, paths |
+| Tennis and basketball courts | lawn or bare asphalt | painted courts with lines |
+| Bike path, Park Street sidewalk | drawn twice or 8 m off | one path in its place |
+| Cole Field | grass | clay infields, warning tracks, pond |
+| Museum and fieldhouse sites | lawn | bare earth, as in spring 2025 |
+
+Not done: street curbs stay flush. Heights are on a one-metre grid, so an upright 12 cm curb needs its own solid along 13 km of edge, and that was not built or tested.

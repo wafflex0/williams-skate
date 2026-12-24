@@ -153,7 +153,15 @@
 {"op":"remove","square":"-100,-200","note":"bed beside the walk","p":[[[-96.7,-183.8],[-92.2,-183],[-90,-178.2],[-94.2,-178.9]]]},
 {"op":"remove","square":"200,-500","note":"worn grass","p":[[[298,-413],[337,-413],[337,-391],[298,-391]]]},
 {"op":"add","kind":"concrete","square":"-100,-200","note":"walk along Hollander Hall, in shade","w":2.4,"line":[[-7.2,-152],[1,-164],[22.8,-158.8]]},
-{"op":"add","kind":"concrete","square":"100,-500","note":"sidewalk by the tennis courts","w":2.2,"line":[[147.8,-436.3],[171,-430.3],[195.8,-419],[208.5,-414.5]]}
+{"op":"add","kind":"concrete","square":"100,-500","note":"sidewalk by the tennis courts","w":2.2,"line":[[147.8,-436.3],[171,-430.3],[195.8,-419],[208.5,-414.5]]},
+{"op":"add","kind":"track","square":"-100,600","note":"mats lie here; track under them","p":[[[-19.0,646.4],[-7.6,648.0],[-8.4,657.6],[-19.6,656.0]]]},
+{"op":"add","kind":"track","square":"0,600","note":"mats lie here; track under them","p":[[[11.6,683.6],[18.4,684.8],[17.2,694.4],[10.4,693.2]]]},
+{"op":"add","kind":"track","square":"-200,600","note":"mats lie here; track under them","p":[[[-133.6,665.2],[-127.2,665.6],[-127.6,671.2],[-134.0,670.8]]]},
+{"op":"add","kind":"gravel","square":"-200,700","note":"jumping pit, sand","p":[[[-102.4,704.8],[-92.0,706.0],[-92.6,710.0],[-103.2,709.0]]]},
+{"op":"add","kind":"gravel","square":"-100,700","note":"jumping pit, sand","p":[[[-36.8,714.8],[-28.0,715.6],[-28.4,719.4],[-37.2,718.4]]]},
+{"op":"add","kind":"gravel","square":"-100,700","note":"jumping pit, sand","p":[[[-15.0,714.4],[-6.8,715.2],[-7.2,718.6],[-15.4,717.8]]]},
+{"op":"add","kind":"gravel","square":"-200,600","note":"jumping pit, sand","p":[[[-118.4,698.4],[-107.2,699.6],[-110.0,703.2],[-117.2,702.4]]]},
+{"op":"add","kind":"concrete","square":"-200,200","note":"ring by Hopper, under a tree","p":[[[-186.3,209.5],[-183.0,205.3],[-177.0,204.2],[-171.3,206.2],[-173.2,209.8],[-179.2,211.8],[-184.2,215.5]]]}
 ],
 "blocks": [
 {"line":[[-45.0,-126.8],[-42.9,-132.5]],"w":1.68,"h":0.45},

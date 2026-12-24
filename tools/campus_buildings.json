@@ -64,16 +64,23 @@
    "wall": "brickWall",
    "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)",
    "look": {
-    "storeys": 2.5,
+    "storeys": 2,
     "roof": "gabled",
     "roofColour": "#474b52",
     "wallColour": "#7e3328",
     "trimColour": "#f0ede5",
     "features": [
-     "chimney"
+     "chimney",
+     "white porches"
+    ],
+    "style": "dorm",
+    "panes": 0,
+    "window": [
+     1.0,
+     1.65
     ],
     "confidence": "medium",
-    "evidence": "college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
+    "evidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: brick house with white porches; 2025 aerial photograph (MassGIS); college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
    }
   },
   "214110741": {
@@ -87,7 +94,9 @@
     "roofColour": "#b5aa98",
     "wallColour": "#b9b5ac",
     "trimColour": "#c9c5b6",
-    "features": ["recessed dark glass ground floor"],
+    "features": [
+     "recessed dark glass ground floor"
+    ],
     "confidence": "high",
     "evidence": "college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
    }
@@ -111,19 +120,27 @@
   "214111379": {
    "name": "Brooks House",
    "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 983 Main St (https://facilities.williams.edu/planning-construction/properties/)",
-   "wall": "clapboard",
-   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640): white walls",
+   "wall": "concrete",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: one big hipped roof over pale walls with dark ribbon windows; 2025 aerial photograph (MassGIS): single square hipped roof",
    "look": {
-    "storeys": 2.5,
+    "storeys": 2,
     "roof": "hipped",
     "roofColour": "#6d5140",
-    "wallColour": "#f0ede5",
-    "trimColour": "#f0ede5",
+    "wallColour": "#dcc6b4",
+    "trimColour": "#d9d3c6",
     "features": [
-     "porch"
+     "one great hipped roof",
+     "ribbon windows"
     ],
-    "confidence": "high",
-    "evidence": "college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
+    "style": "modern",
+    "window": [
+     2.6,
+     1.3
+    ],
+    "panes": 3,
+    "front": "s",
+    "confidence": "medium",
+    "evidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: one big hipped roof over pale walls with dark ribbon windows; 2025 aerial photograph (MassGIS): single square hipped roof; college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
    }
   },
   "214111531": {
@@ -132,14 +149,20 @@
    "wall": "brickWall",
    "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)",
    "look": {
-    "storeys": 4,
+    "storeys": 3,
     "roof": "flat",
     "roofColour": "#a9a9a6",
     "wallColour": "#8f4530",
-    "trimColour": "#f0ede5",
-    "features": [],
+    "trimColour": "#c4c0b4",
+    "features": [
+     "concrete beams at every floor",
+     "brick piers"
+    ],
+    "front": "e",
+    "style": "greylock",
+    "panes": 3,
     "confidence": "high",
-    "evidence": "college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
+    "evidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: four rows of wide windows with pale beams, brick piers and solid brick ends; photograph of Greylock Hall in the same group on its building page: brick and board-marked concrete; college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
    }
   },
   "214111537": {
@@ -152,10 +175,16 @@
     "roof": "flat",
     "roofColour": "#a9a9a6",
     "wallColour": "#8f4530",
-    "trimColour": "#f0ede5",
-    "features": [],
+    "trimColour": "#c4c0b4",
+    "features": [
+     "concrete beams at every floor",
+     "brick piers"
+    ],
+    "front": "s",
+    "style": "greylock",
+    "panes": 3,
     "confidence": "high",
-    "evidence": "college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
+    "evidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: four rows of wide windows with pale beams, brick piers and solid brick ends; photograph of Greylock Hall in the same group on its building page: brick and board-marked concrete; college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
    }
   },
   "214111432": {
@@ -168,10 +197,16 @@
     "roof": "flat",
     "roofColour": "#a9a9a6",
     "wallColour": "#8f4530",
-    "trimColour": "#f0ede5",
-    "features": [],
+    "trimColour": "#c4c0b4",
+    "features": [
+     "concrete beams at every floor",
+     "brick piers"
+    ],
+    "front": "s",
+    "style": "greylock",
+    "panes": 3,
     "confidence": "high",
-    "evidence": "college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
+    "evidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: four rows of wide windows with pale beams, brick piers and solid brick ends; photograph of Greylock Hall in the same group on its building page: brick and board-marked concrete; college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
    }
   },
   "214111593": {
@@ -184,10 +219,16 @@
     "roof": "flat",
     "roofColour": "#a9a9a6",
     "wallColour": "#7e3328",
-    "trimColour": "#f0ede5",
-    "features": [],
+    "trimColour": "#c4c0b4",
+    "features": [
+     "concrete beams at every floor",
+     "brick piers"
+    ],
+    "front": "e",
+    "style": "greylock",
+    "panes": 3,
     "confidence": "high",
-    "evidence": "college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
+    "evidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: four rows of wide windows with pale beams, brick piers and solid brick ends; photograph of Greylock Hall in the same group on its building page: brick and board-marked concrete; college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
    }
   },
   "214111443": {
@@ -200,10 +241,20 @@
     "roof": "flat",
     "roofColour": "#a9a9a6",
     "wallColour": "#7a342a",
-    "trimColour": "#f0ede5",
-    "features": [],
+    "trimColour": "#c4c0b4",
+    "features": [
+     "concrete beams at every floor",
+     "brick piers"
+    ],
+    "front": "s",
+    "window": [
+     2.3,
+     2.3
+    ],
+    "style": "greylock",
+    "panes": 3,
     "confidence": "high",
-    "evidence": "photograph on the building page of the college map (https://map.williams.edu/?id=640): red brick, flat roof, two storeys; college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
+    "evidence": "photograph on the building page of the college map (https://map.williams.edu/?id=640): brick piers, concrete beam at the upper floor, deep concrete roof band, dark glass set between; photograph on the building page of the college map (https://map.williams.edu/?id=640): red brick, flat roof, two storeys; college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
    }
   },
   "214111730": {
@@ -212,17 +263,24 @@
    "wall": "stoneWall",
    "wallEvidence": "Williams College Campus Plan, April 2023 (Sasaki), PDF page 8: grey stone, square tower with pyramid roof",
    "look": {
-    "storeys": 3,
+    "storeys": 2,
     "roof": "gabled",
     "roofColour": "#5b564f",
     "wallColour": "#a9a69c",
     "trimColour": "#f0ede5",
     "features": [
      "square stone tower",
-     "chimneys"
+     "chimneys",
+     "pyramid roof on the tower"
+    ],
+    "style": "stone",
+    "panes": 2,
+    "window": [
+     1.7,
+     1.5
     ],
     "confidence": "high",
-    "evidence": "Williams College Campus Plan, April 2023 (Sasaki), PDF page 8: grey stone, square tower with pyramid roof; college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
+    "evidence": "photograph in the Williams College Campus Plan, April 2023, page 15: rough grey stone, square tower with a pyramid roof, stepped parapets, windows in threes with stone bars; college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24; Williams College Campus Plan, April 2023 (Sasaki), PDF page 8: grey stone, square tower with pyramid roof; college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
    }
   },
   "214111430": {
@@ -328,10 +386,15 @@
     "wallColour": "#f0ede5",
     "trimColour": "#f0ede5",
     "features": [
-     "solar"
+     "timber canopy"
     ],
+    "style": "house",
+    "panes": 1,
+    "front": "s",
+    "shutters": false,
+    "porch": "none",
     "confidence": "high",
-    "evidence": "Williams College Campus Plan, April 2023 (Sasaki), PDF page 8: white clapboard house with timber canopy and solar roof; college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
+    "evidence": "photograph in the Williams College Campus Plan, April 2023, page 14: white clapboard house, six over six windows, timber canopy on posts, open eaves on the newer half; Williams College Campus Plan, April 2023 (Sasaki), PDF page 8: white clapboard house with timber canopy and solar roof; college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
    }
   },
   "214110373": {
@@ -361,9 +424,21 @@
     "roofColour": "#b5aa98",
     "wallColour": "#7e3328",
     "trimColour": "#f0ede5",
-    "features": [],
+    "features": [
+     "white cornice",
+     "court at the back"
+    ],
+    "bays": 11,
+    "window": [
+     1.25,
+     2.0
+    ],
+    "front": "w",
+    "doors": 1,
+    "style": "dorm",
+    "panes": 1,
     "confidence": "high",
-    "evidence": "college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
+    "evidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: four tall columns of windows across the south end, court open to the east; lidar 2024: 16 m; 2025 aerial photograph (MassGIS); college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
    }
   },
   "214110392": {
@@ -388,7 +463,7 @@
    "wall": "clapboard",
    "wallEvidence": "college map drawing (https://map.williams.edu/?id=640): cream walls",
    "look": {
-    "storeys": 3,
+    "storeys": 2,
     "roof": "gabled",
     "roofColour": "#6d5140",
     "wallColour": "#ebdfc0",
@@ -397,26 +472,45 @@
      "red chimneys",
      "dormers"
     ],
+    "style": "house",
+    "panes": 1,
+    "front": "w",
+    "shutters": false,
+    "porch": "none",
     "confidence": "high",
-    "evidence": "college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
+    "evidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: pale walls, brown shingle roofs, small windows in groups, red chimneys; 2025 aerial photograph (MassGIS); college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
    }
   },
   "214110504": {
    "name": "Driscoll Dining Hall",
    "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 49 Driscoll Hall Dr (https://facilities.williams.edu/planning-construction/properties/)",
-   "wall": "brickWall",
-   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)",
+   "wall": "stoneWall",
+   "wallEvidence": "night photographs of 1964, Library of Congress (https://www.loc.gov/item/2018733413/ and others): round dining room glazed from floor to a dark flat roof edge, fieldstone drum beside the door; photograph on the building page of the college map",
    "look": {
-    "storeys": 2,
+    "storeys": 1,
     "roof": "flat",
     "roofColour": "#b5aa98",
-    "wallColour": "#6f4634",
-    "trimColour": "#c9c5b6",
+    "wallColour": "#a39a8a",
+    "trimColour": "#4a443c",
     "features": [
-     "round plan"
+     "round plan",
+     "glass walls all round",
+     "fieldstone drum"
     ],
+    "style": "drum",
     "confidence": "high",
-    "evidence": "college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
+    "evidence": "night photographs of 1964, Library of Congress (https://www.loc.gov/item/2018733413/ and others): round dining room glazed from floor to a dark flat roof edge, fieldstone drum beside the door; photograph on the building page of the college map; college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates",
+    "also": [
+     {
+      "at": [
+       147.6,
+       259
+      ],
+      "r": 6.6,
+      "wall": "stoneWall",
+      "wallColour": "#a39a8a"
+     }
+    ]
    }
   },
   "214111220": {
@@ -443,14 +537,26 @@
    "wall": "brickWall",
    "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)",
    "look": {
-    "storeys": 4,
+    "storeys": 3,
     "roof": "flat",
     "roofColour": "#b5aa98",
     "wallColour": "#7e3328",
     "trimColour": "#f0ede5",
-    "features": [],
+    "features": [
+     "white cornice",
+     "two canopied doors on the quad side"
+    ],
+    "bays": 11,
+    "window": [
+     1.1,
+     1.75
+    ],
+    "front": "e",
+    "doors": 2,
+    "style": "dorm",
+    "panes": 1,
     "confidence": "high",
-    "evidence": "college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
+    "evidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: narrow evenly spaced windows, four across the end, white cornice; lidar 2024: 9.7 m; 2025 aerial photograph (MassGIS): dark gravel roof, two doors on the quad side; college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
    }
   },
   "1073455841": {
@@ -528,7 +634,7 @@
    "wall": "brickWall",
    "wallEvidence": "college map drawing (https://map.williams.edu/?id=640); OSM calls this footprint Saint John's Episcopal Church, which the college labels do not",
    "look": {
-    "storeys": 2,
+    "storeys": 1,
     "roof": "gabled",
     "roofColour": "#474b52",
     "wallColour": "#7e3328",
@@ -537,8 +643,15 @@
      "white columned portico",
      "chimneys"
     ],
+    "style": "dorm",
+    "panes": 1,
+    "window": [
+     1.2,
+     2.2
+    ],
+    "front": "s",
     "confidence": "high",
-    "evidence": "college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
+    "evidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: tall white portico with four columns and pediment on the south gable, tall windows, chimneys either side; 2025 aerial photograph (MassGIS); college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
    }
   },
   "214110555": {
@@ -547,14 +660,26 @@
    "wall": "brickWall",
    "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)",
    "look": {
-    "storeys": 4,
+    "storeys": 3,
     "roof": "flat",
     "roofColour": "#b5aa98",
     "wallColour": "#7e3328",
     "trimColour": "#f0ede5",
-    "features": [],
+    "features": [
+     "white cornice",
+     "two canopied doors on the quad side"
+    ],
+    "bays": 11,
+    "window": [
+     1.15,
+     1.75
+    ],
+    "front": "e",
+    "doors": 2,
+    "style": "dorm",
+    "panes": 1,
     "confidence": "high",
-    "evidence": "college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
+    "evidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: three rows of windows on the south end, white cornice; lidar 2024: 9.6 m; 2025 aerial photograph (MassGIS): two canopied doors on the quad side; college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
    }
   },
   "1073446338": {
@@ -603,9 +728,21 @@
     "roofColour": "#b5aa98",
     "wallColour": "#7e3328",
     "trimColour": "#f0ede5",
-    "features": [],
+    "features": [
+     "stone band over the ground floor",
+     "white cornice"
+    ],
+    "bays": 12,
+    "window": [
+     1.15,
+     1.75
+    ],
+    "front": "w",
+    "doors": 2,
+    "style": "dorm",
+    "panes": 1,
     "confidence": "high",
-    "evidence": "college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
+    "evidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: five bays across the south end, stone band over the ground floor, cornice; lidar 2024: 13.4 m; 2025 aerial photograph (MassGIS): terrace at the back; college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
    }
   },
   "1073446355": {
@@ -620,11 +757,14 @@
     "wallColour": "#e8d79a",
     "trimColour": "#f0ede5",
     "features": [
-     "solar",
      "glass wall"
     ],
+    "style": "house",
+    "panes": 1,
+    "shutters": false,
+    "porch": "none",
     "confidence": "high",
-    "evidence": "college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
+    "evidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: pale yellow gabled wings with a glass link; 2025 aerial photograph (MassGIS); college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
    }
   },
   "214110684": {
@@ -775,8 +915,12 @@
     "features": [
      "stone base"
     ],
+    "style": "house",
+    "panes": 1,
+    "shutters": false,
+    "porch": "none",
     "confidence": "high",
-    "evidence": "college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
+    "evidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: white clapboard gabled blocks linked together, grey metal roofs; 2025 aerial photograph (MassGIS); college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
    }
   },
   "214110490": {
@@ -809,8 +953,11 @@
     "wallColour": "#7e3328",
     "trimColour": "#c9c5b6",
     "features": [],
+    "style": "dorm",
+    "panes": 0,
+    "front": "w",
     "confidence": "high",
-    "evidence": "college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
+    "evidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: three storeys of brick, white window heads, pale roofs; 2025 aerial photograph (MassGIS); college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
    }
   },
   "214110474": {
@@ -982,14 +1129,26 @@
    "wall": "brickWall",
    "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)",
    "look": {
-    "storeys": 4,
-    "roof": "gabled",
+    "storeys": 3,
+    "roof": "hipped",
     "roofColour": "#474b52",
     "wallColour": "#7e3328",
     "trimColour": "#f0ede5",
-    "features": [],
-    "confidence": "medium",
-    "evidence": "college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
+    "features": [
+     "tall chimneys",
+     "white lintels"
+    ],
+    "bays": 12,
+    "window": [
+     1.05,
+     1.75
+    ],
+    "front": "s",
+    "doors": 2,
+    "style": "dorm",
+    "panes": 1,
+    "confidence": "high",
+    "evidence": "postcard of 1905, Library of Congress (https://www.loc.gov/item/2025667452/): three storeys, white lintels, low hipped slate roof, tall chimneys, stone door surrounds; college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: twelve bays on the south; college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
    }
   },
   "214110388": {
@@ -1051,7 +1210,7 @@
    "wall": "clapboard",
    "wallEvidence": null,
    "look": {
-    "storeys": 2.5,
+    "storeys": 2,
     "roof": "gabled",
     "roofColour": "#474b52",
     "wallColour": "#9aa595",
@@ -1059,8 +1218,12 @@
     "features": [
      "porch"
     ],
+    "style": "house",
+    "panes": 0,
+    "front": "e",
+    "porch": "open",
     "confidence": "medium",
-    "evidence": "college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
+    "evidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: many-gabled house with a porch on Hoxsey Street; 2025 aerial photograph (MassGIS); college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
    }
   },
   "1073446341": {
@@ -1195,20 +1358,29 @@
   "214111577": {
    "name": "Perry House",
    "nameEvidence": "college map label (https://map.williams.edu/?id=640); address 1017 Main St (https://facilities.williams.edu/planning-construction/properties/)",
-   "wall": "clapboard",
-   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640): pale yellow walls",
+   "wall": "brickWall",
+   "wallEvidence": "photograph of the Alpha Delta Phi house, Library of Congress (https://www.loc.gov/item/2016799594/): brick, two storeys and dormers under a hipped slate roof with a flat top, rounded columned porch; college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: painted yellow, later yellow wings behind",
    "look": {
-    "storeys": 3,
+    "storeys": 2,
     "roof": "hipped",
     "roofColour": "#303236",
-    "wallColour": "#e8d79a",
+    "wallColour": "#d9c878",
     "trimColour": "#f0ede5",
     "features": [
      "chimneys",
-     "porch"
+     "columned porch",
+     "dormers"
     ],
+    "style": "dorm",
+    "panes": 0,
+    "window": [
+     1.05,
+     1.7
+    ],
+    "front": "n",
+    "porch": "open",
     "confidence": "high",
-    "evidence": "college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
+    "evidence": "photograph of the Alpha Delta Phi house, Library of Congress (https://www.loc.gov/item/2016799594/): brick, two storeys and dormers under a hipped slate roof with a flat top, rounded columned porch; college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: painted yellow, later yellow wings behind; college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
    }
   },
   "214110525": {
@@ -1254,16 +1426,25 @@
    "wall": "brickWall",
    "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)",
    "look": {
-    "storeys": 5,
+    "storeys": 4,
     "roof": "gabled",
     "roofColour": "#303236",
     "wallColour": "#8f4530",
     "trimColour": "#f0ede5",
     "features": [
-     "chimney"
+     "three chimneys"
     ],
+    "bays": 18,
+    "window": [
+     1.05,
+     1.5
+    ],
+    "front": "n",
+    "doors": 2,
+    "panes": 0,
+    "style": "dorm",
     "confidence": "high",
-    "evidence": "college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
+    "evidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: long brick slab, windows in tall columns, steep dark roof with three chimneys; lidar 2024: 17.9 m; 2025 aerial photograph (MassGIS): three chimneys on the ridge; college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
    }
   },
   "214111011": {
@@ -1272,17 +1453,27 @@
    "wall": "brickWall",
    "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)",
    "look": {
-    "storeys": 4,
+    "storeys": 3,
     "roof": "gabled",
     "roofColour": "#474b52",
     "wallColour": "#7e3328",
     "trimColour": "#f0ede5",
     "features": [
      "dormers",
-     "chimneys"
+     "chimneys",
+     "white string courses",
+     "cross gables"
     ],
+    "window": [
+     1.1,
+     1.75
+    ],
+    "front": "n",
+    "doors": 3,
+    "style": "dorm",
+    "panes": 1,
     "confidence": "high",
-    "evidence": "college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
+    "evidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: three storeys with white string courses, a row of dormers, cross gables; 2025 aerial photograph (MassGIS): over forty small dormers; college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
    }
   },
   "214110967": {
@@ -1291,17 +1482,27 @@
    "wall": "brickWall",
    "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)",
    "look": {
-    "storeys": 4,
+    "storeys": 3,
     "roof": "gabled",
     "roofColour": "#474b52",
     "wallColour": "#7e3328",
     "trimColour": "#f0ede5",
     "features": [
      "dormers",
-     "chimneys"
+     "chimneys",
+     "white string courses",
+     "cross gables"
     ],
+    "window": [
+     1.1,
+     1.75
+    ],
+    "front": "s",
+    "doors": 3,
+    "style": "dorm",
+    "panes": 1,
     "confidence": "high",
-    "evidence": "college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
+    "evidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: three storeys with white string courses, dormers, doors to the quad on the south; 2025 aerial photograph (MassGIS); college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
    }
   },
   "214110547": {
@@ -1419,17 +1620,25 @@
    "wall": "brickWall",
    "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)",
    "look": {
-    "storeys": 3,
-    "roof": "gabled",
+    "storeys": 2,
+    "roof": "hipped",
     "roofColour": "#6d5140",
     "wallColour": "#7e3328",
     "trimColour": "#c9c5b6",
     "features": [
      "chimneys",
-     "solar"
+     "pale stone trim",
+     "flat-topped roof"
     ],
+    "style": "dorm",
+    "panes": 0,
+    "window": [
+     1.1,
+     1.7
+    ],
+    "front": "e",
     "confidence": "high",
-    "evidence": "college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
+    "evidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: brick with pale stone trim, corner chimneys, roof with a flat top; 2025 aerial photograph (MassGIS): broad walk to a door on Hoxsey Street; college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
    }
   },
   "214110355": {
@@ -1441,13 +1650,19 @@
     "storeys": 2,
     "roof": "curved",
     "roofColour": "#303236",
-    "wallColour": "#ebdfc0",
-    "trimColour": "#c9c5b6",
+    "wallColour": "#d6d0c2",
+    "trimColour": "#5a5148",
     "features": [
      "barrel roof wing"
     ],
+    "style": "modern",
+    "window": [
+     2.4,
+     1.5
+    ],
+    "panes": 3,
     "confidence": "high",
-    "evidence": "college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
+    "evidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: dark metal barrel roof coming down over the long wing, pale rounded end wall with a few windows, brown second wing, wide glass to the court; 2025 aerial photograph (MassGIS): blue-grey standing seams; college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
    }
   },
   "214110381": {
@@ -1461,9 +1676,13 @@
     "roofColour": "#474b52",
     "wallColour": "#8f4530",
     "trimColour": "#c9c5b6",
-    "features": [],
-    "confidence": "high",
-    "evidence": "college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
+    "features": [
+     "pointed windows"
+    ],
+    "style": "dorm",
+    "front": "e",
+    "confidence": "medium",
+    "evidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: brick church under one long slate roof; 2025 aerial photograph (MassGIS): three small pointed roof windows each side, paved square before the east front. Window shape is typical of its date, not seen; college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
    }
   },
   "214111342": {
@@ -1636,16 +1855,25 @@
    "wall": "brickWall",
    "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)",
    "look": {
-    "storeys": 3,
+    "storeys": 2,
     "roof": "mansard",
     "roofColour": "#6d5140",
     "wallColour": "#7e3328",
     "trimColour": "#c9c5b6",
     "features": [
-     "dormers"
+     "dormers",
+     "tall chimneys",
+     "brick wing at the back"
     ],
+    "style": "dorm",
+    "panes": 0,
+    "window": [
+     1.1,
+     1.75
+    ],
+    "front": "n",
     "confidence": "high",
-    "evidence": "college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
+    "evidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: brick below a steep slate roof with two rows of dormers, two pairs of tall chimneys, two-storey brick wing at the back; 2025 aerial photograph (MassGIS): terrace on the north; college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
    }
   },
   "720593295": {
@@ -1692,10 +1920,26 @@
     "wallColour": "#f0ede5",
     "trimColour": "#f0ede5",
     "features": [
-     "brick barn-shaped wing"
+     "red barn wing"
+    ],
+    "style": "house",
+    "panes": 1,
+    "porch": "none",
+    "shutters": false,
+    "front": "nw",
+    "also": [
+     {
+      "at": [
+       -139,
+       487
+      ],
+      "r": 18,
+      "wall": "brickWall",
+      "wallColour": "#7a2f28"
+     }
     ],
     "confidence": "high",
-    "evidence": "college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
+    "evidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: white clapboard wings under grey standing-seam roofs, red-brown barn with a glazed gable; 2025 aerial photograph (MassGIS): pale metal roofs with solar panels; college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
    }
   },
   "214111363": {
@@ -1738,17 +1982,23 @@
    "wall": "brickWall",
    "wallEvidence": "college map drawing (https://map.williams.edu/?id=640)",
    "look": {
-    "storeys": 3,
+    "storeys": 2,
     "roof": "gabled",
     "roofColour": "#474b52",
     "wallColour": "#7e3328",
     "trimColour": "#f0ede5",
     "features": [
-     "porch",
-     "gables"
+     "many gables"
     ],
+    "style": "dorm",
+    "panes": 0,
+    "window": [
+     1.0,
+     1.6
+    ],
+    "front": "n",
     "confidence": "medium",
-    "evidence": "college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
+    "evidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: brick with many gables, white gable faces; 2025 aerial photograph (MassGIS); college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
    }
   },
   "29197890": {
@@ -1792,16 +2042,24 @@
    "wall": "brickWall",
    "wallEvidence": "https://archello.com/project/williams-college-bookstore",
    "look": {
-    "storeys": 3,
+    "storeys": 2,
     "roof": "flat",
     "roofColour": "#8d8f99",
-    "wallColour": "#8f4530",
-    "trimColour": "#c9c5b6",
+    "wallColour": "#a9552f",
+    "trimColour": "#cdb27c",
     "features": [
-     "solar"
+     "tall glass",
+     "slanting street front"
     ],
-    "confidence": "medium",
-    "evidence": "college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
+    "style": "modern",
+    "window": [
+     2.0,
+     2.4
+    ],
+    "panes": 3,
+    "front": "e",
+    "confidence": "high",
+    "evidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: orange-red brick panels between tall glass, pale yellow frame, slanting shopfront on Spring Street, solar panels on the roof; 2025 aerial photograph (MassGIS); college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
    }
   },
   "214110838": {
@@ -1810,16 +2068,22 @@
    "wall": "clapboard",
    "wallEvidence": "https://today.williams.edu/stories/come-back-to-the-log/",
    "look": {
-    "storeys": 2,
+    "storeys": 1,
     "roof": "gabled",
     "roofColour": "#6d5140",
-    "wallColour": "#ebdfc0",
-    "trimColour": "#6d5140",
+    "wallColour": "#e9e3d3",
+    "trimColour": "#5b4334",
     "features": [
-     "chimney"
+     "three chimneys",
+     "terrace"
     ],
+    "style": "house",
+    "panes": 1,
+    "front": "s",
+    "porch": "none",
+    "shutters": false,
     "confidence": "medium",
-    "evidence": "college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
+    "evidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: white gables, long brown roof, three chimneys, terrace on the south; 2025 aerial photograph (MassGIS); college map drawing (https://map.williams.edu/?id=640), viewed 2026-12-23; colours are our own estimates"
    }
   },
   "214111202": {
@@ -1836,6 +2100,179 @@
     "features": [],
     "confidence": "low",
     "evidence": "mostly assumed; not clearly visible in the college map drawing"
+   }
+  },
+  "214110844": {
+   "name": null,
+   "nameEvidence": null,
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: brick, flat roof with a pale edge; 2025 aerial photograph (MassGIS). Shop windows, boards and awnings are typical, not copied",
+   "look": {
+    "storeys": 3,
+    "roof": "flat",
+    "roofColour": "#8d8f99",
+    "wallColour": "#83302c",
+    "trimColour": "#ddd6c6",
+    "features": [],
+    "front": "e",
+    "style": "shop",
+    "panes": 0,
+    "confidence": "medium",
+    "evidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: brick, flat roof with a pale edge; 2025 aerial photograph (MassGIS). Shop windows, boards and awnings are typical, not copied"
+   }
+  },
+  "214110912": {
+   "name": null,
+   "nameEvidence": null,
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: brick, flat roof with a pale edge; 2025 aerial photograph (MassGIS). Shop windows, boards and awnings are typical, not copied",
+   "look": {
+    "storeys": 2,
+    "roof": "flat",
+    "roofColour": "#8d8f99",
+    "wallColour": "#7e3328",
+    "trimColour": "#ddd6c6",
+    "features": [],
+    "front": "e",
+    "style": "shop",
+    "panes": 0,
+    "confidence": "medium",
+    "evidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: brick, flat roof with a pale edge; 2025 aerial photograph (MassGIS). Shop windows, boards and awnings are typical, not copied"
+   }
+  },
+  "214110961": {
+   "name": null,
+   "nameEvidence": null,
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: brick, flat roof with a pale edge; 2025 aerial photograph (MassGIS). Shop windows, boards and awnings are typical, not copied",
+   "look": {
+    "storeys": 2,
+    "roof": "flat",
+    "roofColour": "#8d8f99",
+    "wallColour": "#a9552f",
+    "trimColour": "#ddd6c6",
+    "features": [],
+    "front": "e",
+    "style": "shop",
+    "panes": 0,
+    "confidence": "medium",
+    "evidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: brick, flat roof with a pale edge; 2025 aerial photograph (MassGIS). Shop windows, boards and awnings are typical, not copied"
+   }
+  },
+  "214110747": {
+   "name": null,
+   "nameEvidence": null,
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: brick, flat roof with a pale edge; 2025 aerial photograph (MassGIS). Shop windows, boards and awnings are typical, not copied",
+   "look": {
+    "storeys": 2,
+    "roof": "flat",
+    "roofColour": "#8d8f99",
+    "wallColour": "#8a3c30",
+    "trimColour": "#ddd6c6",
+    "features": [],
+    "front": "w",
+    "style": "shop",
+    "panes": 0,
+    "confidence": "medium",
+    "evidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: brick, flat roof with a pale edge; 2025 aerial photograph (MassGIS). Shop windows, boards and awnings are typical, not copied"
+   }
+  },
+  "214110749": {
+   "name": null,
+   "nameEvidence": null,
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: brick, flat roof with a pale edge; 2025 aerial photograph (MassGIS). Shop windows, boards and awnings are typical, not copied",
+   "look": {
+    "storeys": 2,
+    "roof": "flat",
+    "roofColour": "#8d8f99",
+    "wallColour": "#6f2a26",
+    "trimColour": "#ddd6c6",
+    "features": [],
+    "front": "w",
+    "style": "shop",
+    "panes": 0,
+    "confidence": "medium",
+    "evidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: brick, flat roof with a pale edge; 2025 aerial photograph (MassGIS). Shop windows, boards and awnings are typical, not copied"
+   }
+  },
+  "214110802": {
+   "name": null,
+   "nameEvidence": null,
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: brick, flat roof with a pale edge; 2025 aerial photograph (MassGIS). Shop windows, boards and awnings are typical, not copied",
+   "look": {
+    "storeys": 3,
+    "roof": "flat",
+    "roofColour": "#8d8f99",
+    "wallColour": "#a9552f",
+    "trimColour": "#ddd6c6",
+    "features": [],
+    "front": "w",
+    "style": "shop",
+    "panes": 0,
+    "confidence": "medium",
+    "evidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: brick, flat roof with a pale edge; 2025 aerial photograph (MassGIS). Shop windows, boards and awnings are typical, not copied"
+   }
+  },
+  "214110805": {
+   "name": null,
+   "nameEvidence": null,
+   "wall": "brickWall",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: brick, flat roof with a pale edge; 2025 aerial photograph (MassGIS). Shop windows, boards and awnings are typical, not copied",
+   "look": {
+    "storeys": 3,
+    "roof": "flat",
+    "roofColour": "#8d8f99",
+    "wallColour": "#963f3a",
+    "trimColour": "#ddd6c6",
+    "features": [],
+    "front": "w",
+    "style": "shop",
+    "panes": 0,
+    "confidence": "medium",
+    "evidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: brick, flat roof with a pale edge; 2025 aerial photograph (MassGIS). Shop windows, boards and awnings are typical, not copied"
+   }
+  },
+  "214110939": {
+   "name": null,
+   "nameEvidence": null,
+   "wall": "clapboard",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: white gabled house; 2025 aerial photograph (MassGIS)",
+   "look": {
+    "storeys": 2,
+    "roof": null,
+    "roofColour": "#8d8f99",
+    "wallColour": "#ece8dc",
+    "trimColour": "#f0ede5",
+    "features": [],
+    "style": "house",
+    "panes": 0,
+    "front": "e",
+    "shutters": false,
+    "confidence": "medium",
+    "evidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: white gabled house; 2025 aerial photograph (MassGIS)"
+   }
+  },
+  "214110935": {
+   "name": null,
+   "nameEvidence": null,
+   "wall": "clapboard",
+   "wallEvidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: white gabled house; 2025 aerial photograph (MassGIS)",
+   "look": {
+    "storeys": 2,
+    "roof": null,
+    "roofColour": "#8d8f99",
+    "wallColour": "#ece8dc",
+    "trimColour": "#f0ede5",
+    "features": [],
+    "style": "house",
+    "panes": 0,
+    "front": "w",
+    "shutters": false,
+    "confidence": "medium",
+    "evidence": "college map drawing (https://map.williams.edu/?id=640), enlarged and counted 2026-12-24: white gabled house; 2025 aerial photograph (MassGIS)"
    }
   }
  },
@@ -1909,5 +2346,281 @@
   "214110987": "Hardy House was demolished for the Davis Center (https://www.iberkshires.com/story/64363/).",
   "1026014848": "Towne Field House was demolished (https://www.iberkshires.com/story/73339/).",
   "214111073": "Chandler House, 26 Walden St: 8 m tall in the 2015 lidar, gone in the 2024 lidar, absent from MassGIS."
+ },
+ "gone": {
+  "214109415": "not there in the 2025 aerial photograph (MassGIS, 15 cm)",
+  "214111084": "not there in the 2025 aerial photograph (MassGIS, 15 cm)",
+  "214109673": "not there in the 2025 aerial photograph (MassGIS, 15 cm)",
+  "214109654": "not there in the 2025 aerial photograph (MassGIS, 15 cm)",
+  "214108969": "not there in the 2025 aerial photograph (MassGIS, 15 cm)",
+  "214111398": "not there in the 2025 aerial photograph (MassGIS, 15 cm)",
+  "214111397": "not there in the 2025 aerial photograph (MassGIS, 15 cm)",
+  "214108791": "not there in the 2025 aerial photograph (MassGIS, 15 cm)",
+  "214108757": "not there in the 2025 aerial photograph (MassGIS, 15 cm)",
+  "214108798": "not there in the 2025 aerial photograph (MassGIS, 15 cm)",
+  "214111581": "not there in the 2025 aerial photograph (MassGIS, 15 cm)",
+  "214111570": "not there in the 2025 aerial photograph (MassGIS, 15 cm)",
+  "214109548": "not there in the 2025 aerial photograph (MassGIS, 15 cm)",
+  "214110951": "not there in the 2025 aerial photograph (MassGIS, 15 cm)",
+  "214109499": "not there in the 2025 aerial photograph (MassGIS, 15 cm)",
+  "214111642": "not there in the 2025 aerial photograph (MassGIS, 15 cm)",
+  "214111373": "Lambert House, 80 Hoxsey Street: standing in the 2024 lidar, a bare lot in the 2025 aerial photograph",
+  "214110306": "not there in the 2025 aerial photograph (MassGIS, 15 cm)",
+  "214110308": "not there in the 2025 aerial photograph (MassGIS, 15 cm)",
+  "214109943": "not there in the 2025 aerial photograph (MassGIS, 15 cm)",
+  "214110468": "not there in the 2025 aerial photograph (MassGIS, 15 cm)",
+  "214110486": "not there in the 2025 aerial photograph (MassGIS, 15 cm)",
+  "214110501": "not there in the 2025 aerial photograph (MassGIS, 15 cm)",
+  "214110483": "not there in the 2025 aerial photograph (MassGIS, 15 cm)",
+  "m59718_942128": "not there in the 2025 aerial photograph (MassGIS, 15 cm)",
+  "m60371_942174": "not there in the 2025 aerial photograph (MassGIS, 15 cm)",
+  "m60750_941927": "not there in the 2025 aerial photograph (MassGIS, 15 cm)",
+  "m60597_940902": "not there in the 2025 aerial photograph (MassGIS, 15 cm)",
+  "m61239_942275": "not there in the 2025 aerial photograph (MassGIS, 15 cm)",
+  "m61135_942710": "not there in the 2025 aerial photograph (MassGIS, 15 cm)"
+ },
+ "built": {
+  "60357_942314": {
+   "height": 6.5,
+   "why": "in the 2025 aerial photograph and the 2018 MassGIS outlines, newer than the 2015 lidar that covers this spot; height is a guess"
+  },
+  "60381_942296": {
+   "height": 6.5,
+   "why": "in the 2025 aerial photograph and the 2018 MassGIS outlines, newer than the 2015 lidar that covers this spot; height is a guess"
+  },
+  "60169_942178": {
+   "height": 4.5,
+   "why": "in the 2025 aerial photograph and the 2018 MassGIS outlines, newer than the 2015 lidar that covers this spot; height is a guess"
+  }
+ },
+ "wings": {
+  "214111429": {
+   "why": "two-storey brick wing on the south side, in the 2025 aerial photograph, the lidar and the college map drawing, but in no outline",
+   "add": [
+    [
+     [
+      -361.2,
+      18.5
+     ],
+     [
+      -343.6,
+      22.6
+     ],
+     [
+      -345.6,
+      34.2
+     ],
+     [
+      -363.4,
+      29.6
+     ]
+    ]
+   ]
+  },
+  "214110838": {
+   "why": "two low wings at the east end, in the 2025 aerial photograph and the lidar",
+   "add": [
+    [
+     [
+      -50.9,
+      311.3
+     ],
+     [
+      -42.5,
+      313.1
+     ],
+     [
+      -44.4,
+      321.8
+     ],
+     [
+      -52.6,
+      319.5
+     ]
+    ],
+    [
+     [
+      -55.3,
+      325
+     ],
+     [
+      -42.5,
+      328
+     ],
+     [
+      -44.8,
+      336
+     ],
+     [
+      -56.8,
+      333.8
+     ]
+    ]
+   ]
+  }
+ },
+ "added": {
+  "weston-stand": {
+   "name": null,
+   "why": "grandstand and press box beside the football field, in the 2025 aerial photograph and the lidar",
+   "outline": [
+    [
+     -0.3,
+     495.7
+    ],
+    [
+     10.8,
+     498.4
+    ],
+    [
+     -6.7,
+     557.4
+    ],
+    [
+     -16.8,
+     555.2
+    ],
+    [
+     -12.6,
+     538.8
+    ],
+    [
+     -17.7,
+     537.2
+    ],
+    [
+     -8.8,
+     508.5
+    ],
+    [
+     -4.1,
+     509.8
+    ]
+   ],
+   "wall": "concrete",
+   "look": {
+    "storeys": 1,
+    "roof": null,
+    "roofColour": "#c9cac8",
+    "wallColour": "#b9b8b2",
+    "trimColour": "#d8d8d4",
+    "features": [
+     "stand"
+    ],
+    "style": "plain",
+    "confidence": "medium",
+    "evidence": "2025 aerial photograph (MassGIS) and lidar 2024: sloping rows of seats with a press box behind"
+   }
+  }
+ },
+ "angled": {
+  "842953688": {
+   "why": "this wing stands at an angle to the rest, so its roof is fitted by itself",
+   "wing": [
+    [
+     -144.3,
+     468.0
+    ],
+    [
+     -121.5,
+     484
+    ],
+    [
+     -134,
+     501.5
+    ],
+    [
+     -156.5,
+     484.9
+    ]
+   ]
+  },
+  "214111730": {
+   "why": "this wing stands at an angle to the rest, so its roof is fitted by itself",
+   "wing": [
+    [
+     -567,
+     -20.6
+    ],
+    [
+     -560.5,
+     -12
+    ],
+    [
+     -560.6,
+     -5
+    ],
+    [
+     -568.4,
+     6
+    ],
+    [
+     -575,
+     11
+    ],
+    [
+     -582,
+     0
+    ],
+    [
+     -573,
+     -13
+    ]
+   ]
+  },
+  "842953684": {
+   "why": "this wing stands at an angle to the rest, so its roof is fitted by itself",
+   "wing": [
+    [
+     -403.4,
+     190.9
+    ],
+    [
+     -398.6,
+     194.2
+    ],
+    [
+     -395.4,
+     193
+    ],
+    [
+     -379.9,
+     202.4
+    ],
+    [
+     -385.8,
+     213.2
+    ],
+    [
+     -411,
+     206
+    ]
+   ]
+  },
+  "1073446338": {
+   "why": "this wing stands at an angle to the rest, so its roof is fitted by itself",
+   "wing": [
+    [
+     -572.3,
+     26.5
+    ],
+    [
+     -569,
+     30
+    ],
+    [
+     -569.5,
+     49.6
+    ],
+    [
+     -602,
+     34
+    ],
+    [
+     -594,
+     19.4
+    ]
+   ]
+  }
  }
 }

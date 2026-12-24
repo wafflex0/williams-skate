@@ -163,6 +163,7 @@ def main():
     builds = [b for b in B['buildings'] if area.contains(shapely.Point(E0 + b['x'], N0 - b['z']))]
     foot = [Polygon([(E0 + x, N0 - z) for x, z in b['outline']]).buffer(0) for b in builds]
     polys, ways, steps, stats = surfaces.build(osm, area, foot)
+    before = stats.pop('before')
     print(stats, {k: round(sum(p.area for p in v)) for k, v in polys.items()}, round(time.time() - t0))
     dem = np.load(os.path.join(CACHE, 'dem.npy'))
     pave = [p for k in ('asphalt', 'concrete', 'brickPaving', 'curb', 'track', 'court', 'courtInner') for p in polys.get(k, [])]
@@ -183,7 +184,8 @@ def main():
     print('ground', round(time.time() - t0), 'one-cell squares', round(np.mean([f.mean() for f in flat.values()]), 2))
     err = accuracy(G, dem, area, foot)
     by_kind = {KINDS.index(k): shapely.MultiPolygon(v) for k, v in polys.items() if v}
-    tr = trees.find(area, foot, unary_union(pave), np.kron(dem, np.ones((2, 2), 'f4')))
+    # Trees are sought beside the paving of the older sources: the game itself moves or trims those that stand in the way of the new.
+    tr = trees.find(area, foot, before, np.kron(dem, np.ones((2, 2), 'f4')))
     ty = G.interp(G.low, tr[:, 0], tr[:, 1])
     print('trees', len(tr), 'conifer', int(tr[:, 4].sum()))
 
