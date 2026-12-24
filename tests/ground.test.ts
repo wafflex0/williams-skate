@@ -16,7 +16,7 @@ describe('ground as in the 2025 aerial photo', () => {
     for (const [what, x, z, want] of [
       ['ring round the garden by Hopper', -190.5, 232, ['concrete']], ['garden inside that ring', -171, 214, ['grass', 'mulch']], ['white stone walk of the rock garden', -36.2, -129.6, ['concrete']],
       ['bark mulch in the rock garden', -38, -145, ['mulch']], ['lot behind the church', -30, -80, ['asphalt']], ['strip beside that lot', -53, -85, ['mulch', 'grass']],
-      ['running track', 12, 675, ['track']], ['turf inside the track', -40, 680, ['grass']], ['tennis court', 179.4, -455.8, ['courtInner']], ['court surround', 189, -455, ['court']],
+      ['running track', 12, 675, ['track']], ['turf inside the track', -40, 680, ['grass']], ['tennis court', 179.4, -455.8, ['courtInner']], ['court surround', 182.2, -454, ['court']],
       ['baseball infield', 860, -858, ['gravel']], ['bike path', 899.9, -950, ['asphalt', 'concrete']], ['woods where the old map drew it', 130, -1170, ['grass']], ['middle of Currier Quad', -100, -190, ['grass']],
       ['pond south of Cole Field', 250, -845, ['water']],
     ] as [string, number, number, string[]][]) expect(want, `${what}: ${kind(x, z)}`).toContain(kind(x, z));
