@@ -352,7 +352,7 @@ export class Animator {
       const b = -s.balance * m;
       if (s.slide) fore = b * 0.30; else to = b * 0.32;
     }
-    if (s.mode === 'ground' && s.braking && s.speed > 0.3) fore = 0.13 * s.dir;
+    if (s.mode === 'ground' && s.braking && s.speed > 0.3) fore = (0.12 + 0.012 * Math.min(s.speed, 12)) * s.dir;
     if (dt > 0) { this.leanS.step(to, dt); this.leanZ.step(fore, dt); }
     const l = this.leanS.x + Math.sin(this.time * 1.31) * 0.008;
     this.lean.setFromAxisAngle(Z, l).multiply(q0.setFromAxisAngle(X, this.leanZ.x));

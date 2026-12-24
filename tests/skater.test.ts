@@ -54,9 +54,9 @@ describe('rolling', () => {
   });
   it('coasts, brakes to a stop, and stays stopped', () => {
     const s = at(-20, 0, 30, 6);
-    run(s, 2);
-    expect(s.speed).toBeGreaterThan(4.8);
-    run(s, 2, { brake: true });
+    run(s, 0.4);
+    expect(s.speed).toBeGreaterThan(5.7);
+    run(s, 1.4, { brake: true });
     expect(s.speed).toBeLessThan(0.01);
   });
   it('steers left without losing much speed', () => {
@@ -105,11 +105,13 @@ describe('feel', () => {
     expect(stray).toBeLessThan(1e-6);
     expect(pushes).toBe(3);
   });
-  it('coasts a long way on smooth ground', () => {
+  it('rolls some way on smooth ground, then comes to rest', () => {
     const s = at(-20, 0, 38, 5.5);
-    run(s, 10);
-    expect(38 - s.pos.z).toBeGreaterThan(38);
-    expect(s.speed).toBeGreaterThan(2.5);
+    run(s, 2);
+    expect(s.speed).toBeGreaterThan(3.5);
+    run(s, 8);
+    expect(38 - s.pos.z).toBeGreaterThan(14);
+    expect(s.speed).toBeLessThan(0.05);
   });
   it('turns wider the faster he goes, and reacts within a tenth of a second', () => {
     const radius = (v: number) => {

@@ -9,7 +9,11 @@ export const tuning = {
   pushSweep: 0.62,       // how far the foot stays on the ground
   cruiseHigh: 5.75,      // held push: glide above this ...
   cruiseLow: 5.1,        // ... and push again below this
-  brake: 4.6,
+  brake: 4.6,            // shoe on the ground, or board thrown sideways: 12 mph to nothing in a second ...
+  brakeSpeed: 0.32,      // ... and harder the faster he goes: 28 mph in two
+  coast: 0.92,           // slowing down when he does nothing at all, fades in from ...
+  coastAfter: 0.4,       // ... this long to twice as long, and later after landing
+  coastLanding: 1.2,
   airDrag: 0.0045,
   carveDrag: 0.035,
   sideGrip: 14,
