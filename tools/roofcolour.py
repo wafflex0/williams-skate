@@ -65,8 +65,9 @@ class Roofs:
         """{'c': '#rrggbb', 'm': kind} of one roof part, or {} if it cannot be seen."""
         x, y = poly.centroid.x, poly.centroid.y
         if self.photo is None:
-            near = [k for k in self.known.get(wid, []) if (k[0] - x + E0) ** 2 + (N0 - k[1] - y) ** 2 < 9]
-            return dict(c=near[0][2], m=near[0][3]) if near else {}
+            far = lambda k: (k[0] - x + E0) ** 2 + (N0 - k[1] - y) ** 2
+            near = min(self.known.get(wid, []), key=far, default=None)
+            return dict(c=near[2], m=near[3]) if near and far(near) < 9 else {}
         for d in (-1.3, -.7, -.3):  # tall roofs lean a metre or so in the photograph
             q = poly.buffer(d)
             if q.area > 6:
