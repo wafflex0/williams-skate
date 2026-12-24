@@ -56,6 +56,7 @@ The Rocketbox avatars are generic people, not portraits of anyone at the college
 |---|---|---|
 | Roads, paths, outlines, names | OpenStreetMap contributors, https://www.openstreetmap.org/copyright | ODbL 1.0. The game shows "Map data © OpenStreetMap contributors"; data made from it stays under ODbL |
 | Ground heights, building heights, trees | USGS 3D Elevation Program, https://www.usgs.gov/3d-elevation-program | Public domain; credit USGS |
+| Roof colours, only as numbers | MassGIS 2025 aerial photograph, 15 cm | Public; credit MassGIS |
 | Building outlines cross-check | MassGIS, https://www.mass.gov/orgs/massgis-bureau-of-geographic-information | Public; credit MassGIS |
 | Curb lines, walk edges, field lines, steps, retaining walls | Campus Basemap Template, a PDF supplied by the owner | **Private use only.** In `tools/raw/basemap_surfaces.json.gz` and `tools/raw/steps.json.gz`, and in the game data built from them. Remove before sharing: see docs/MAP_REPORT.md |
 | Building names, materials, colours | Pages listed for each building in `tools/campus_buildings.json` | Facts only; no pictures or drawings copied |

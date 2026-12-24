@@ -30,7 +30,7 @@ describe('ordinary buildings', () => {
           const [x, y, z] = g.positions.slice(i, i + 3), [nx, , nz] = g.normals.slice(i, i + 3);
           const on = b.parts.some((q) => inside(q.p, x - nx * 0.3, z - nz * 0.3) && roofAt(q, x - nx * 0.3, z - nz * 0.3) > y - 0.25);
           const free = !b.parts.some((q) => inside(q.p, x + nx * 0.1, z + nz * 0.1) && roofAt(q, x + nx * 0.1, z + nz * 0.1) > y + 0.3 && // porches are open
-            roofAt(q, x + nx * 0.1, z + nz * 0.1) > b.ground + 5.1);
+            roofAt(q, x + nx * 0.1, z + nz * 0.1) > b.ground + (b.look?.porch === 'open' ? 6.5 : 5.1));
           if ((!on && !dormers) || (!free && !dormers) || y < ground.heightAt(x + nx * 0.2, z + nz * 0.2) - 0.05) bad.push(`${b.id} ${b.name} ${kind} ${[x, y - b.ground, z].map((v) => v.toFixed(1))} ${on} ${free}`);
         }
       }

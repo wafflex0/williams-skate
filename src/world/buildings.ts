@@ -143,7 +143,7 @@ export function addBuilding(out: BuildingMeshes, d: BuildingData, ground: Campus
   const base = d.base - 0.6, near = !out.far;
   const c = palette(d), look = d.look, words = look?.features.join(', ') ?? '';
   const paint = (kind: WorldKind, hex: string) => { const b = out.get(kind); b.tint = linear(hex); return b; };
-  // Pale concrete buildings share the stone wall, painted: plain `concrete` belongs to the ground.
+  // Pale concrete is a painted material of its own: plain `concrete` belongs to the ground.
   const trim = paint('trim', c.trim), glass = out.get('glass'), sash = out.get('sash');
   const style = styleOf(d), size = rhythms[style], brick = d.wall === 'brickWall', seed = Math.abs(Math.round(d.x * 3 + d.z * 5));
   const pointed = /pointed windows/.test(words);
@@ -153,7 +153,7 @@ export function addBuilding(out: BuildingMeshes, d: BuildingData, ground: Campus
   const liftOf = (q: RoofPart) => (isFlat(q) && area(q.p) > 40 && style !== 'house' ? PARAPET : 0);
   const main = parts.reduce((m, q) => (area(q.p) * (eaveOf(q) - d.ground) > area(m.p) * (eaveOf(m) - d.ground) ? q : m));
   const eave = eaveOf(main) - d.ground;
-  const porches = new Set(style === 'house' && look?.porch !== 'none' ? parts.filter((q) => q !== main && porchLike(q)) : []);
+  const porches = new Set((style === 'house' && look?.porch !== 'none') || look?.porch === 'open' ? parts.filter((q) => q !== main && porchLike(q)) : []);
   const solid = parts.filter((q) => !porches.has(q));
 
   // Storeys: as many as known, or as many as fit under the eaves of the main part.
@@ -166,7 +166,7 @@ export function addBuilding(out: BuildingMeshes, d: BuildingData, ground: Campus
   const sill = Math.min(size.sill, floor - h - 0.3);
 
   /** Wings may have walls of their own. */
-  const wallsOf = (q: RoofPart) => { const k = look?.also?.find((a) => Math.hypot(q.o[0] - a.at[0], q.o[1] - a.at[1]) < a.r); return k ? paint(k.wall, k.wallColour) : paint(d.wall === 'concrete' || d.wall === 'glass' ? 'stoneWall' : d.wall, c.wall); };
+  const wallsOf = (q: RoofPart) => { const k = look?.also?.find((a) => Math.hypot(q.o[0] - a.at[0], q.o[1] - a.at[1]) < a.r); return k ? paint(k.wall, k.wallColour) : paint(d.wall === 'concrete' || d.wall === 'glass' ? 'boardConcrete' : d.wall, c.wall); };
 
   const facades = outside();
   if (near && d.area > 45 && style !== 'drum') entrances();
@@ -199,7 +199,8 @@ export function addBuilding(out: BuildingMeshes, d: BuildingData, ground: Campus
 
   /** Low, narrow and leaning on the house: a porch. */
   function porchLike(q: RoofPart): boolean {
-    const top = eaveOf(q) - d.ground;
+    const top = eaveOf(q) - d.ground, known = look?.porch === 'open';
+    if (known && top > 2.1 && top < 5.4 && eave > top + 0.9 && area(q.p) < 90 && q.p.every((p) => roofAt(q, ...p) < d.ground + 6.4)) return true;
     if (top > 4.4 || top < 2.1 || eave < top + 0.9 || area(q.p) > 75 || q.p.some((p) => roofAt(q, ...p) > d.ground + 5.1)) return false;
     const long = Math.max(...q.p.map((a, i) => { const b = q.p[(i + 1) % q.p.length]; return Math.hypot(b[0] - a[0], b[1] - a[1]); }));
     if (area(q.p) / long > 3.7) return false;
@@ -323,7 +324,12 @@ export function addBuilding(out: BuildingMeshes, d: BuildingData, ground: Campus
         const p = on(f, s, 0.3);
         if (y < ground.heightAt(...p) + 0.35) return;
         if (f.doors.some((q) => Math.abs(q.s - s) < w / 2 + q.half + 0.3 && y < q.y + 3 && y + h > q.y - 1.2)) return;
-        if (fits(f, s, w / 2 + size.frame, y - 0.12, y + h + (pointed ? 1.1 : 0.1))) pane(f, s, y, w, h, k < 2);
+        const free = (v: number) => fits(f, s, w / 2 + size.frame, v - 0.12, v + h + (pointed ? 1.1 : 0.1));
+        if (free(y)) return pane(f, s, y, w, h, k < 2);
+        // Above a porch or a lower wing the sills sit on its roof.
+        if (k < 1 || pointed) return;
+        const roofs = [...porches].filter((r) => inside(r.p, ...on(f, s, 0.35))).map((r) => roofAt(r, ...on(f, s, 0.35))), up = Math.max(wallAt(f, s)?.low ?? 0, ...roofs) + 0.3;
+        if (up > y && up < y + 1.1 && free(up)) pane(f, s, up, w, h, k < 2);
       });
     }
   }
@@ -433,7 +439,7 @@ export function addBuilding(out: BuildingMeshes, d: BuildingData, ground: Campus
   function entrances() {
     if (/decks/.test(words) || style === 'plain' && d.area < 60) return;
     let best = 30, pick: [Facade, number] | null = null;
-    const usable = (f: Facade, s: number) => { const p = on(f, s, 0.4), y = ground.heightAt(...p), q = wallAt(f, s); const t = threshold(y); return !!q && q.open && Math.abs(y - d.ground) < 3.4 && fits(f, s, 0.75, t, t + 2.65); };
+    const usable = (f: Facade, s: number) => { const p = on(f, s, 0.4), y = ground.heightAt(...p), q = wallAt(f, s); const t = threshold(y); return !!q && q.open && Math.abs(y - d.ground) < 4.6 && fits(f, s, 0.75, t, t + 2.65); };
     for (const f of facades) {
       if (f.len < 2.6 || look?.front && !faces(f)) continue;
       const spots = bays(f);
@@ -707,12 +713,12 @@ function onRoof(out: BuildingMeshes, d: BuildingData, c: { wall: string; roof: s
     const hex = /red dome/.test(words) ? '#b3402c' : '#8d9a94';
     lathe(put('slateRoof', hex), x, z, [0, 0.25, 0.5, 0.75, 0.93, 1].map((t): P => [r * Math.sqrt(1 - t * t), y + rise * (0.35 + 0.65 * t)]), 14, 0);
   }
-  const brick = put('brickWall', /red chimney/.test(words) || d.wall !== 'brickWall' ? '#934a3a' : c.wall);
+  const brick = put('brickWall', /red chimney/.test(words) || d.wall !== 'brickWall' || linear(c.wall)[1] > 0.2 ? '#934a3a' : c.wall);
   const flat = d.roof === 'flat';
   for (const [x, z, w, top, rise] of left.slice(0, flat ? 8 : 4)) {
     const host = d.parts.find((q) => inside(q.p, x, z));
-    if (flat && rise > 1 && rise < 7) lathe(put('flatRoof', '#a9aaa8'), x, z, [[w * 0.62, top - rise - 0.3], [w * 0.62, top], [0, top]], 4, long + Math.PI / 4);
-    else if (!flat && w < 2.6 && rise < 5) {
+    if (host && (d.wall !== 'clapboard' || (flat && d.area > 300)) && Math.abs(area(host.p)) > 40 && host.h.every((h) => Math.hypot(h[0], h[1]) < FLAT) && w > 1.2 && rise > 0.8 && rise < 7 && (flat || !/dormers/.test(words)) && !(w < 2.4 && /chimney/.test(words))) lathe(put('flatRoof', '#a9aaa8'), x, z, [[w * 0.62, top - rise - 0.3], [w * 0.62, top], [0, top]], 4, long + Math.PI / 4);
+    else if ((!flat || /chimney/.test(words)) && w < 2.6 && rise < 5) {
       // What does not reach the ridge is a dormer or a branch, unless chimneys are known to be there.
       if (host && !/chimney/.test(words) && top < peak(host) - 0.3) continue;
       const r = Math.min(0.85, Math.max(0.55, w * 0.42));

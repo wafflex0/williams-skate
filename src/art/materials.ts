@@ -462,7 +462,7 @@ const PANES = '#include <lights_fragment_end>\nif (roughnessFactor < 0.3) reflec
 
 /**
  * Panes of an ordinary window in one quad: sash bars, a room behind, and blinds let down to different heights.
- * UVs in metres from the middle of the window. 100 added to u gives six panes over six, 200 small leaded panes, 300 none.
+ * UVs in metres from the middle of the window. 100 added to u gives six panes over six, 200 three lights under a transom, 300 none.
  */
 export function sashWindow(): THREE.MeshStandardMaterial {
   const key = 'sash', old = cache.get(key);
@@ -479,7 +479,7 @@ export function sashWindow(): THREE.MeshStandardMaterial {
         vec2 wUv = vec2(vArtUv.x - panes * 100.0, vArtUv.y);
         vec2 e = abs(wUv), fw = max(fwidth(vArtUv), vec2(1e-4));
         if (panes > 2.5) e = vec2(9.0);
-        else if (panes > 1.5) e = abs(fract(wUv / vec2(0.28, 0.4)) - 0.5) * vec2(0.28, 0.4);
+        else if (panes > 1.5) e = vec2(abs(e.x - 0.28), abs(wUv.y - 0.28));
         else if (panes > 0.5) e = vec2(abs(e.x - 0.17), min(e.y, abs(e.y - 0.42) + 0.008));
         float line = max(1.0 - smoothstep(0.018, 0.018 + fw.x, e.x), 1.0 - smoothstep(0.026, 0.026 + fw.y, e.y));
         sashBar = line * min(1.0, 0.03 / max(fw.x, fw.y));

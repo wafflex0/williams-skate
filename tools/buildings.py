@@ -252,13 +252,20 @@ def spikes(poly, parts, x, y, z):
 
 
 def work(job):
-    poly, x, y, z, made = job
-    key = hashlib.md5(poly.wkb + z.tobytes() + bytes([made]) + open(os.path.join(HERE, 'roofs.py'), 'rb').read()).hexdigest()
+    poly, x, y, z, made, wing = job
+    key = hashlib.md5(poly.wkb + z.tobytes() + bytes([made]) + (wing.wkb if wing else b'') + open(os.path.join(HERE, 'roofs.py'), 'rb').read()).hexdigest()
     path = os.path.join(CACHE, 'fits', key)
     if os.path.exists(path):
         fit = pickle.load(open(path, 'rb'))
     else:
         fit = fitted(poly, x, y, z, made)
+        if wing:
+            parts = []
+            for g in (poly.intersection(wing), poly.difference(wing.buffer(.01))):
+                g = max(getattr(g, 'geoms', [g]), key=lambda k: k.area)
+                m = shapely.contains_xy(g, x, y)
+                parts += fitted(g, x[m], y[m], z[m])[0]
+            fit = (parts, *fit[1:])
         os.makedirs(os.path.dirname(path), exist_ok=True)
         pickle.dump(fit, open(path, 'wb'))
     return (*fit, spikes(poly, fit[0], x, y, z))
@@ -405,7 +412,7 @@ def build(area, osm=None):
             x, y, z = x[m], y[m], z[m]
         b.update(n=len(z), src='lidar 2024' if len(n) and n.mean() > .5 else 'lidar 2015')
         good = not b.get('late') and f1 is not None and f1 > 0.5 and len(z) >= max(8, q.area * .3)
-        jobs.append((b, (q, x, y, z, made) if good else None))
+        jobs.append((b, (q, x, y, z, made, Polygon([(E0 + a, N0 - c) for a, c in ident['angled'][b['id']]['wing']]) if b['id'] in ident['angled'] else None) if good else None))
     with ProcessPoolExecutor(3) as ex:
         fits = iter(list(ex.map(work, [j for _, j in jobs if j], chunksize=4)))
     out = []

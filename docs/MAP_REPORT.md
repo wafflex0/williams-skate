@@ -270,6 +270,8 @@ Ground steeper than soil normally stands, with no wall drawn in any source. The 
 
 Outlines are true positions fitted to the lidar one by one; checked distances between well-known buildings are within 5 m, not better. Wall material has evidence for 74 of 144 college buildings; the rest are guesses. Doors are guesses too (the wall nearest a path), and portico sizes are not measured. Windows are generic.
 
+Later pass over the ordinary buildings: roof colours come from the 2025 aerial photograph (tools/roofcolour.py), single walls were moved to where the lidar roof ends, tree crowns were taken off roofs, buildings that are gone in the photograph were removed and newer wings added. The hand decisions, each with its reason, are in tools/campus_buildings.json: `gone`, `built`, `wings`, `angled`, `added`, and `look` for college buildings. Half of all ordinary buildings lie within 0.11 m of the lidar, 95% within 0.24 m (median over the roof). House wall colours in town, shutters, shop windows and awnings are typical, not known.
+
 | Landmark | x, z | Roof top, m | With chimneys and spires, m | Height from | Identified by |
 |---|---|---|---|---|---|
 | Thompson Memorial Chapel | 78, 10 | 37.7 | 37.7 | lidar 2024 | college map label |

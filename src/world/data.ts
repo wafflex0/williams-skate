@@ -27,7 +27,7 @@ export interface Look {
   bays?: number;
   /** Width and height of an ordinary window, metres. */
   window?: [number, number];
-  /** Panes: 0 two over two, 1 six over six, 2 small leaded, 3 none. */
+  /** Panes: 0 two over two, 1 six over six, 2 three lights with a transom, 3 none. */
   panes?: 0 | 1 | 2 | 3;
   shutters?: boolean;
   /** The side the main entrance is on, and how many entrances it has. */

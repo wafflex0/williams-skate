@@ -2512,5 +2512,115 @@
     "evidence": "2025 aerial photograph (MassGIS) and lidar 2024: sloping rows of seats with a press box behind"
    }
   }
+ },
+ "angled": {
+  "842953688": {
+   "why": "this wing stands at an angle to the rest, so its roof is fitted by itself",
+   "wing": [
+    [
+     -144.3,
+     468.0
+    ],
+    [
+     -121.5,
+     484
+    ],
+    [
+     -134,
+     501.5
+    ],
+    [
+     -156.5,
+     484.9
+    ]
+   ]
+  },
+  "214111730": {
+   "why": "this wing stands at an angle to the rest, so its roof is fitted by itself",
+   "wing": [
+    [
+     -567,
+     -20.6
+    ],
+    [
+     -560.5,
+     -12
+    ],
+    [
+     -560.6,
+     -5
+    ],
+    [
+     -568.4,
+     6
+    ],
+    [
+     -575,
+     11
+    ],
+    [
+     -582,
+     0
+    ],
+    [
+     -573,
+     -13
+    ]
+   ]
+  },
+  "842953684": {
+   "why": "this wing stands at an angle to the rest, so its roof is fitted by itself",
+   "wing": [
+    [
+     -403.4,
+     190.9
+    ],
+    [
+     -398.6,
+     194.2
+    ],
+    [
+     -395.4,
+     193
+    ],
+    [
+     -379.9,
+     202.4
+    ],
+    [
+     -385.8,
+     213.2
+    ],
+    [
+     -411,
+     206
+    ]
+   ]
+  },
+  "1073446338": {
+   "why": "this wing stands at an angle to the rest, so its roof is fitted by itself",
+   "wing": [
+    [
+     -572.3,
+     26.5
+    ],
+    [
+     -569,
+     30
+    ],
+    [
+     -569.5,
+     49.6
+    ],
+    [
+     -602,
+     34
+    ],
+    [
+     -594,
+     19.4
+    ]
+   ]
+  }
  }
 }
