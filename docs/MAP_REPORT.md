@@ -324,6 +324,8 @@ It is for private use. **Before sharing the game**, delete `tools/raw/basemap_su
   trees: [{ x, y, z, height, kind, rank }] } } }  // the "extraTree" class
 ```
 
+**Kept off the ways.** When the campus loads, `src/campus/clearance.ts` checks every tree and bush: nothing hangs lower than 3.2 m over paving or within 0.4 m of it, and no trunk stands on it. A tree in the way loses its low branches, gets a narrower crown, moves up to 2 m, or goes, in that order; big conifers over more than a third paving go at once. This follows changes of the paving by itself. `src/world/falseTrees.json` lists roof edges, masts and the flagpole that the lidar search took for trees. `src/world/objects.ts` holds marble blocks, stone eyes and lamp posts in their real places, with the evidence.
+
 Rank 1 is beside main paths and matters most; drop 3 first. Counts: 3,261 verge, 1,419 foundation, 539 extraTree, 229 bed, 48 hedge. It keeps clear of pavement, junctions, crossings, stairs with run-up and landing, walls, islands, sports fields and landmark fronts. Only hedges and tree trunks can be hit. Code gets it as `level.planting` and `level.extraTrees`.
 
 ## Drawing cost
