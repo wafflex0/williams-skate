@@ -98,5 +98,5 @@ it("shows the President's House from Main Street", () => {
   const yard = (t: { x: number; z: number }) => t.x > -158 && t.x < -140 && t.z > -14 && t.z < 0;
   const left = all.flatMap((t) => presidentsYard(t, height) ?? []);
   expect(left.filter(yard).length).toBe(2); // one tree on each side of the front path
-  expect(all.length - left.length).toBeLessThan(6);
+  expect(all.length - left.length).toBeLessThan(8);
 });

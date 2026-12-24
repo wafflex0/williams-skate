@@ -2,6 +2,7 @@ import { arched, archCurve, between, Elevation, GLASS, Kit, mat, quad, type Mat,
 import type { Landmark } from './types';
 
 const BOARDS = mat('clapboard', '#f3f0e8'), WHITE = mat('trim', '#f3f0e8'), SHUT = mat('trim', '#1d2726'), STONE = mat('trim', '#b9b4a8'), IRON = mat('trim', '#24272a');
+const YEW = mat('needle', '#26351f'), GROOVE = mat('trim', '#cdc9bd');
 const SLATE = mat('slateRoof', '#59626c'), REAR = mat('slateRoof', '#8b857c'), PALE = mat('flatRoof', '#e6e4df'), LEAD = mat('flatRoof', '#90959a'), PAVED = mat('flatRoof', '#c4b3a2'), BRICK = mat('brickWall', '#93604f');
 
 const FOOT = -2.6;
@@ -21,6 +22,7 @@ export const presidents: Landmark = {
     mainRoof(k);
     rearWing(k);
     lowWings(k);
+    shrubs(k);
     return k.finish();
   },
 };
@@ -65,19 +67,23 @@ function lattice(f: Elevation, c: number, y: number, w: number, h: number, loops
 function pilaster(f: Elevation, c: number) {
   const w = 0.46, y0 = 1.05, y1 = 7.12, k = f.kit;
   if (k.far) return f.bar(WHITE, c - w / 2, c + w / 2, 0.6, 8.0, 0, 0.12);
-  f.bar(WHITE, c - w / 2 - 0.07, c + w / 2 + 0.07, 0.4, y0 - 0.12, 0, 0.17);
-  f.bar(WHITE, c - w / 2 - 0.04, c + w / 2 + 0.04, y0 - 0.12, y0, 0, 0.15);
-  f.bar(WHITE, c - w / 2, c + w / 2, y0, y1, 0, 0.085);
-  small(k, () => { for (let i = 0; i < 7; i++) { const s = c - w / 2 + 0.017 + (i * (w - 0.034)) / 6; f.bar(WHITE, s - 0.017, s + 0.017, y0 + 0.1, y1 - 0.08, 0.085, 0.125); } f.bar(WHITE, c - w / 2, c + w / 2, y0, y0 + 0.1, 0.085, 0.125); f.bar(WHITE, c - w / 2, c + w / 2, y1 - 0.08, y1, 0.085, 0.125); });
-  f.bar(WHITE, c - w / 2 - 0.02, c + w / 2 + 0.02, y1, y1 + 0.14, 0, 0.14);
+  f.bar(WHITE, c - w / 2 - 0.07, c + w / 2 + 0.07, 0.4, y0 - 0.12, 0, 0.27);
+  f.bar(WHITE, c - w / 2 - 0.04, c + w / 2 + 0.04, y0 - 0.12, y0, 0, 0.25);
+  f.bar(WHITE, c - w / 2, c + w / 2, y0, y1, 0, 0.15);
+  small(k, () => {
+    f.sheet(GROOVE, quad(c - w / 2 + 0.02, y0 + 0.1, c + w / 2 - 0.02, y1 - 0.08), 0.152, []);
+    for (let i = 0; i < 6; i++) { const s = c - w / 2 + 0.019 + (i * (w - 0.038)) / 5; f.bar(WHITE, s - 0.019, s + 0.019, y0 + 0.1, y1 - 0.08, 0.15, 0.21); }
+    for (const y of [y0, y1 - 0.08]) f.bar(WHITE, c - w / 2, c + w / 2, y, y + 0.1, 0.15, 0.21);
+  });
+  f.bar(WHITE, c - w / 2 - 0.02, c + w / 2 + 0.02, y1, y1 + 0.14, 0, 0.23);
   for (const s of [-1, 1]) {
     const e = c + s * (w / 2 - 0.03), ring = (r: number): P[] => Array.from({ length: 10 }, (_, i): P => [e + r * Math.cos((i * Math.PI) / 5), y1 + 0.17 + r * Math.sin((i * Math.PI) / 5)]);
-    f.relief(WHITE, ring(0.1), 0, 0.17);
-    small(k, () => f.relief(WHITE, ring(0.045), 0.17, 0.2));
+    f.relief(WHITE, ring(0.1), 0, 0.26);
+    small(k, () => f.relief(WHITE, ring(0.045), 0.26, 0.29));
   }
-  f.bar(WHITE, c - w / 2 - 0.08, c + w / 2 + 0.08, y1 + 0.25, y1 + 0.32, 0, 0.19);
-  f.bar(WHITE, c - w / 2, c + w / 2, y1 + 0.32, 8.12, 0, 0.12);
-  small(k, () => f.relief(WHITE, [[c, 7.62], [c + 0.13, 7.77], [c, 7.92], [c - 0.13, 7.77]], 0.12, 0.14));
+  f.bar(WHITE, c - w / 2 - 0.08, c + w / 2 + 0.08, y1 + 0.25, y1 + 0.32, 0, 0.29);
+  f.bar(WHITE, c - w / 2, c + w / 2, y1 + 0.32, 8.3, 0, 0.21);
+  small(k, () => f.relief(WHITE, [[c, 7.62], [c + 0.13, 7.77], [c, 7.92], [c - 0.13, 7.77]], 0.21, 0.23));
 }
 
 /** Boards cut to look like corner stones, up both sides of a corner. */
@@ -101,7 +107,7 @@ function front(k: Kit) {
 }
 
 function doorway(k: Kit, f: Elevation, c: number) {
-  const holes = [lattice(f, c - 1.0, 2.05, 0.3, 1.85, 4), lattice(f, c + 1.0, 2.05, 0.3, 1.85, 4)], top = 3.6, half = 0.6, rise = 0.56;
+  const holes = [lattice(f, c - 1.0, 2.05, 0.34, 1.85, 4), lattice(f, c + 1.0, 2.05, 0.34, 1.85, 4)], top = 3.6, half = 0.6, rise = 0.56;
   // Louvred double doors under a fan-shaped light.
   if (k.far) { f.sheet(SHUT, quad(c - half, FLOOR, c + half, top), 0.06, []); f.sheet(GLASS, arched(c, 2 * half, top + 0.03, top + 0.03, rise, 'round', 3), 0.06, []); }
   else {
@@ -149,11 +155,11 @@ function doorway(k: Kit, f: Elevation, c: number) {
 function palladian(k: Kit, f: Elevation, c: number) {
   const y = 5.78, spring = 7.36, w = 0.84;
   f.sash(c, y, w, spring - y, { ...twelve, panes: [3, 4], head: 'round', rise: w / 2, casing: undefined });
-  for (const s of [-1, 1]) lattice(f, c + s * 0.84, y, 0.36, 1.24, 2);
+  for (const s of [-1, 1]) lattice(f, c + s * 0.83, y, 0.44, 1.24, 2);
   if (k.far) return;
   f.relief(WHITE, between(arched(c, w + 0.3, spring, spring, w / 2 + 0.15, 'round', 8), arched(c, w, spring, spring, w / 2, 'round', 8)), 0, 0.09);
   for (const s of [-1, 1]) {
-    for (const [q, r] of [[0.42, 0.66], [1.02, 1.2]]) { const a = c + s * q, b = c + s * r; f.bar(WHITE, Math.min(a, b), Math.max(a, b), y, 7.04, 0, 0.09); f.bar(WHITE, Math.min(a, b) - 0.03, Math.max(a, b) + 0.03, 6.95, 7.04, 0.09, 0.13); }
+    for (const [q, r] of [[0.44, 0.6], [1.06, 1.22]]) { const a = c + s * q, b = c + s * r; f.bar(WHITE, Math.min(a, b), Math.max(a, b), y, 7.04, 0, 0.05); f.bar(WHITE, Math.min(a, b) - 0.03, Math.max(a, b) + 0.03, 6.95, 7.04, 0.05, 0.09); }
     const a = c + s * 0.42, b = c + s * 1.24, p = Math.min(a, b), q = Math.max(a, b);
     f.bar(WHITE, p, q, 7.04, 7.3, 0, 0.11);
     f.mould(WHITE, p, q, [[0.1, 7.26], [0.15, 7.28], [0.21, 7.34], [0.22, 7.4], [0, 7.44]]);
@@ -162,9 +168,10 @@ function palladian(k: Kit, f: Elevation, c: number) {
   f.bar(WHITE, c - 1.3, c + 1.3, y - 0.12, y, 0, 0.17);
   f.bar(WHITE, c - 1.24, c + 1.24, 4.98, y - 0.12, 0, 0.05);
   f.bar(WHITE, c - 1.3, c + 1.3, 4.9, 4.98, 0, 0.1);
+  f.sheet(GROOVE, quad(c - 1.06, 4.98, c + 1.06, y - 0.12), 0.052, []);
   for (const [a, b] of [[-1.24, -1.06], [-0.6, -0.42], [0.42, 0.6], [1.06, 1.24]]) f.bar(WHITE, c + a, c + b, 4.98, y - 0.12, 0.05, 0.1);
   small(k, () => {
-    f.strip(WHITE, [[c - 0.36, 5.32], [c, 5.12], [c + 0.36, 5.32], [c, 5.52], [c - 0.36, 5.32], [c, 5.12]], 0.03, 0.05, 0.085);
+    f.strip(WHITE, [[c - 0.36, 5.32], [c, 5.12], [c + 0.36, 5.32], [c, 5.52], [c - 0.36, 5.32], [c, 5.12]], 0.045, 0.05, 0.1);
     f.relief(WHITE, Array.from({ length: 8 }, (_, i): P => [c + 0.07 * Math.cos((i * Math.PI) / 4), 5.32 + 0.07 * Math.sin((i * Math.PI) / 4)]), 0.05, 0.08);
     for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { const e = c + s * (0.67 + i * 0.08); f.bar(WHITE, e - 0.02, e + 0.02, 5.0, y - 0.14, 0.05, 0.1); }
   });
@@ -293,7 +300,7 @@ function rearWing(k: Kit) {
   k.poly(REAR, [[aw, CAP, b1], [aw, CAP, b0], [ae, CAP, b0], [ae, CAP, b1]], [0, 1, 0]);
   k.poly(REAR, [[aw - 1.5, west(aw - 1.5), b1], [aw, CAP, b1], [ae, CAP, b1], [ae + 1.5, east(ae + 1.5), b1]], [0, 0, 1]);
   const w = k.wall([RW, RN], [RW, N]), e = k.wall([RE, N], [RE, RN]), n = k.wall([RE, RN], [RW, RN]), L = w.length;
-  for (let i = 0; i < 7; i++) { const s = 1.6 + i * 2.55; pane(w, s, [5.35, 1.6], { hood: false, w: 0.9 }); if (s < 9) pane(w, s, [2.1, 1.7], { hood: false, w: 0.9 }); pane(e, L - s, [5.35, 1.6], { hood: false, w: 0.9 }); if (i < 4) pane(e, L - s, [1.6, 1.7], { hood: false, w: 0.9 }); }
+  for (let i = 0; i < 7; i++) { const s = 1.6 + i * 2.55; if (k.far && i % 2) continue; pane(w, s, [5.35, 1.6], { hood: false, w: 0.9 }); if (s < 9) pane(w, s, [2.1, 1.7], { hood: false, w: 0.9 }); pane(e, L - s, [5.35, 1.6], { hood: false, w: 0.9 }); if (i < 4) pane(e, L - s, [1.6, 1.7], { hood: false, w: 0.9 }); }
   for (const s of [2.2, 4.92, 7.65]) pane(n, s, [5.75, 1.45], { hood: false, w: 0.9 });
   pane(n, 4.92, [8.5, 1.3], { hood: false, w: 0.9, shutters: false });
   w.sheet(BOARDS, quad(0, FOOT, L, RY));
@@ -392,4 +399,10 @@ function lowWings(k: Kit) {
   bow.slice(1).forEach((q, i) => { const w = k.wall(bow[i], q); if (w.length > 1) w.sash(w.length / 2, 1.5, Math.min(1.0, w.length - 0.4), 2.3, { ...twelve, panes: [3, 4] }); w.sheet(WHITE, quad(0, FOOT, w.length, 4.6)); });
   k.poly(PALE, bow.map((p): V => [p[0], 4.6, p[1]]), [0, 1, 0]);
   k.block(bow, FOOT, 4.6);
+}
+
+/** Round evergreen shrubs at the two front corners. */
+function shrubs(k: Kit) {
+  for (const [a, b, r, h] of [[-2.3, 3.7, 1.45, 3.7], [-1.2, 2.9, 0.95, 2.5], [-3.0, 2.6, 0.95, 2.2], [16.3, 3.0, 1.35, 4.0], [15.5, 3.9, 0.9, 2.6], [17.2, 2.4, 0.9, 2.3]].filter((q) => !k.far || q[3] > 3)) k.mound(YEW, a, b, k.ground(a, b) - 0.1, r, h, 0.16);
+  for (const [a, b, h] of [[-2.2, 3.3, 2.6], [16.3, 3.1, 2.8]]) k.block([[a - 0.9, b - 0.9], [a - 0.9, b + 0.9], [a + 0.9, b + 0.9], [a + 0.9, b - 0.9]], -1, h);
 }
