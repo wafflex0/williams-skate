@@ -8,6 +8,9 @@ export interface RoofPart {
   p: [number, number][];
   /** Planes [slope x, slope z, height at centre]. The roof is the lowest of them. */
   h: [number, number, number][];
+  /** Roof colour and covering, measured in the 2025 aerial photograph. Missing where it could not be seen. */
+  c?: string;
+  m?: 'membrane' | 'tar' | 'shingle' | 'copper' | 'red' | 'metal';
 }
 export interface Look {
   storeys: number | null;
@@ -18,6 +21,21 @@ export interface Look {
   features: string[];
   confidence: 'high' | 'medium' | 'low';
   evidence: string;
+  /** How the walls are laid out. Worked out from the material and size where it is not given. */
+  style?: 'house' | 'dorm' | 'greylock' | 'modern' | 'shop' | 'stone' | 'drum' | 'plain';
+  /** Window bays along the longest walls. */
+  bays?: number;
+  /** Width and height of an ordinary window, metres. */
+  window?: [number, number];
+  /** Panes: 0 two over two, 1 six over six, 2 small leaded, 3 none. */
+  panes?: 0 | 1 | 2 | 3;
+  shutters?: boolean;
+  /** The side the main entrance is on, and how many entrances it has. */
+  front?: 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'nw';
+  doors?: number;
+  porch?: 'open' | 'none';
+  /** Wings with other walls: every roof part whose middle lies within `r` metres of `at`. */
+  also?: { at: [number, number]; r: number; wall: BuildingData['wall']; wallColour: string }[];
 }
 export interface BuildingData {
   id: string;

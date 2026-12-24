@@ -230,7 +230,29 @@ def extend(parts, foot, u, v, z):
     return parts
 
 
-def fit_building(poly, x, y, z, seed=1):
+def narrow(p):
+    r = np.array(p.minimum_rotated_rectangle.exterior.coords)
+    return np.hypot(*(r[1:3] - r[0:2]).T).min()
+
+
+def absorb(parts, small=7, thin=1.4):
+    """Give slivers to the neighbour they share most of their edge with. The search cuts a few off at eaves and trees."""
+    parts = list(parts)
+    while len(parts) > 1:
+        k = min((i for i, (p, _) in enumerate(parts) if p.area < small or narrow(p) < thin), key=lambda i: parts[i][0].area, default=None)
+        if k is None:
+            break
+        p, pl = parts.pop(k)
+        touch = sorted(((q.buffer(.05).intersection(p.exterior).length, i) for i, (q, _) in enumerate(parts)), reverse=True)
+        for shared, i in touch:
+            g = parts[i][0].buffer(.02, join_style=2).union(p.buffer(.02, join_style=2)).buffer(-.02, join_style=2)
+            if shared > .3 and g.geom_type == 'Polygon' and not g.interiors:
+                parts[i] = (g, parts[i][1])
+                break
+    return parts
+
+
+def fit_building(poly, x, y, z, seed=1, tidy=True):
     """Returns ([(polygon, planes)], median absolute error, share of points explained within 0.5 m)."""
     ang = axis_angle(poly)
     cx, cy = poly.centroid.x, poly.centroid.y
@@ -243,7 +265,7 @@ def fit_building(poly, x, y, z, seed=1):
     parts = merge_parts(parts, u, v, z)
     level = float(np.median(z))
     parts = [(p, pl or [(0, 0, level)]) for p, pl in parts]
-    parts = extend(parts, rot, u, v, z)
+    parts = extend(absorb(parts) if tidy else parts, rot, u, v, z)
     top = np.full(len(z), -np.inf)
     for p, pl in parts:
         m = shapely.contains_xy(p, u, v)

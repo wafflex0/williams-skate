@@ -462,7 +462,7 @@ const PANES = '#include <lights_fragment_end>\nif (roughnessFactor < 0.3) reflec
 
 /**
  * Panes of an ordinary window in one quad: sash bars, a room behind, and blinds let down to different heights.
- * UVs in metres from the middle of the window.
+ * UVs in metres from the middle of the window. 100 added to u gives six panes over six, 200 small leaded panes, 300 none.
  */
 export function sashWindow(): THREE.MeshStandardMaterial {
   const key = 'sash', old = cache.get(key);
@@ -475,10 +475,15 @@ export function sashWindow(): THREE.MeshStandardMaterial {
       .replace('#include <common>', `#include <common>
         varying vec3 vArtPos, vArtN; varying vec2 vArtUv; uniform sampler2D tNoise; float sashBar;`)
       .replace('#include <map_fragment>', `{
-        vec2 e = abs(vArtUv), fw = max(fwidth(vArtUv), vec2(1e-4));
+        float panes = floor(vArtUv.x / 100.0 + 0.5);
+        vec2 wUv = vec2(vArtUv.x - panes * 100.0, vArtUv.y);
+        vec2 e = abs(wUv), fw = max(fwidth(vArtUv), vec2(1e-4));
+        if (panes > 2.5) e = vec2(9.0);
+        else if (panes > 1.5) e = abs(fract(wUv / vec2(0.28, 0.4)) - 0.5) * vec2(0.28, 0.4);
+        else if (panes > 0.5) e = vec2(abs(e.x - 0.17), min(e.y, abs(e.y - 0.42) + 0.008));
         float line = max(1.0 - smoothstep(0.018, 0.018 + fw.x, e.x), 1.0 - smoothstep(0.026, 0.026 + fw.y, e.y));
         sashBar = line * min(1.0, 0.03 / max(fw.x, fw.y));
-        vec3 mid = vArtPos + normalize(vec3(vArtN.z, 0.0, -vArtN.x)) * vArtUv.x; mid.y -= vArtUv.y;   // same for the whole window
+        vec3 mid = vArtPos + normalize(vec3(vArtN.z, 0.0, -vArtN.x)) * wUv.x; mid.y -= wUv.y;   // same for the whole window
         float r = fract(sin(dot(floor(mid * 2.0 + 0.25), vec3(12.9, 78.2, 37.7))) * 43758.5453);
         float blind = smoothstep(0.0, fw.y + 0.01, vArtUv.y - (0.85 - r * 1.5)) * step(0.35, r);
         vec3 room = mix(vec3(0.012, 0.014, 0.016), vec3(0.030, 0.026, 0.020), r);
