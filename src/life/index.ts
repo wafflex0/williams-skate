@@ -46,6 +46,15 @@ export async function createLife(level: Level, scene: Scene, o: LifeOptions): Pr
   const traffic = new Traffic(roadGraph(campus, ground, walks), ground, stalls(campus, ground, blocks, walks));
   students.mayCross = (c) => traffic.clear(c);
   students.carAt = (x, y, z) => traffic.covering(x, y, z, true) !== null;
+  // Nobody jumps onto a parked car, or in front of one that is on its way.
+  students.carNear = (x, z) => {
+    for (const c of traffic.parked) if (Math.abs(c.x - x) < 4 && Math.abs(c.z - z) < 4) { const q = SHAPES[c.shape], s = Math.sin(c.yaw), k = Math.cos(c.yaw); if (Math.abs((x - c.x) * s + (z - c.z) * k) < q.length / 2 + 0.4 && Math.abs((x - c.x) * k - (z - c.z) * s) < q.width / 2 + 0.4) return true; }
+    for (const c of traffic.cars) if (c.alive && Math.abs(c.x - x) < 40 && Math.abs(c.z - z) < 40) {
+      const q = SHAPES[c.shape], s = Math.sin(c.yaw), k = Math.cos(c.yaw), ahead = (x - c.x) * s + (z - c.z) * k;
+      if (ahead > -q.length / 2 - 0.4 && ahead < q.length / 2 + 0.6 + c.v * 3 && Math.abs((x - c.x) * k - (z - c.z) * s) < q.width / 2 + 0.5) return true;
+    }
+    return false;
+  };
   const people = await PeopleView.load(), cars = new CarView();
   scene.add(people.group, cars.group);
   const view = new View(blocks);
