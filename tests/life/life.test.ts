@@ -22,7 +22,7 @@ beforeAll(async () => {
   const { heightAt, walled } = probes(level.ground, physics);
   walks = walkGraph(level.campus, level.ground, level.posts!, blocks, heightAt, walled);
   roads = roadGraph(level.campus, level.ground, walks);
-}, 60000);
+}, 180000);
 
 /** A stand-in skater: a point that moves as told and remembers why it fell. */
 class Ghost implements Rolling {

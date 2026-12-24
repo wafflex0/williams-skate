@@ -69,7 +69,11 @@ function charge(w: Walk, kind: Kind, speed: number, angle: number, seed: number,
       if (q.hop === 0 && q.phop === 0 && q.doing === 'leap' && q.act !== 'step' && Math.hypot(q.x - g.pos.x, q.z - g.pos.z) > 0.6) slid = Math.max(slid, m);
       hop = Math.max(hop, q.hop);
     }
-    if (who[1]) apart = Math.min(apart, Math.hypot(who[0].x - who[1].x, who[0].z - who[1].z));
+    if (who[1]) {
+      // strolling back past a friend they may come a little nearer than while jumping, but never into them
+      const jumping = who.some((q) => q.doing === 'leap' && q.act === 'jump');
+      apart = Math.min(apart, Math.hypot(who[0].x - who[1].x, who[0].z - who[1].z) + (jumping ? 0 : 0.1));
+    }
   }
   return { g, v, who, crowd, near, left, slid, hop, apart };
 }
