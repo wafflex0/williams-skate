@@ -19,9 +19,11 @@ export interface Hard {
 /** Everything one skates on, looked up on the map's half-metre grid, with the steps and porches of the landmark models. */
 export function hardGround(campus: CampusData, tiles: TileData[], ground: CampusGround, steps: (x: number, z: number) => boolean): Hard {
   const T = campus.tile, n = T / CELL, water = campus.kinds.indexOf('water'), by = new Map(tiles.map((t) => [t.tx * 1024 + t.tz, t.fine]));
+  let last = NaN, f: Uint8Array | undefined; // neighbours are asked for one after the other
   return {
     at(x, z) {
-      const tx = Math.floor(x / T), tz = Math.floor(z / T), f = by.get(tx * 1024 + tz);
+      const tx = Math.floor(x / T), tz = Math.floor(z / T), key = tx * 1024 + tz;
+      if (key !== last) { last = key; f = by.get(key); }
       if (!f) return false;
       const k = f[Math.floor((z - tz * T) / CELL) * n + Math.floor((x - tx * T) / CELL)];
       return (k > 0 && k !== water) || steps(x, z);
@@ -35,7 +37,7 @@ function cells(hard: Hard, x: number, z: number, r: number): Near[] {
   const out: Near[] = [];
   for (let j = Math.floor((z - r) / CELL); j * CELL <= z + r; j++) for (let i = Math.floor((x - r) / CELL); i * CELL <= x + r; i++) {
     const px = (i + 0.5) * CELL, pz = (j + 0.5) * CELL;
-    if (Math.hypot(px - x, pz - z) < r && hard.at(px, pz)) out.push({ x: px, z: pz, y: hard.heightAt(px, pz) });
+    if ((px - x) ** 2 + (pz - z) ** 2 < r * r && hard.at(px, pz)) out.push({ x: px, z: pz, y: hard.heightAt(px, pz) });
   }
   return out;
 }
@@ -71,7 +73,8 @@ export function clearWays(trees: TreeSpec[], hard: Hard, campus: CampusData): { 
   const walls = campus.buildings.map((b) => ({ b, r: Math.sqrt(b.area) * 1.6 + 4 }));
   const out = trees.map((t): TreeSpec | null => {
     const kind = t.kind ?? 'maple', wide = crownRadius(kind, t.height);
-    const near = cells(hard, t.x, t.z, Math.max(wide * 1.25, 1.2) + 3.2);
+    const reach = Math.max(reachBelow(kind, t.height, 99), 1) + BESIDE + SLACK + 0.1;
+    let near = cells(hard, t.x, t.z, reach);
     if (!near.length) return t;
     if (kind === 'conifer' && t.height > 9) {
       const under = near.reduce((n, c) => n + (Math.hypot(c.x - t.x, c.z - t.z) < wide ? 1 : 0), 0) * CELL * CELL;
@@ -79,6 +82,7 @@ export function clearWays(trees: TreeSpec[], hard: Hard, campus: CampusData): { 
     }
     if (clear(t, near)) return t;
     count.total++;
+    near = cells(hard, t.x, t.z, reach + 2.2);
     const houses = walls.filter(({ b, r }) => Math.hypot(b.x - t.x, b.z - t.z) < r);
     for (const [dx, dz] of moves) {
       const x = t.x + dx, z = t.z + dz;
