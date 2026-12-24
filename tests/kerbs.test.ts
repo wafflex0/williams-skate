@@ -71,7 +71,7 @@ describe('the granite kerb of Spring Street', { timeout: 120000 }, () => {
       if (!q || q.d < 0.02 || level.campus.steps.some((f) => Math.hypot(f.a[0] - p.x, f.a[1] - p.z) < 6)) continue;
       const hit = physics.ray(new Vector3(p.x, level.ground.heightAt(p.x, p.z) + 0.5, p.z), new Vector3(0, -1, 0), 3)!;
       if (!hit.kerb && (hit.surface !== level.ground.surfaceAt(p.x, p.z) || [...spring.planters, ...spring.benches, ...spring.boxes].some((o) => Math.hypot(o[0] - p.x, o[1] - p.z) < 1.6))) continue; // a doorstep, a planter, a bench
-      if (d > 1.8 && !hit.kerb && hit.point.y > level.ground.heightAt(p.x, p.z)) continue; // steps and walls of the houses
+      if (!hit.kerb && hit.point.y > level.ground.heightAt(p.x, p.z) && hit.point.y > level.ground.gridAt(p.x, p.z) + 0.01) continue; // steps and sills of the houses, not the grid
       const off = Math.abs(hit.point.y - level.ground.heightAt(p.x, p.z));
       if (off > worst) { worst = off; where = `${line.name} ${s} ${d}`; }
     } });
