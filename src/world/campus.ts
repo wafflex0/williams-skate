@@ -8,7 +8,7 @@ import { features } from './features';
 import { extraTrees, hedges, type ExtraTree, type PlantingData } from './planting';
 import { objects } from './objects';
 import { spots } from './spots';
-import { furnish, kerbLines, leafBed, openPlaces, ownSurface } from './street';
+import { furnish, kerbLines, leafBed, openPlaces, ownSurface, straightenWalks } from './street';
 import { MeshBuilder } from './geometry';
 import { CampusGround, groundMeshes } from './ground';
 import { addLandmark, append, builtSteps, landmarkCover, sinkGround } from './landmarks';
@@ -184,6 +184,7 @@ export async function loadCampus(read: Reader, onProgress?: (done: number) => vo
   const world = await loadWorld(read, plants);
   const { campus } = world;
   tidyGround(world);
+  straightenWalks(campus.ways);
   levelChapinDrive(world);
   const ground = new CampusGround(world);
   const scenery = new Group();

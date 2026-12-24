@@ -25,6 +25,16 @@ export const leafBed = data.leaves as P[];
 export type Look = 'locust' | 'young' | 'yew';
 export type StreetTree = ExtraTree & { look: Look };
 
+/** Moves the mapped walks onto the sidewalks as they are: one ran through a shop. */
+export function straightenWalks(ways: { id: string; p: P[] }[]) {
+  for (const w of ways) {
+    const mine = (data.walks as unknown as Record<string, P[]>)[w.id];
+    if (!mine) continue;
+    const from = mine[0][1], to = mine[mine.length - 1][1], first = w.p.findIndex((q) => q[1] > from), last = w.p.length - 1 - [...w.p].reverse().findIndex((q) => q[1] < to);
+    if (first > 0) w.p = [...w.p.slice(0, first), ...mine, ...w.p.slice(last + 1)];
+  }
+}
+
 const axis = data.axis as P[];
 /** Metres from the middle of the street, or 99 beyond its ends. */
 export function fromMiddle(x: number, z: number): number {
