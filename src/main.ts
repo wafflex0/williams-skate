@@ -5,7 +5,6 @@ import { Home } from './home';
 import { Input } from './input';
 import { createLife } from './life';
 import type { Level } from './level';
-import { Minimap } from './minimap';
 import { park } from './park';
 import { loadArt } from './art';
 import { trackMotion } from './art/gbuffer';
@@ -70,7 +69,6 @@ async function start() {
   let savedBest = scoring.best;
   const input = new Input();
   const sound = createSound({ level }), around: WorldInfo = { camera: chase.camera };
-  const map = 'campus' in level ? new Minimap($('map') as HTMLCanvasElement, level as CampusLevel) : null;
   let paused = false, ready = false;
   let last = 0, work = 0; // when the last frame began, and our script time in it
 
@@ -133,7 +131,6 @@ async function start() {
   const hud = (dt: number) => {
     placeTime += dt;
     if (level.placeAt && (placeTime > 0.25 || !dt)) { placeTime = 0; text('place', level.placeAt(skater.pos.x, skater.pos.z)); }
-    map?.draw(skater.pos.x, skater.pos.z, chase.facing, chase.heading);
     text('total', scoring.total.toLocaleString('en-US'));
     text('best', `Best combo ${scoring.best.toLocaleString('en-US')}`);
     text('speed', `${(skater.speed * 2.237).toFixed(0)} mph`);

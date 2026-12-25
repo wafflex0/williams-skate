@@ -186,7 +186,6 @@ body { font-family: "Archivo Text", "Segoe UI", system-ui, sans-serif; }
 #runclock b { display: block; font: var(--display); font-size: 46px; }
 #runclock span { font-weight: 650; font-size: 19px; }
 #runclock.short b { color: var(--gold); }
-#map { pointer-events: auto; cursor: pointer; }
 .no-speed #speed { visibility: hidden; }
 .home-open :is(#score, #speed, #boost, #where, #combo, #message, #balance) { visibility: hidden; }
 .home-open #runclock { display: none; }

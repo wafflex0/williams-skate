@@ -400,8 +400,6 @@ export class Home {
     this.root.addEventListener('pointerover', (e) => { const b = at(e); if (b && e.pointerType === 'mouse' && !b.contains(e.relatedTarget as Node | null)) this.game?.sound('hover'); });
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.pause(); });
     addEventListener('resize', () => this.map.resize());
-    const mini = document.getElementById('map');
-    if (mini) { mini.title = 'Open the map'; mini.setAttribute('aria-label', 'Map around you. Click to open the full map.'); mini.addEventListener('click', () => { if (!this.open) this.show('map'); }); }
   }
   private pads() {
     const p = navigator.getGamepads?.().find((q) => q?.connected && q.mapping === 'standard');

@@ -25,7 +25,7 @@ Hills, streets, paths, steps, buildings and trees stand where they do in William
 | Q | Right stick down | Manual, balance with W / S or the left stick |
 | R / T | Back / none | Reset here / back to start |
 | 1 to 8 | | Jump to another part of campus |
-| N or Tab, or click the small map | | Full map |
+| N or Tab | | Full map |
 | Esc | Start | Pause |
 | M | | Sound on or off |
 | ` | | Tuning panel |

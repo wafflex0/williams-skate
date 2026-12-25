@@ -63,7 +63,7 @@ const problems = [], say = (ok, what) => { console.log(ok ? 'ok  ' : 'BAD ', wha
     b = await where(page);
     say(Math.hypot(b.x - 129, b.z - 35) < 60, 'Enter starts there');
     await page.keyboard.press('Tab'); await view(page, 'map'); await page.keyboard.press('Escape'); await view(page, 'closed');
-    await page.click('#map'); await view(page, 'map');
+    await page.keyboard.press('KeyN'); await view(page, 'map');
     await page.focus('.plan'); await page.keyboard.press('ArrowRight'); await page.keyboard.press('Enter');
     say(await page.isVisible('.card'), 'arrow keys and Enter pick from the map');
     // Open points all over the view
